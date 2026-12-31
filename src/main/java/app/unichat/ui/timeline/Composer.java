@@ -70,13 +70,15 @@ public final class Composer extends VBox {
     private final VBox frame;
     private final Region rowGrow = new Region();
     private boolean stacked;
-    /** Held here: the global properties only keep a weak reference, so a closed chat's composer can go. */
-    @SuppressWarnings("UnusedVariable") // held, never read: that's what keeps the weak listeners' target alive
+    /**
+     * What this box hears of the app-wide properties, taken off at {@link #dispose}: a box let go still heard them until
+     * it was collected and asked the core again (over the wire, a closed connection: an error on the UI thread). Weakly
+     * held there, so one never let go can still go; its listeners are held here, as long as the box.
+     */
+    private final java.util.List<Runnable> unlisten = new java.util.ArrayList<>();
+    @SuppressWarnings({"UnusedVariable", "MismatchedQueryAndUpdateOfCollection"}) // held, never read: it keeps the weak listeners' target alive
     @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "URF_UNREAD_FIELD", justification = "held so the weak listeners' target lives as long as the box")
-    private final javafx.beans.InvalidationListener frameFit;
-    @SuppressWarnings("UnusedVariable") // held, never read, as above
-    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "URF_UNREAD_FIELD", justification = "held, as above")
-    private final javafx.beans.InvalidationListener aiFit;
+    private final java.util.List<javafx.beans.InvalidationListener> heard = new java.util.ArrayList<>();
     /** Below this many characters' width the text goes on its own line (160 % text, a narrow window, the info panel). */
     private static final double MIN_INPUT_EM = 14;
     private final Button send;
@@ -172,13 +174,10 @@ public final class Composer extends VBox {
         FxCoalescer refit = new FxCoalescer(() -> stack(frame.getWidth() < buttonsWidth() + MIN_INPUT_EM * input.getFont().getSize()));
         javafx.beans.InvalidationListener fit = o -> refit.request();
         frame.widthProperty().addListener(fit);
-        Icons.SCALE.addListener(new javafx.beans.WeakInvalidationListener(fit));
-        AiReplyButton.SHOWN.addListener(new javafx.beans.WeakInvalidationListener(fit));
+        hear(Icons.SCALE, fit);
+        hear(AiReplyButton.SHOWN, fit);
         // The placeholder is the core's, which says what the AI's marks do while it's on: asked again as it turns.
-        javafx.beans.InvalidationListener aiTurned = o -> refreshView();
-        AiReplyButton.SHOWN.addListener(new javafx.beans.WeakInvalidationListener(aiTurned));
-        frameFit = fit;
-        aiFit = aiTurned;
+        hear(AiReplyButton.SHOWN, o -> refreshView());
         statuses.getChildren().addAll(ai.statuses());
         statuses.getChildren().add(voice.status());
         boxShown = frame;
@@ -619,11 +618,21 @@ public final class Composer extends VBox {
 
     /** The box goes with its window: the person stopped typing; the core hears nothing more from it. */
     public void dispose() {
+        unlisten.forEach(Runnable::run);
+        unlisten.clear();
         app.unichat.ui.LetGo.quietly("The box", () -> {
             stopTyping();
             box.onChanged(null);
         });
         ai.dispose();
+    }
+
+    /** {@code l} hears app-wide {@code o} until the box is let go ({@link #unlisten}). */
+    private void hear(javafx.beans.Observable o, javafx.beans.InvalidationListener l) {
+        javafx.beans.WeakInvalidationListener weak = new javafx.beans.WeakInvalidationListener(l);
+        o.addListener(weak);
+        heard.add(l);
+        unlisten.add(() -> o.removeListener(weak));
     }
 
     private void stopTyping() {
