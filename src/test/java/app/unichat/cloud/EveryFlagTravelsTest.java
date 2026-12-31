@@ -64,6 +64,32 @@ class EveryFlagTravelsTest {
     }
 
     @Test
+    void textsKeptByDefaultMakeNoEntryForAnyChat() throws Exception {
+        Computer mac = computer("mac");
+        for (int i = 0; i < 50; i++) {
+            assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), mac.prefs.saveKinds("discordgo:" + i, false));
+            assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), mac.prefs.saveKinds("discordgo:" + i, true));
+        }
+        assertEquals(Map.of(), PreferenceEntries.tagged(new com.fasterxml.jackson.databind.ObjectMapper().readTree(mac.prefs.json())),
+                "the default is the default on every computer: nothing to send");
+    }
+
+    @Test
+    void textsTurnedOffInAChatTravelAndTheOthersStayOnByDefault() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            WebDav dav = new WebDav(cloud.url(), "u", "p");
+            Computer mac = computer("mac");
+            Computer pc = computer("pc");
+            mac.prefs.chooseSaveKinds(DISCORD, false, java.util.Set.of()); // unticked in the chat's options
+            assertEquals(SyncedPart.Action.UPLOAD, mac.part.sync(dav, T));
+            assertEquals(SyncedPart.Action.ADOPT, pc.part.sync(dav, T.plusSeconds(1)));
+            assertTrue(pc.prefs.saveKinds(DISCORD, false).isEmpty(), "off there too");
+            assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), pc.prefs.saveKinds(DISCORD, true), "its other side untouched");
+            assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), pc.prefs.saveKinds(TELEGRAM, false), "another chat as by default");
+        }
+    }
+
+    @Test
     void aFlagThatCameFromAServerReachesTheOtherComputer() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             WebDav dav = new WebDav(cloud.url(), "u", "p");

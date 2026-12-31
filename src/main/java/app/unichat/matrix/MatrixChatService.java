@@ -52,7 +52,7 @@ import static app.unichat.support.Urls.enc;
  */
 @SuppressWarnings({"PMD.TooManyMethods", "PMD.ExcessivePublicCount"}) // ChatService's and BridgeAccess's whole interfaces
 public final class MatrixChatService implements ChatService, BridgeAccess, FolderForwarding, LoadsOlderChats,
-        app.unichat.service.KeptCopies {
+        app.unichat.service.KeptCopies, app.unichat.service.KeptChoices {
     private static final String HISTORY_FILTER = "{\"lazy_load_members\":true}";
     private final MatrixClient client;
     private final String userId;
@@ -78,6 +78,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     private final MediaDownloader media;
     private final MessageSender sender;
     private final ChatActions chatActions;
+    private final app.unichat.service.LeftChats leftChats;
     private final BridgeAccounts bridges;
     private final ContactActions contacts;
     private final StickerPackActions stickerPacks;
@@ -124,6 +125,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         };
         discord.onConnected(archivedChanged);
         this.chatActions = new ChatActions(core, this, discord, prefs, archivedChanged);
+        this.leftChats = new app.unichat.service.LeftChats(this, Settings.get().dir().resolve(app.unichat.service.LeftChats.FILE), chatActions::leaveChat);
         this.contacts = new ContactActions(core);
         this.stickerPacks = new StickerPackActions(core, this::accounts);
         this.profiles = new Profiles(core);
@@ -705,6 +707,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
         return chatActions.setAutoSave(chatId, mine, kinds);
     }
     @Override public Set<app.unichat.model.SaveKind> autoSaves(String chatId, boolean mine) { return chatActions.autoSaves(chatId, mine); }
+    @Override public boolean textsChosen(String chatId) { return chatActions.textsChosen(chatId); }
     @Override public CompletableFuture<Void> setMediaHidden(String chatId, boolean hidden) { return chatActions.setMediaHidden(chatId, hidden); }
     @Override public byte[] preferencesJson() { return prefs.json(); }
 
@@ -738,7 +741,9 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public CompletableFuture<Void> setReminder(String chatId, @Nullable Instant at) { return chatActions.setReminder(chatId, at); }
     @Override public CompletableFuture<Void> joinChat(String roomId) { return chatActions.joinChat(roomId); }
     @Override public CompletableFuture<Map<String, String>> spaceNames(String spaceId) { return chatActions.spaceNames(spaceId); }
-    @Override public CompletableFuture<Void> leaveChat(String chatId) { return chatActions.leaveChat(chatId); }
+    @Override public CompletableFuture<Void> leaveChat(String chatId) { return leftChats.leave(chatId); }
+    @Override public app.unichat.service.LeftChats leftChats() { return leftChats; }
+    @Override public app.unichat.service.SyncedServers discordServers() { return discord.synced(); }
     @Override public List<Network> availableNetworks() { return bridges.availableNetworks(); }
     @Override public List<Account> accounts() { return bridges.accounts(); }
     @Override public @Nullable BridgeLogin bridgeLogin(Network n) { return bridges.bridgeLogin(n); }

@@ -81,6 +81,19 @@ class ArchitectureTest {
                 .check(APP);
     }
 
+    /**
+     * A player plays through {@code MediaPlayers.play} only, never by itself (autoplay): letGo disposes one paused or
+     * ready at once unless a play is on its way, and only that knows; a PLAYING after its dispose started JavaFX's timer
+     * on a player gone ("this.gstMedia is null").
+     */
+    @Test
+    void aMediaPlayerPlaysOnlyThroughMediaPlayers() {
+        noClasses().that().doNotHaveFullyQualifiedName("app.unichat.ui.media.MediaPlayers")
+                .should().callMethod(javafx.scene.media.MediaPlayer.class, "play")
+                .orShould().callMethod(javafx.scene.media.MediaPlayer.class, "setAutoPlay", boolean.class)
+                .check(APP);
+    }
+
     /** When something happens is the core's (its {@code Later}): a window keeps no timer thread of its own. */
     @Test
     void theUiKeepsNoTimerOfItsOwn() {

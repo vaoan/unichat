@@ -27,7 +27,8 @@ public final class UpdateChecker implements AppUpdates {
     static final String LAST_CHECK = "app.update.lastCheck";
     static final String LATEST = "app.update.latest";
     static final String LATEST_URL = "app.update.url";
-    static final String DISMISSED = "app.update.dismissed";
+    /** The version the person said "not now" to: theirs, carried sealed to their other computers ({@code app.CloudKept}). */
+    public static final String DISMISSED = "app.update.dismissed";
     private static final URI API = GitHubLatest.of("vaoan/unichat");
     private static final UpdateChecker INSTANCE = new UpdateChecker();
 

@@ -594,10 +594,10 @@ class PreferencesFileTest {
     @Test
     void savingKindsAllUnlessLeftOutAndWhatWasOnStaysAll(@TempDir Path tmp) {
         PreferencesFile p = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
-        assertTrue(p.saveKinds("k", false).isEmpty(), "nothing saved at first");
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), p.saveKinds("k", false), "the texts alone at first");
         p.choose("k", PreferencesFile.Flag.AUTO_SAVE, true); // turned on before there were kinds
-        assertEquals(java.util.EnumSet.complementOf(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS)), p.saveKinds("k", false),
-                "every kind but the texts, which a chat that saved already keeps only once asked");
+        assertEquals(java.util.EnumSet.allOf(app.unichat.model.SaveKind.class), p.saveKinds("k", false),
+                "every kind, the texts too: never chosen, they're on by default");
         p.chooseSaveKinds("k", false, java.util.EnumSet.of(app.unichat.model.SaveKind.PHOTOS, app.unichat.model.SaveKind.LINKS));
         p.flush();
         PreferencesFile again = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
@@ -613,12 +613,42 @@ class PreferencesFileTest {
     void whatISendHasItsOwnKinds(@TempDir Path tmp) {
         PreferencesFile p = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
         p.chooseSaveKinds("k", false, java.util.EnumSet.of(app.unichat.model.SaveKind.PHOTOS));
-        assertTrue(p.saveKinds("k", true).isEmpty(), "what I send isn't saved unless chosen");
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), p.saveKinds("k", true),
+                "of what I send, only the texts unless chosen");
         p.chooseSaveKinds("k", true, java.util.EnumSet.of(app.unichat.model.SaveKind.VIDEOS, app.unichat.model.SaveKind.AUDIO));
         p.flush();
         PreferencesFile again = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
         assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.VIDEOS, app.unichat.model.SaveKind.AUDIO), again.saveKinds("k", true), "kept");
         assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.PHOTOS), again.saveKinds("k", false), "each side its own");
         again.flush();
+    }
+
+    @Test
+    void aChatNeverChosenKeepsWhatBothSidesSayWithoutAnEntry() {
+        PreferencesFile p = PreferencesFile.inMemory();
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), p.saveKinds("k", false), "what others say");
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), p.saveKinds("k", true), "what I say");
+        assertFalse(p.has("k"), "the default is no choice: nothing written for the chat");
+        assertFalse(new String(p.json(), java.nio.charset.StandardCharsets.UTF_8).contains("\"k\""), "nor in the file");
+    }
+
+    @Test
+    void anExplicitTextsOffStaysOffAcrossARestart(@TempDir Path tmp) {
+        PreferencesFile p = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
+        p.chooseSaveKinds("k", false, java.util.Set.of()); // the texts unticked: nothing else was on
+        p.chooseSaveKinds("k", true, java.util.EnumSet.of(app.unichat.model.SaveKind.PHOTOS)); // photos chosen, the texts left out
+        p.flush();
+        PreferencesFile again = new PreferencesFile(tmp.resolve("preferences.json"), tmp.resolve("server-seen.json"));
+        assertTrue(again.saveKinds("k", false).isEmpty(), "off stays off");
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.PHOTOS), again.saveKinds("k", true), "the texts left out stay out");
+        again.flush();
+    }
+
+    @Test
+    void aChatWhoseSavingWasTurnedOffBeforeTextsExistedKeepsNoTexts() {
+        PreferencesFile p = PreferencesFile.inMemory();
+        p.choose("k", PreferencesFile.Flag.AUTO_SAVE, false); // "save what others send" turned off by a Unichat without texts
+        assertTrue(p.saveKinds("k", false).isEmpty(), "an off said before is still an off");
+        assertEquals(java.util.EnumSet.of(app.unichat.model.SaveKind.TEXTS), p.saveKinds("k", true), "the other side never said");
     }
 }

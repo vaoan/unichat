@@ -1,5 +1,7 @@
 package app.unichat.support;
 
+import org.jspecify.annotations.Nullable;
+
 import java.nio.file.Path;
 
 /**
@@ -11,15 +13,15 @@ public final class DataDir {
     private DataDir() {}
 
     public static Path of() {
-        String override = System.getProperty("unichat.dataDir");
+        return of(System.getProperty("unichat.dataDir"), System.getProperty("user.home"), Os.windows(), Os.mac(),
+                System.getenv("APPDATA"), System.getenv("XDG_CONFIG_HOME"));
+    }
+
+    /** The same, from what the system says: the override, the home folder, which system, and its two variables. */
+    static Path of(@Nullable String override, String home, boolean windows, boolean mac, @Nullable String appData, @Nullable String xdg) {
         if (override != null) return Path.of(override);
-        String home = System.getProperty("user.home");
-        if (Os.windows()) {
-            String appData = System.getenv("APPDATA");
-            return Path.of(appData != null ? appData : home, "Unichat");
-        }
-        if (Os.mac()) return Path.of(home, "Library", "Application Support", "Unichat");
-        String xdg = System.getenv("XDG_CONFIG_HOME");
+        if (windows) return Path.of(appData != null ? appData : home, "Unichat");
+        if (mac) return Path.of(home, "Library", "Application Support", "Unichat");
         return Path.of(xdg != null ? xdg : home + "/.config", "unichat");
     }
 }

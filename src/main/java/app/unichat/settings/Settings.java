@@ -2,6 +2,7 @@ package app.unichat.settings;
 
 import app.unichat.api.Preferences;
 import app.unichat.support.BackgroundWriter;
+import app.unichat.support.Folders;
 import app.unichat.support.SafeFile;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +24,14 @@ import java.util.Properties;
  */
 public final class Settings implements Preferences {
 
+    /**
+     * The lasting "Load older chats" limits ({@code bridge.ChatLimits}: how many more chats Telegram and Discord bring,
+     * LinkedIn all): what the person asked of every bridge of theirs, so they travel; each bridge reads them at its start.
+     * Before {@link #INSTANCE}: its constructor reads it ({@link #migrate}).
+     */
+    static final java.util.Set<String> LASTING_OLDER_CHATS = java.util.Set.of(app.unichat.bridge.ChatLimits.TELEGRAM_EXTRA,
+            app.unichat.bridge.ChatLimits.DISCORD_EXTRA, app.unichat.bridge.ChatLimits.LINKEDIN_ALL);
+
     private static final Settings INSTANCE = new Settings(dataDir());
 
     private final Path dir;
@@ -33,6 +42,7 @@ public final class Settings implements Preferences {
     /** Session, secrets and per-machine state (see {@link #staysOnThisMachine}); never copied. */
     private final Properties machine = new Properties();
     /** set() runs on the UI thread, and every reader needs this lock: the files are written and synced off both. */
+    private final java.util.concurrent.atomic.AtomicBoolean folderKept = new java.util.concurrent.atomic.AtomicBoolean();
     private final BackgroundWriter writer = new BackgroundWriter("settings-save", this, this::writeOnce);
 
     @SuppressFBWarnings(value = "SING_SINGLETON_HAS_NONPRIVATE_CONSTRUCTOR", justification = "package-private for the tests, which each make their own over a folder")
@@ -49,8 +59,11 @@ public final class Settings implements Preferences {
     static boolean staysOnThisMachine(String key) {
         return key.startsWith("matrix.") || key.startsWith("session.") || key.startsWith("server.")
                 || key.startsWith("window.") || key.startsWith("discord.guilds.")
-                // What the update check heard, about the version installed here.
+                // What the update check heard, about the version installed here; a version dismissed goes only sealed
+                // in the vault (app.CloudKept): in the plain settings, anyone holding the account could hide a release.
                 || key.startsWith("app.update.")
+                // The caches' budgets, for this computer's disk; the AI program, as installed here.
+                || key.startsWith("cache.") || key.equals("ai.engine")
                 // Folders where chats' things are saved, and the AI's folder: paths of this computer.
                 || key.startsWith("autosave.") || key.equals("ai.folder")
                 // A command this computer runs, and the engine that says to run it: from the cloud, anyone able to
@@ -60,8 +73,8 @@ public final class Settings implements Preferences {
                 || key.startsWith("cloud.")
                 // Whether this computer's Telegram bridge already re-synced its chats: a marker, not a choice.
                 || key.equals("telegram.chatSyncLimit")
-                // How many chats this computer's bridges were asked for ("Load older chats"): about its bridges.
-                || key.startsWith("olderChats.")
+                // "Load older chats": each step's markers and the one-shot limits are about this computer's bridges.
+                || (key.startsWith("olderChats.") && !LASTING_OLDER_CHATS.contains(key))
                 // Whether the favourites were rebuilt from their sets once: a marker, not a choice.
                 || key.equals("library.favoritesRebuilt")
                 || (key.startsWith("gif.") && key.endsWith(".key"))
@@ -73,17 +86,23 @@ public final class Settings implements Preferences {
 
     /**
      * Moves machine keys left in settings.properties (older versions, or a crash between the two writes) to
-     * session.properties. The session file is written first, so a crash never loses the session; on a conflict it wins.
+     * session.properties, and keys that travel now out of it. The session file is written first, so a crash never loses
+     * the session; on a conflict the file a key belongs in wins.
      */
     private void migrate() {
         var moving = props.stringPropertyNames().stream().filter(Settings::staysOnThisMachine).toList();
-        if (!moving.isEmpty()) {
-            for (String k : moving) {
-                machine.putIfAbsent(k, props.getProperty(k));
-                props.remove(k);
-            }
-            save();
+        for (String k : moving) {
+            machine.putIfAbsent(k, props.getProperty(k));
+            props.remove(k);
         }
+        // A key kept apart before that travels now (a lasting limit): to the portable file. Only those named, never by
+        // elimination: a key a mistake stopped keeping apart is never published by this move.
+        var travelling = machine.stringPropertyNames().stream().filter(LASTING_OLDER_CHATS::contains).toList();
+        for (String k : travelling) {
+            props.putIfAbsent(k, machine.getProperty(k));
+            machine.remove(k);
+        }
+        if (!moving.isEmpty() || !travelling.isEmpty()) save();
         try {
             Files.deleteIfExists(dir.resolve("settings.properties.docker-backup"));
         } catch (IOException e) {
@@ -154,6 +173,8 @@ public final class Settings implements Preferences {
             if (readable(file, props)) portable = copy(props);
         }
         try {
+            // The session, the vault's keys, the core's link: other accounts can't enter it. Once a run: not at every save.
+            if (folderKept.compareAndSet(false, true)) Folders.ownerOnlyIfItCan(dir);
             if (session != null) write(sessionFile, session, "Unichat session and secrets: do not copy to another computer", true);
             if (portable != null) write(file, portable, "Unichat settings", false);
         } catch (IOException e) {

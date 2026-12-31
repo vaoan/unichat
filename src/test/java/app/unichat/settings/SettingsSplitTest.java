@@ -84,10 +84,63 @@ class SettingsSplitTest {
         assertEquals("/usr/local/bin/whisper {file}", made(new Settings(dir)).sttCommand());
     }
 
-    /** How many chats this computer's bridges were asked for: they describe its bridges, not a choice to carry elsewhere. */
-    @Test void olderChatsStayOnThisMachine() {
-        assertTrue(Settings.staysOnThisMachine("olderChats.telegram.extra"));
-        assertTrue(Settings.staysOnThisMachine("olderChats.instagram.once"));
+    /**
+     * The lasting "Load older chats" limits are the person's ask, which every computer's bridge should follow; the
+     * one-shot steps (and each step's own markers) are this computer's bridge's alone.
+     */
+    @Test void theLastingOlderChatsLimitsTravelAndTheOneShotStepsStay() {
+        for (String k : new String[] {app.unichat.bridge.ChatLimits.TELEGRAM_EXTRA, app.unichat.bridge.ChatLimits.DISCORD_EXTRA,
+                app.unichat.bridge.ChatLimits.LINKEDIN_ALL}) {
+            assertFalse(Settings.staysOnThisMachine(k), k);
+        }
+        for (String k : new String[] {app.unichat.bridge.ChatLimits.GMESSAGES_ONCE, app.unichat.bridge.ChatLimits.INSTAGRAM_ONCE,
+                "olderChats.whatsapp.groups", "olderChats.discord.at", "olderChats.telegram.login", "olderChats.telegram.done"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
+    }
+
+    /**
+     * "Not this version" goes to the person's other computers only sealed in the vault (`app/CloudKept`): in the plain
+     * settings anyone holding the account could hide a release's notice everywhere. So the key itself stays here.
+     */
+    @Test void theDismissedUpdateAndWhatTheCheckHeardStayHere() {
+        for (String k : new String[] {"app.update.dismissed", "app.update.latest", "app.update.url", "app.update.lastCheck"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
+    }
+
+    /** The caches' budgets depend on this computer's disk, the AI program on what's installed on it. */
+    @Test void theDiskBudgetsAndTheAiProgramAreEachComputersOwn() {
+        for (String k : new String[] {"cache.mediaMb", "cache.stickerMb", "cache.stickerCount", "ai.engine"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
+        assertFalse(Settings.staysOnThisMachine("ai.enabled"));
+    }
+
+    /**
+     * A key that travels now and was kept apart before (a lasting limit) moves to the portable file once; one kept apart
+     * now moves the other way. Only a key named to travel ever leaves the machine's file: one that a mistake stopped
+     * keeping apart stays where it is, never published by the move.
+     */
+    @Test void aKeyThatChangedSidesMovesToItsFileOnce() throws IOException {
+        Files.writeString(dir.resolve("session.properties"),
+                "matrix.accessToken=TOKEN\nolderChats.telegram.extra=200\napp.update.dismissed=1.5.4\nui.stray=1\n");
+        Files.writeString(dir.resolve("settings.properties"), "ui.theme=DARK\ncache.mediaMb=5000\nai.engine=CODEX\n");
+        for (int i = 0; i < 2; i++) {
+            var s = made(new Settings(dir));
+            s.flush();
+            assertEquals("200", s.getString("olderChats.telegram.extra"));
+            assertEquals("1.5.4", s.getString("app.update.dismissed"));
+            assertEquals("5000", s.getString("cache.mediaMb"));
+            assertEquals("CODEX", s.getString("ai.engine"));
+            assertEquals(java.util.Map.of("ui.theme", "DARK", "olderChats.telegram.extra", "200"), s.portable());
+            assertTrue(read("settings.properties").contains("olderChats.telegram.extra"));
+            assertFalse(read("session.properties").contains("olderChats"));
+            assertTrue(read("session.properties").contains("cache.mediaMb"));
+            assertTrue(read("session.properties").contains("ui.stray"), "never moved out by elimination");
+            assertFalse(read("settings.properties").contains("ai.engine"));
+            assertTrue(read("session.properties").contains("TOKEN"));
+        }
     }
 
     /** A phone-link notice dismissed here is this computer's: another one still says its own. */
@@ -136,6 +189,15 @@ class SettingsSplitTest {
         } finally {
             assertTrue(dir.toFile().setWritable(true), "writable again, so the temp folder can be deleted");
         }
+    }
+
+    /** The session file and its folder (the vault's keys, the core's link, the texts) are the person's alone, on every system. */
+    @Test void theSessionAndItsFolderAreTheOwnersAlone() throws IOException {
+        var s = made(new Settings(dir));
+        s.setMatrixSession("https://h", "@a:h", "TOKEN", null);
+        s.flush();
+        app.unichat.OwnerOnly.file(dir.resolve("session.properties"));
+        app.unichat.OwnerOnly.folder(dir);
     }
 
     @SuppressFBWarnings(value = "OVERLY_PERMISSIVE_FILE_PERMISSION", justification = "the test opens a file's or folder's permissions on purpose, to see what the code does with it")

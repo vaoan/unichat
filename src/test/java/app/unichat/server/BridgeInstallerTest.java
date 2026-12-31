@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.OwnerOnly;
 import app.unichat.Present;
 import app.unichat.bridge.ChatLimits;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** A bridge's setup, with a child JVM in place of the bridge: portable on macOS and Windows. */
 class BridgeInstallerTest {
@@ -176,11 +175,10 @@ class BridgeInstallerTest {
     /** The config and the registration hold the bridge's as_token and hs_token: only the person reads them. */
     @Test
     void theBridgesSecretsAreOnlyTheOwners() throws Exception {
-        assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
         installer("bridge").prepare("whatsapp", "dp-token", "http://127.0.0.1:9/status/whatsapp", null, m -> { });
-        for (String f : List.of("whatsapp/config.yaml", "whatsapp/registration.yaml", "appservices/whatsapp.yaml")) {
-            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir.resolve(f))), f);
-        }
+        for (String f : List.of("whatsapp/config.yaml", "whatsapp/registration.yaml", "appservices/whatsapp.yaml")) OwnerOnly.file(dir.resolve(f));
+        OwnerOnly.folder(dir.resolve("whatsapp"));
+        OwnerOnly.tookItsFolders(dir.resolve("whatsapp").resolve("calls.txt")); // what the bridge wrote itself
     }
 
     @Test

@@ -52,15 +52,9 @@ class VideoUiTest {
      * Every player the test made let go before JUnit deletes its folder: on Windows a player still open holds its file
      * ({@code whatCantPlayShowsTheFallbackInstead}'s was, letting go being on a thread of its own).
      */
-    @org.junit.jupiter.api.BeforeEach
-    void noPlayerLeft() {
-        FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
-    }
-
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
-        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
-        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+        OwnPlayers.letGo(dir);
     }
 
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {
@@ -121,7 +115,8 @@ class VideoUiTest {
 
         fx(() -> root.getChildren().remove(video[0]));
         await(() -> video[0].player() == null, "released");
-        assertEquals(MediaPlayer.Status.DISPOSED, player.getStatus());
+        // Disposed once it's heard stopped, on a thread of its own: waited for, not looked at (Linux, CI: still STOPPED).
+        await(() -> player.getStatus() == MediaPlayer.Status.DISPOSED, "disposed");
         FxWait.onFx(stage::close);
     }
 

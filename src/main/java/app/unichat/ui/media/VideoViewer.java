@@ -190,7 +190,7 @@ final class VideoViewer {
         bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
-        p.setAutoPlay(true);
+        MediaPlayers.play(p); // not ready yet: JavaFX plays it at READY
     }
 
     private void convertAndPlay(Path file) {

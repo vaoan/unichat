@@ -272,6 +272,91 @@ class ChoicesAcrossComputersTest {
         java.nio.file.Files.writeString(data.resolve("preferences.json"), "{\"version\":1,\"chats\":" + chats + ",\"folders\":[]}");
     }
 
+    /**
+     * What the person asked of "Load older chats" that lasts (how many more chats each bridge brings) reaches the other
+     * computer; the one-shot steps stay where they ran, and the update dismissed goes only sealed (never in these plain
+     * settings). Settled, nothing goes up again.
+     */
+    @Test
+    void theLastingOlderChatsLimitsTravelAndTheOneShotStepsStay() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            ok(mac.round());
+            ok(pc.round());
+            mac.set("olderChats.telegram.extra", "200").set("olderChats.discord.extra", "50").set("olderChats.linkedin.all", "true")
+                .set("olderChats.instagram.once", "true").set("app.update.dismissed", "1.5.6").set("app.update.latest", "1.5.6");
+            ok(mac.round());
+            ok(pc.round());
+            assertEquals("200", pc.get("olderChats.telegram.extra"));
+            assertEquals("50", pc.get("olderChats.discord.extra"));
+            assertEquals("true", pc.get("olderChats.linkedin.all"));
+            assertNull(pc.get("app.update.dismissed"), "never through the plain settings");
+            assertNull(pc.get("olderChats.instagram.once"), "a one-shot step is the Mac's bridge's alone");
+            assertNull(pc.get("app.update.latest"), "what the Mac's check heard is about the Mac's install");
+            ok(mac.round());
+            int puts = cloud.puts.get();
+            ok(pc.round());
+            ok(mac.round());
+            assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again");
+        }
+    }
+
+    /**
+     * The caches' budgets fit each computer's disk and the AI program what's installed on it: each computer keeps its
+     * own, whatever the other sets, and no value of them goes to the account.
+     */
+    @Test
+    void theDiskBudgetsAndTheAiProgramNeverTravel() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            VaultComputer pc = computer(cloud, PC);
+            pc.set("cache.mediaMb", "500").set("ai.engine", "CLAUDE");
+            ok(mac.round());
+            ok(pc.round());
+            mac.set("cache.mediaMb", "10000").set("cache.stickerMb", "4096").set("cache.stickerCount", "5000").set("ai.engine", "CODEX")
+                .set("ui.theme", "DARK");
+            ok(mac.round());
+            ok(pc.round());
+            assertEquals("DARK", pc.get("ui.theme"), "the round went through");
+            assertEquals("500", pc.get("cache.mediaMb"));
+            assertNull(pc.get("cache.stickerMb"));
+            assertNull(pc.get("cache.stickerCount"));
+            assertEquals("CLAUDE", pc.get("ai.engine"));
+            byte[] file = Present.of(cloud.files.get(CloudAccount.SETTINGS_FILE));
+            String text = new String(file, java.nio.charset.StandardCharsets.UTF_8);
+            for (String k : List.of("cache.mediaMb", "cache.stickerMb", "cache.stickerCount", "ai.engine")) {
+                assertFalse(text.contains(k), k + " stays on its computer");
+            }
+        }
+    }
+
+    /**
+     * A computer that sent a disk budget while it travelled (its ledger saw it) never sends it as removed once it became
+     * each computer's own: a Unichat of before on the other computer would take the removal and lose its own value.
+     */
+    @Test
+    void aKeyThatBecameEachComputersOwnIsNeverSentAsRemoved() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            VaultComputer mac = computer(cloud, MAC);
+            ok(mac.round());
+            String key = Stamps.key(SettingsEntries.TAG, "cache.mediaMb");
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            Path ledger = mac.data.resolve("cloud-entries-settings.json");
+            var n = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(ledger.toFile());
+            ((com.fasterxml.jackson.databind.node.ObjectNode) n.get("seen")).put(key, "8000"); // sent by the Unichat of before
+            ((com.fasterxml.jackson.databind.node.ObjectNode) n.get("entries")).putObject(key).put("at", "2026-12-01T00:00:00Z").put("v", "8000");
+            json.writeValue(ledger.toFile(), n);
+            planted(cloud, "cache.mediaMb", "8000");
+            mac = mac.restarted();
+            mac.set("cache.mediaMb", "8000"); // kept apart here now
+            ok(mac.round());
+            ok(mac.round());
+            var entries = Present.of(EntriesPart.entriesOf(Present.of(cloud.files.get(CloudAccount.SETTINGS_FILE))));
+            assertFalse(Present.of(entries.get(key)).gone(), "never a removal for the other computers to take");
+        }
+    }
+
     @Test
     void theCloudsSwitchesAndLoginAreEachComputersOwnWhateverTheAccountSays() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {

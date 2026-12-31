@@ -76,9 +76,6 @@ class SyncedSettingsUiTest {
         p.put("privacy.readReceiptsWhen", new Proof("NEVER", () -> Settings.get().getString("privacy.readReceiptsWhen"), "NEVER"));
         p.put("privacy.readReceipts", new Proof("false", () -> Settings.get().getString("privacy.readReceipts"), "false"));
         p.put("privacy.linkPreviews", new Proof("false", () -> Settings.get().linkPreviews(), false));
-        p.put("cache.mediaMb", new Proof("5000", () -> Settings.get().mediaCacheMb(), 5000));
-        p.put("cache.stickerCount", new Proof("2000", () -> Settings.get().stickerCacheCount(), 2000));
-        p.put("cache.stickerMb", new Proof("2048", () -> Settings.get().stickerCacheMb(), 2048));
         p.put("logs.retentionDays", new Proof("30", () -> Settings.get().logRetentionDays(), 30));
         p.put("notify.preview", new Proof("false", () -> Settings.get().notificationPreview(), false));
         p.put("notify.sound", new Proof("false", () -> Settings.get().notificationSound(), false));
@@ -87,7 +84,6 @@ class SyncedSettingsUiTest {
         p.put("app.minimizeToTray", new Proof("false", () -> Settings.get().minimizeToTray(), false));
         p.put("downloads.trayProgress", new Proof("false", () -> Settings.get().getBool(app.unichat.api.Preferences.TRAY_PROGRESS, true), false));
         p.put("downloads.notifyDone", new Proof("false", () -> Settings.get().getBool(app.unichat.api.Preferences.NOTIFY_DONE, true), false));
-        p.put("ai.engine", new Proof("CODEX", () -> AiSettings.engine().name(), "CODEX"));
         p.put("ai.instructions", new Proof("Breve.", AiSettings::instructions, "Breve."));
         p.put("ai.voiceNotes", new Proof("false", AiSettings::hearVoiceNotes, false));
         p.put("ai.learnStyle", new Proof("false", AiSettings::learnStyle, false));
@@ -108,6 +104,13 @@ class SyncedSettingsUiTest {
         p.put("whatsapp.animatedStickers", new Proof("GIF",
                 () -> app.unichat.service.StickerMode.of(app.unichat.model.Network.WHATSAPP).name(), "GIF"));
         p.put("gif.", new Proof("true", () -> Settings.get().getString("gif.giphy.enabled"), "true"));
+        // Read when each bridge's config is written, at its next start ("Load older chats" asks the same of every computer's).
+        p.put(app.unichat.bridge.ChatLimits.TELEGRAM_EXTRA, new Proof("200",
+                () -> app.unichat.bridge.ChatLimits.parse(Settings.get()::getString).telegramExtra(), 200));
+        p.put(app.unichat.bridge.ChatLimits.DISCORD_EXTRA, new Proof("50",
+                () -> app.unichat.bridge.ChatLimits.parse(Settings.get()::getString).discordExtra(), 50));
+        p.put(app.unichat.bridge.ChatLimits.LINKEDIN_ALL, new Proof("true",
+                () -> app.unichat.bridge.ChatLimits.parse(Settings.get()::getString).linkedinAll(), true));
         return p;
     }
 

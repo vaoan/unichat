@@ -47,6 +47,7 @@ class SavedTextUiTest {
         Message never = w.newest();
         AutoSave.of(w.svc); // listening, as the app starts it with the service
         w.svc.setAutoSave(CHAT, EnumSet.of(SaveKind.TEXTS)).get();
+        w.svc.setAutoSave(CHAT, true, java.util.Set.of()).get(); // what I say not kept here: the opening messages are mine
         w.svc.receive(CHAT, "mañana no puedo ir");
         Message said = w.newest();
         FxWait.until("it's listed", () -> w.cellOf(said) != null);
@@ -56,7 +57,7 @@ class SavedTextUiTest {
         TimelineWindow.fire(w.menuItem(said, "Ver lo que decía…"));
         FxWait.until("what it said", () -> sheetTexts().contains("mañana no puedo ir"));
 
-        w.svc.rewrite(CHAT, never.id(), Message::markDeleted); // arrived before the chat kept its texts
+        w.svc.rewrite(CHAT, never.id(), Message::markDeleted); // mine, in a chat that doesn't keep what I say
         FxWait.until("shown as deleted", () -> Present.of(w.shown(never)).deleted());
         TimelineWindow.fire(w.menuItem(never, "Ver lo que decía…"));
         FxWait.until("no copy", () -> sheetTexts().stream().anyMatch(t -> t.startsWith("No hay copia de este mensaje")));

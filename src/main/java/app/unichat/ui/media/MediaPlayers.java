@@ -14,11 +14,28 @@ import java.util.function.Consumer;
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
-    /** How long a player let go may take to say it stopped before it's disposed anyway (a test waits for good). */
-    private static volatile Duration stoppedWithin = Duration.seconds(5);
+    /** How long a player let go may take to say it stopped before it's disposed anyway. */
+    private static final Duration STOPPED_WITHIN = Duration.seconds(5);
+    /**
+     * Players asked to play ({@link #play}) and not yet heard PLAYING: that PLAYING may still be on its way, and
+     * JavaFX starts its time-update timer again when it comes, disposed or not. FX thread.
+     */
+    private static final java.util.Set<MediaPlayer> ASKED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** Players disposed at that limit, never heard stopped. */
+    private static final java.util.Set<MediaPlayer> UNHEARD =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
-    /** Another limit to {@link #letGo}'s wait (tests: one that only the stop ends). */
-    static void stoppedWithin(Duration d) { stoppedWithin = d; }
+    /** Whether {@code p} was disposed at the limit, never heard stopped (tests: none should be). */
+    static boolean unheard(MediaPlayer p) { return UNHEARD.contains(p); }
+
+    /**
+     * {@code p} plays (one not ready yet, once it is): every play goes through here (ArchitectureTest), so {@link #letGo}
+     * knows whether one is on its way. FX thread.
+     */
+    static void play(MediaPlayer p) {
+        ASKED.add(p);
+        p.play();
+    }
 
     /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
     static final java.util.concurrent.ExecutorService LET_GO =
@@ -29,11 +46,18 @@ final class MediaPlayers {
 
     /** {@code hook} is told of each player about to be disposed (tests). */
     static void beforeDisposing(Consumer<MediaPlayer> hook) { disposing = hook; }
-    /** Players made and not yet disposed: each holds its file open (Windows won't delete it meanwhile). */
-    private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+    /** Players made and not yet disposed, with their files: each holds its file open (Windows won't delete it meanwhile). */
+    private static final java.util.Map<MediaPlayer, Path> OPEN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    /** How many players hold a file now (tests wait for none before their files go). */
-    static int live() { return LIVE.get(); }
+    /**
+     * How many players hold a file in {@code dir} now (a test waits for none of its own before its folder goes). Its own
+     * only: one another test left open made every later test wait to the limit (CI's ui-headless, 45 minutes).
+     */
+    static int holding(Path dir) {
+        synchronized (OPEN) {
+            return (int) OPEN.values().stream().filter(f -> f.startsWith(dir)).count();
+        }
+    }
 
     /** Players already let go: a second {@link #letGo} (a viewer closed after its player failed) does nothing. FX thread. */
     private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -45,7 +69,9 @@ final class MediaPlayers {
      * player's end can take its time, the sound device). JavaFX updates a player's time from a timer on the FX thread,
      * which a PLAYING status (each loop of a GIF) starts again; disposed elsewhere meanwhile, that update read the native
      * player dispose had emptied ("this.gstMedia is null", Windows). Stopped and heard stopped first, nothing starts it
-     * again, so disposing can't race it. FX thread.
+     * again, so disposing can't race it. One that wasn't playing (paused, ready, not ready yet) is stopped at once and
+     * may never say so (Linux): one not ready yet goes once it's ready, one paused or ready at once unless a play was
+     * asked for ({@link #play}) and not yet heard. FX thread.
      */
     static void letGo(MediaPlayer p) {
         if (!Platform.isFxApplicationThread()) throw new IllegalStateException("A player is let go from the FX thread");
@@ -54,12 +80,21 @@ final class MediaPlayers {
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
         p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
-        if (stopped(p.getStatus())) {
+        p.setAutoPlay(false); // nor will it start by itself
+        MediaPlayer.Status was = p.getStatus();
+        if (stopped(was)) {
             dispose(p);
             return;
         }
+        // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
+        // Linux a stop then says nothing more (no STOPPED): READY itself is the end of it (CI waited for good).
+        boolean neverReady = was == null || was == MediaPlayer.Status.UNKNOWN;
+        // Paused or ready, with no PLAYING on its way (none asked for and unheard; nothing plays by autoplay, ArchitectureTest):
+        // the stop below stops it and turns its time updates off there and then, and nothing starts them again. On
+        // Linux one ready that never played says nothing more after it (it waited out the limit): disposed at once.
+        boolean settled = !ASKED.contains(p) && (was == MediaPlayer.Status.PAUSED || was == MediaPlayer.Status.READY);
         boolean[] gone = {false};
-        PauseTransition deadline = new PauseTransition(stoppedWithin);
+        PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
         Runnable once = () -> {
             if (gone[0]) return;
             gone[0] = true;
@@ -68,12 +103,16 @@ final class MediaPlayers {
         };
         p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, it ignores DISPOSED and acts on the FX thread only
             if (gone[0] || !Platform.isFxApplicationThread()) return;
-            if (stopped(st)) once.run();
+            if (stopped(st) || (neverReady && st == MediaPlayer.Status.READY)) once.run();
             else if (st != MediaPlayer.Status.UNKNOWN) p.stop(); // ready, or a PLAYING already on its way: stopped (again)
         });
-        deadline.setOnFinished(e -> once.run());
+        deadline.setOnFinished(e -> {
+            if (!gone[0]) UNHEARD.add(p);
+            once.run();
+        });
         deadline.play();
         p.stop();
+        if (settled) once.run();
     }
 
     /**
@@ -90,7 +129,7 @@ final class MediaPlayers {
                 disposing.accept(p);
                 p.dispose(); // lesson-ok: player-dispose-on-fx, this is the thread it's for
             } finally {
-                LIVE.decrementAndGet();
+                OPEN.remove(p);
             }
         });
     }
@@ -115,7 +154,7 @@ final class MediaPlayers {
         try {
             media = new Media(file.toUri().toString());
             player = new MediaPlayer(media);
-            LIVE.incrementAndGet();
+            OPEN.put(player, file);
         } catch (MediaException e) {
             onFailure.accept(String.valueOf(e.getType()));
             return null;
@@ -129,6 +168,10 @@ final class MediaPlayers {
             told[0] = true;
             onFailure.accept(why);
         };
+        player.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, FX thread only, it touches no screen
+            // Its play arrived. Not at STOPPED: one from a stop before the play may still come ahead of its PLAYING.
+            if (Platform.isFxApplicationThread() && st == MediaPlayer.Status.PLAYING) ASKED.remove(player);
+        });
         media.setOnError(() -> once.accept(kind(media.getError())));
         player.setOnError(() -> once.accept(kind(player.getError())));
         PauseTransition ready = new PauseTransition(READY_WITHIN);

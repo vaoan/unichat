@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.OwnerOnly;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,6 +24,16 @@ class ServerSecretsTest {
         assertEquals(48, first.getProperty("registration_token").length());
         assertNotEquals(first.getProperty("registration_token"), first.getProperty("double_puppet_token"));
         assertEquals(first, new ServerSecrets(dir.resolve("new")).load());
+    }
+
+    /** Its folder is the person's, and so is what tuwunel and the bridges wrote in it before (their databases). */
+    @Test
+    void theServersFolderAndWhatItHeldAreThePersonsAlone() throws Exception {
+        Path db = Files.writeString(Files.createDirectories(dir.resolve("whatsapp")).resolve("whatsapp.db"), "keys");
+        new ServerSecrets(dir).load();
+        OwnerOnly.folder(dir);
+        OwnerOnly.file(dir.resolve("secrets.properties"));
+        OwnerOnly.tookItsFolders(db);
     }
 
     @Test

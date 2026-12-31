@@ -1,5 +1,6 @@
 package app.unichat.server;
 
+import app.unichat.OwnerOnly;
 import app.unichat.WithLocale;
 import java.io.IOException;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -95,24 +96,23 @@ class HomeserverConfigTest {
     /** The registration token lets anyone create accounts on the server: only the person reads it, like secrets.properties. */
     @Test
     void theTokenFileIsOnlyTheOwners() throws Exception {
-        assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
         HomeserverConfig.write(dir, 8008, "localhost", "registration-secret");
         Path toml = dir.resolve("tuwunel/tuwunel.toml");
         assertTrue(Files.readString(toml).contains("registration-secret"));
-        assertEquals("rw-------", mode(toml));
+        OwnerOnly.file(toml);
     }
 
     /** Its as_token logs in as anyone on the server. */
     @Test
     @SuppressFBWarnings(value = "OVERLY_PERMISSIVE_FILE_PERMISSION", justification = "the test opens a file's or folder's permissions on purpose, to see what the code does with it")
     void theDoublePuppetRegistrationIsOnlyTheOwnersAndKeepsItsTokens() throws Exception {
-        assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
         Files.createDirectories(dir.resolve("appservices"));
         HomeserverConfig.writeDoublePuppet(dir, "puppet-secret", "localhost");
         Path f = dir.resolve("appservices/doublepuppet.yaml");
         String first = Files.readString(f);
         assertTrue(first.contains("puppet-secret"));
-        assertEquals("rw-------", mode(f));
+        OwnerOnly.file(f);
+        assumeTrue(OwnerOnly.posix(f), "an older Unichat's readable file is a POSIX mode");
 
         Files.setPosixFilePermissions(f, PosixFilePermissions.fromString("rw-r--r--"));
         HomeserverConfig.writeDoublePuppet(dir, "another", "localhost");

@@ -1,5 +1,6 @@
 package app.unichat.support;
 
+import app.unichat.OwnerOnly;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class SafeFileTest {
     @TempDir Path dir;
 
-    private boolean posix() { return dir.getFileSystem().supportedFileAttributeViews().contains("posix"); }
+    private boolean posix() { return OwnerOnly.posix(dir); }
 
     @Test
     void createsAndReplaces() throws Exception {
@@ -33,12 +34,29 @@ class SafeFileTest {
         assertFalse(Files.exists(dir.resolve("a.json.tmp")));
     }
 
+    /** On every system, as {@code OwnerOnly} says it there (Windows: nobody beyond its folder's). */
     @Test
     void secretsAreOnlyTheOwners() throws Exception {
-        assumeTrue(posix());
         Path f = dir.resolve("secrets.properties");
         SafeFile.replace(f, new byte[]{1}, true);
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(f)));
+        OwnerOnly.file(f);
+    }
+
+    /**
+     * Into a folder others may enter (a place the person chose), a secret's temp is made in a private folder of its own
+     * on Windows, so nobody opens it before it's restricted; the file ends up owner-only and nothing else is left there.
+     */
+    @Test
+    void aSecretInAnOpenFolderLeavesOnlyItself() throws Exception {
+        Path open = Files.createDirectories(dir.resolve("chosen"));
+        if (OwnerAcl.applies(open)) assertFalse(OwnerAcl.alone(open, true), "a folder that took its own folder's entries");
+        Path f = open.resolve("recovery-code.txt");
+        SafeFile.replace(f, "code".getBytes(UTF_8), true);
+        OwnerOnly.file(f);
+        try (var listed = Files.list(open)) {
+            assertEquals(java.util.List.of(f), listed.toList());
+        }
+        assertEquals("code", Files.readString(f));
     }
 
     @Test

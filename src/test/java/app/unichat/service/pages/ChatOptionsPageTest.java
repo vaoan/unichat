@@ -65,7 +65,8 @@ class ChatOptionsPageTest {
     private static @Nullable Item find(Drawn d, String id) { return d.has(id) ? d.item(id) : null; }
 
     @Test
-    void theMineOffNoteShowsOnlyWhileWhatOthersSendIsSavedAndMineIsnt() {
+    void theMineOffNoteShowsOnlyWhileWhatOthersSendIsSavedAndMineIsnt() throws Exception {
+        nothingSaved(FAMILY);
         Context c = open(FAMILY);
         assertNull(find(draw(c), ChatOptionsPage.MINE_OFF), "nothing saved: nothing to say");
         draw(c).set(ChatOptionsPage.THEIRS, "true");
@@ -77,7 +78,8 @@ class ChatOptionsPageTest {
     }
 
     @Test
-    void theKindsAreEverySaveKindOffWhileTheSwitchIsAndTurningOnTicksThemAll() {
+    void theKindsAreEverySaveKindOffWhileTheSwitchIsAndTurningOnTicksThemAll() throws Exception {
+        nothingSaved(FAMILY);
         Context c = open(FAMILY);
         Drawn d = draw(c);
         for (SaveKind k : SaveKind.values()) {
@@ -96,6 +98,102 @@ class ChatOptionsPageTest {
         assertTrue(svc.autoSaves(FAMILY, false).isEmpty(), "off");
     }
 
+    /** The texts turned off on both sides, as the person does: nothing saved in {@code chatId}. */
+    private void nothingSaved(String chatId) throws InterruptedException, java.util.concurrent.ExecutionException {
+        svc.setAutoSave(chatId, false, Set.of()).get();
+        svc.setAutoSave(chatId, true, Set.of()).get();
+    }
+
+    @Test
+    void theTextsAreTickedByDefaultOnBothSidesAndNothingElse() {
+        Drawn d = draw(open(FAMILY));
+        for (String side : List.of(ChatOptionsPage.THEIRS, ChatOptionsPage.MINE)) {
+            assertEquals("true", d.item(side).value(), "something is saved: " + side);
+            Item texts = d.item(side + "." + SaveKind.TEXTS.name());
+            assertEquals("true", texts.value(), "the texts ticked: " + side);
+            assertTrue(texts.enabled(), "and can be unticked: " + side);
+            for (SaveKind k : EnumSet.complementOf(EnumSet.of(SaveKind.TEXTS))) {
+                assertEquals("false", d.item(side + "." + k.name()).value(), "off until chosen: " + side + " " + k);
+            }
+        }
+        assertNull(find(d, ChatOptionsPage.MINE_OFF), "both sides keep their texts: nothing to warn of");
+    }
+
+    @Test
+    void aBridgesBotChatOffersNoTextsAndKeepsNone() {
+        app.unichat.Present.of(svc.chat(FAMILY)).setBridgeBot(true); // its sign-ins' secrets go there as my messages
+        Drawn d = draw(open(FAMILY));
+        for (String side : List.of(ChatOptionsPage.THEIRS, ChatOptionsPage.MINE)) {
+            assertFalse(d.has(side + "." + SaveKind.TEXTS.name()), "no texts to tick: " + side);
+            assertEquals("false", d.item(side).value(), "nothing saved by default: " + side);
+        }
+        d.set(ChatOptionsPage.MINE, "true");
+        assertEquals(EnumSet.complementOf(EnumSet.of(SaveKind.TEXTS)), svc.autoSaves(FAMILY, true), "on: every kind it offers");
+        assertFalse(svc.textsChosen(FAMILY), "the texts never chosen there");
+    }
+
+    @Test
+    void untickingTheTextsIsStoredAsAnExplicitOff() {
+        Context c = open(FAMILY);
+        draw(c).set(ChatOptionsPage.THEIRS + "." + SaveKind.TEXTS.name(), "false");
+        assertTrue(svc.autoSaves(FAMILY, false).isEmpty(), "off");
+        assertEquals(EnumSet.of(SaveKind.TEXTS), svc.autoSaves(FAMILY, true), "the other side as it was");
+        Drawn d = draw(c);
+        assertEquals("false", d.item(ChatOptionsPage.THEIRS).value(), "nothing saved of theirs now");
+        String file = new String(svc.preferencesJson(), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(file.contains("\"autoSaveTexts\":false"), "a choice in the file, which travels: " + file);
+    }
+
+    /** The chats {@code startNow} was asked for, in order. */
+    private List<String> startsHeard() {
+        List<String> started = new ArrayList<>();
+        Savings.use(s -> (Saving) Proxy.newProxyInstance(Saving.class.getClassLoader(), new Class<?>[]{Saving.class}, (p, m, args) -> { // NOPMD: UseProperClassLoader, the proxy lives where its interface does
+            if (m.getName().equals("startNow")) {
+                started.add((String) args[0]);
+                return null;
+            }
+            try {
+                return m.invoke(Saving.NONE, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause();
+            }
+        }));
+        return started;
+    }
+
+    @Test
+    void filesChosenOnOneSideWhileTheOtherSavesThemKeepWhereSavingGot() throws Exception {
+        List<String> started = startsHeard();
+        svc.setAutoSave(FAMILY, false, EnumSet.of(SaveKind.PHOTOS)).get(); // theirs saving photos, one maybe held by a failure
+        Context c = open(FAMILY);
+        draw(c).set(ChatOptionsPage.MINE + "." + SaveKind.PHOTOS.name(), "true");
+        draw(c).set(ChatOptionsPage.MINE, "false");
+        draw(c).set(ChatOptionsPage.MINE, "true");
+        assertEquals(List.of(), started, "the chat's mark stays: moved, it let a held message go unsaved");
+    }
+
+    @Test
+    void theMineOffNoteIsAboutFilesNotTheDefaultTexts() throws Exception {
+        Context c = open(FAMILY);
+        draw(c).set(ChatOptionsPage.THEIRS + "." + SaveKind.PHOTOS.name(), "true");
+        assertEquals(I18n.t("chatOptions.autoSaveMineOff"), draw(c).item(ChatOptionsPage.MINE_OFF).label(),
+                "their photos saved, mine not: said, though my texts are kept");
+        draw(c).set(ChatOptionsPage.THEIRS + "." + SaveKind.PHOTOS.name(), "false");
+        draw(c).set(ChatOptionsPage.MINE + "." + SaveKind.TEXTS.name(), "false");
+        assertNull(find(draw(c), ChatOptionsPage.MINE_OFF), "no files saved of theirs: nothing to compare");
+    }
+
+    @Test
+    void aKindTickedBesideTheDefaultTextsSavesFromNowOn() throws Exception {
+        List<String> started = startsHeard();
+        Context c = open(FAMILY);
+        draw(c).set(ChatOptionsPage.THEIRS + "." + SaveKind.PHOTOS.name(), "true");
+        assertEquals(EnumSet.of(SaveKind.PHOTOS, SaveKind.TEXTS), svc.autoSaves(FAMILY, false));
+        assertEquals(List.of(FAMILY), started, "the first files chosen start now, as the switch does: never the history");
+        draw(c).set(ChatOptionsPage.THEIRS + "." + SaveKind.VIDEOS.name(), "true");
+        assertEquals(List.of(FAMILY), started, "files were saved already: nothing starts again");
+    }
+
     @Test
     void theProfilesMediaIsShownUnlessHidden() {
         Context c = open(FAMILY);
@@ -108,6 +206,7 @@ class ChatOptionsPageTest {
     void thePastWorksOnlyWhileSomethingIsSavedAndItsButtonSaysWhereItIs() throws Exception {
         Explorer ex = new Explorer();
         Savings.use(s -> ex.saving());
+        nothingSaved(FAMILY);
         Context c = open(FAMILY);
         Item go = draw(c).item(ChatOptionsPage.PAST);
         assertFalse(go.enabled(), "nothing saved: nothing to look for");

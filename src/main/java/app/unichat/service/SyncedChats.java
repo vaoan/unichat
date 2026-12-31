@@ -36,6 +36,23 @@ final class SyncedChats {
     }
 
     /**
+     * Each chat here by its key, leaving out a key two chats share (one chat's rooms of two accounts of a network): what
+     * acts on one chat can't tell which is meant. Null until the chats are in.
+     */
+    @Nullable Map<String, Chat> uniqueByKey() {
+        if (byKey() == null) return null;
+        Map<String, Chat> out = new LinkedHashMap<>();
+        java.util.Set<String> shared = new java.util.HashSet<>();
+        for (Chat c : svc.chats()) {
+            String key = c.prefKey();
+            if (key == null || c.space()) continue;
+            if (out.putIfAbsent(key, c) != null) shared.add(key);
+        }
+        out.keySet().removeAll(shared);
+        return out;
+    }
+
+    /**
      * Whether a chat with {@code key} was here when {@link #byKey} last looked (each round's start: one that isn't can't
      * say what it holds); asked of every key a round, so never the whole list again for each.
      */
