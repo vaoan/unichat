@@ -235,7 +235,7 @@ class MessageMenuPressUiTest {
         assertTrue(Files.exists(handedOver.getFirst()), "its downloaded file");
 
         Rows.choose(w, photo, I18n.t("message.saveAs"));
-        FxWait.until("said saved", () -> Rows.toastNow(w).equals(I18n.t("saver.saved", target.getFileName().toString())));
+        FxWait.until("said saved", () -> Rows.toastNow(w).equals(I18n.t("saver.saved", String.valueOf(target.getFileName()))));
         assertTrue(Files.size(target) > 0, "saved where the person chose");
     }
 

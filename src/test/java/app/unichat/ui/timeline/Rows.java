@@ -115,7 +115,7 @@ final class Rows {
             }
             double y = FxWait.fx(() -> middle(n));
             FxWait.settled();
-            if (FxWait.fx(() -> middle(n)) != y) continue; // still moving
+            if (Double.compare(FxWait.fx(() -> middle(n)), y) != 0) continue; // still moving
             double off = FxWait.fx(() -> offView(list, n));
             if (off == 0) return n;
             w.person.wheel(list, off > 0 ? 1 : -1); // below the view: towards the newer ones

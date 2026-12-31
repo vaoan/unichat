@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The Stickers tab's own buttons, pressed as a person does: a set's header opens and closes it, and favourites are rebuilt. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
-class StickerGridPressUiTest {
+final class StickerGridPressUiTest {
     private static final String GATITOS = "https://t.me/addstickers/gatitos";
     private static final String FLUX = "https://t.me/addstickers/FluxAnimation";
 

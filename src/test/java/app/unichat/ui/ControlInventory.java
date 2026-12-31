@@ -3,6 +3,7 @@ package app.unichat.ui;
 import app.unichat.Present;
 import app.unichat.api.KeyAction;
 import app.unichat.api.Timeline;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -27,6 +28,7 @@ import java.util.stream.Stream;
  * item a message's menu can offer ({@link Timeline.Act}). A control drawn from the core's list (a settings item, a menu
  * of the core's) is the one place that draws it.
  */
+@SuppressFBWarnings(value = "REDOS", justification = "reads the repo's own sources, a line at a time; never text from outside")
 final class ControlInventory {
     private ControlInventory() {}
 

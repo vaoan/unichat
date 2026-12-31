@@ -2,6 +2,7 @@ package app.unichat.ui.media;
 
 import app.unichat.Present;
 import app.unichat.ui.FxWait;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 
@@ -34,6 +35,7 @@ final class OwnPlayers {
      * (JUnit failed every media test there deleting its folder: "being used by another process"). So each look deletes what
      * it can, and collects what's left over for the next.
      */
+    @SuppressFBWarnings(value = "DM_GC", justification = "what holds a file JavaFX's media opened closes it only once collected (Windows)")
     static void letGo(Path dir) throws InterruptedException, ExecutionException {
         FxWait.until("every player of this test's files let go", () -> MediaPlayers.holding(dir) == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)

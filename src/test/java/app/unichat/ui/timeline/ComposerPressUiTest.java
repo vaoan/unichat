@@ -243,7 +243,7 @@ class ComposerPressUiTest {
         Drops.Dropped d = Drops.of(w().find(".composer"), java.util.List.of(file.toFile()));
         assertTrue(d.accepted(), "a drag with files over the box is taken");
         assertTrue(d.completed(), "and the drop is said done");
-        String name = file.getFileName().toString();
+        String name = String.valueOf(file.getFileName());
         FxWait.until("the file reaches the chat",
                 () -> w().svc.messages(PersonWindow.FAMILY).stream().anyMatch(m -> name.equals(m.fileName())));
     }
