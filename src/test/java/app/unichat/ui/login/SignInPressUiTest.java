@@ -19,6 +19,7 @@ import app.unichat.ui.PersonStage;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.input.Clipboard;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -161,6 +162,43 @@ class SignInPressUiTest {
         FxWait.onFx(() -> Clipboard.getSystemClipboard().clear());
         p().press(copy);
         assertEquals("ABCD-1234", FxWait.fx(() -> Clipboard.getSystemClipboard().getString()));
+    }
+
+    /** A field to choose in: its list opened by pressing it and a choice pressed, then by F4 and the arrows; the core gets the one chosen. */
+    @Test
+    @Covers("login/SignInParts.java:input.cb")
+    void aFieldToChooseInOpensAndTellsTheCoreTheOneChosen() throws Exception {
+        BridgeDemo demo = new BridgeDemo();
+        ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
+        bridge.flows = List.of(new BridgeSignIn.Flow("pick", "Pick", ""));
+        bridge.starts.put("pick", new BridgeSignIn.Step("P", "user_input", "fi.mau.pick", "", List.of(new BridgeSignIn.Field("select",
+                "region", "Region", "", null, false, null, List.of("uno", "dos", "tres"))), null, null, null));
+        demo.signIn = bridge;
+        SignInStage s = open(demo, Network.SIGNAL);
+        s.until(SignIns.Screen.STEP);
+        javafx.scene.control.ComboBox<?> cb = (javafx.scene.control.ComboBox<?>) Present.of(FxWait.fx(() -> s.pane().lookup("#field-region")));
+        Person.reachable(cb);
+        Person.Opened list = p().opens(cb).staysWhilePointerLeaves();
+        p().press(rowOf(list, "dos"));
+        list.closed();
+        assertEquals("dos", FxWait.fx(cb::getValue), "the one pressed");
+
+        FxWait.until("the list has the keyboard", cb::isFocused);
+        Person.Opened again = p().opensByKeys(cb, KeyCode.F4); // F4 opens it; the arrows and Enter choose and close it
+        p().keys(KeyCode.DOWN);
+        p().keys(KeyCode.ENTER);
+        again.closed();
+        assertEquals("tres", FxWait.fx(cb::getValue), "↓ the next, Enter takes it");
+
+        Button send = Present.of(FxWait.fx(() -> s.button(s.signIns.view().submit())));
+        p().press(send);
+        FxWait.until("the bridge got it", () -> !bridge.submitted().isEmpty());
+        assertEquals(List.of(Map.of("region", "tres")), bridge.submitted());
+    }
+
+    private static Node rowOf(Person.Opened list, String text) throws InterruptedException {
+        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> list.popup.getScene().getRoot().lookupAll(".list-cell").stream()
+                .filter(n -> n instanceof javafx.scene.control.ListCell<?> c && text.equals(c.getText())).findFirst().orElse(null)));
     }
 
     @Test

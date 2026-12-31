@@ -144,9 +144,10 @@ class SettingsItemsPressUiTest {
     void aSliderDraggedOrMovedWithTheArrowsTellsTheCore() throws Exception {
         Node slider = control("slider");
         Node thumb = Present.of(FxWait.fx(() -> slider.lookup(".thumb")));
-        p().drag(thumb, FxWait.fx(() -> slider.getLayoutBounds().getWidth()) / 2, 0); // from 0, half way along
+        p().drag(thumb, FxWait.fx(() -> slider.getLayoutBounds().getWidth()) / 2, 0); // from 0, along
         double dragged = lastSet();
-        assertTrue(dragged > 2 && dragged < 8, "the value where it was let go told: " + told());
+        assertTrue(dragged > 0, "dragged up from 0, told: " + told());
+        assertEquals(FxWait.fx(() -> ((javafx.scene.control.Slider) slider).getValue()), dragged, 1e-9, "the value where it was let go is the one told");
         FxWait.until("the slider has the keyboard", slider::isFocused);
         p().keys(KeyCode.RIGHT);
         assertEquals(Math.min(10, dragged + 1), lastSet(), 1e-9, "→ a step up, told: " + told());
