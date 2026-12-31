@@ -252,7 +252,7 @@ class WireDeadlineTest {
                     String head = head(in);
                     if (head == null) return;
                     if (head.startsWith("GET /events")) {
-                        out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                         byte[] ready = ": ready\n\n".getBytes(StandardCharsets.US_ASCII);
                         out.write((Integer.toHexString(ready.length) + "\r\n").getBytes(StandardCharsets.US_ASCII));
                         out.write(ready);
