@@ -312,7 +312,7 @@ class BridgeConfigTest {
         assertTrue(script.contains("export DB_URI=\"$(sqlite_uri \"$BD/$b.db\")?_txlock=immediate\""), "the bridges' address goes through sqlite_uri");
         String function = script.substring(script.indexOf("sqlite_uri() {"), script.indexOf("\n}\n", script.indexOf("sqlite_uri() {")) + 3);
         String path = "/Users/ana/Ana María 100% #1?x=y/signal.db";
-        Process bash = new ProcessBuilder("bash", "-c", function + "sqlite_uri \"$1\"", "bash", path).redirectErrorStream(true).start();
+        Process bash = new ProcessBuilder("bash", "-c", function + "sqlite_uri \"$1\"", "bash", path).redirectErrorStream(true).start(); // lgtm[java/relative-path-command] bash from PATH, as setup-mac.sh is run
         bash.getOutputStream().close();
         String said = new String(bash.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertEquals(0, bash.waitFor(), said);

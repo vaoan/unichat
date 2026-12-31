@@ -180,7 +180,7 @@ class OwnerAclTest {
         ProcessBuilder pb = PowerShell.process(PowerShell.command(script)).redirectErrorStream(true); // never pwsh's modules
         pb.environment().put("KEPT", kept.toString());
         pb.environment().put("OPEN", open.toString());
-        Process p = pb.start();
+        Process p = pb.start(); // lgtm[java/relative-path-command] Windows' own powershell, found as the person's shell finds it: the oracle
         p.getOutputStream().close();
         byte[] out = p.getInputStream().readAllBytes();
         String said = new String(out, StandardCharsets.UTF_8).strip();
