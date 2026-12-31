@@ -71,6 +71,7 @@ class PersonUiTest {
             javafx.scene.control.Slider sl = new javafx.scene.control.Slider(0, 100, 0);
             javafx.scene.layout.Pane pd = new javafx.scene.layout.Pane();
             pd.setPrefSize(200, 50);
+            pd.setMaxSize(200, 50); // its middle where the test says, however wide the window lays it out
             pd.setOnMousePressed(e -> padHeard.add("pressed " + Math.round(e.getX()) + "," + Math.round(e.getY())));
             pd.setOnMouseClicked(e -> padHeard.add("clicked " + e.getClickCount()));
             far = fa;
@@ -201,8 +202,11 @@ class PersonUiTest {
         p().pressAt(pd, 10, 20);
         p().pressHere();
         p().doublePress(pd);
-        assertEquals(List.of("pressed 10,20", "clicked 1", "pressed 10,20", "clicked 1", "pressed 100,25", "clicked 1",
-                "pressed 100,25", "clicked 2"), padHeard);
+        // Where each press landed; how a press counts with the one before is the system's (Windows counts the press
+        // here, quick on the same spot, as a double), but a double press always ends as one.
+        assertEquals(List.of("pressed 10,20", "pressed 10,20", "pressed 100,25", "pressed 100,25"),
+                padHeard.stream().filter(h -> h.startsWith("pressed")).toList());
+        assertEquals("clicked 2", padHeard.getLast(), "the double press: " + padHeard);
     }
 
     @Test
