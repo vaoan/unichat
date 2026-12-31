@@ -103,4 +103,21 @@ class DiscordChoicesTest {
         assertFalse(DiscordServers.noAnswer(new java.util.concurrent.CompletionException(new MatrixException(0, null, "Error bridging guild"))));
         assertFalse(DiscordServers.noAnswer(new IllegalStateException("x")));
     }
+
+    /** A refusal of a choice from elsewhere is an answer (settled), and says so in the log; no answer is neither. */
+    @Test
+    void aRefusalIsSettledAndLogged() {
+        java.io.PrintStream err = System.err; // NOPMD: CloseResource, the JVM's own, put back after
+        java.io.ByteArrayOutputStream log = new java.io.ByteArrayOutputStream();
+        try (java.io.PrintStream caught = new java.io.PrintStream(log, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setErr(caught);
+            assertTrue(DiscordServers.answered(null));
+            assertFalse(DiscordServers.answered(new MatrixException(0, BotChat.NO_REPLY, "no reply")));
+            assertTrue(log.toString(java.nio.charset.StandardCharsets.UTF_8).isEmpty(), "nothing said of done nor of no answer");
+            assertTrue(DiscordServers.answered(new java.util.concurrent.CompletionException(new MatrixException(0, null, "Failed to bridge"))));
+        } finally {
+            System.setErr(err);
+        }
+        assertTrue(log.toString(java.nio.charset.StandardCharsets.UTF_8).contains("refused by this bridge"), log.toString(java.nio.charset.StandardCharsets.UTF_8));
+    }
 }

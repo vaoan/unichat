@@ -30,9 +30,9 @@ class LeftChatsTest {
 
     /** The demo's chats, online. */
     private static final class Online extends MockChatService {
-        volatile boolean online = true;
+        volatile boolean up = true;
 
-        @Override public ConnectionState connectionState() { return online ? ConnectionState.ONLINE : ConnectionState.CONNECTING; }
+        @Override public ConnectionState connectionState() { return up ? ConnectionState.ONLINE : ConnectionState.CONNECTING; }
     }
 
     private final Online svc = new Online();
@@ -76,7 +76,7 @@ class LeftChatsTest {
 
     @Test
     void beforeTheChatsAreInNothingIsSaidNorLeft() {
-        svc.online = false;
+        svc.up = false;
         Chat c = aChat();
         LeftChats l = chats();
         assertNull(l.here());

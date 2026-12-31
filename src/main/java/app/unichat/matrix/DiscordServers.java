@@ -46,7 +46,17 @@ final class DiscordServers {
         this.bots = bots;
         this.accounts = accounts;
         this.synced = new SyncedServers(chosen, new SyncedServers.Bridge(this::account, this::listedGuilds,
-                (id, on) -> setDiscordGuildBridged(id, on).handle((v, e) -> e == null || !noAnswer(e))));
+                (id, on) -> setDiscordGuildBridged(id, on).handle((v, e) -> answered(e))));
+    }
+
+    /** Whether the bridge answered a choice from elsewhere ({@code e} null: done); a refusal is logged, then settled. */
+    static boolean answered(@Nullable Throwable e) {
+        if (e == null) return true;
+        if (noAnswer(e)) return false;
+        Throwable c = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+        System.err.println("A Discord server chosen on another computer was refused by this bridge; left as it is: "
+                + c.getClass().getSimpleName());
+        return true;
     }
 
     /** Whether {@code e} is the bot saying nothing in time (tried again later), not an answer (done or refused). */
