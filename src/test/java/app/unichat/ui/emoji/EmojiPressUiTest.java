@@ -197,7 +197,7 @@ class EmojiPressUiTest {
         FxWait.until("no longer a favourite", () -> !Present.of(library).isFavorite(item));
     }
 
-    private static @Nullable Button tileOf(javafx.scene.Parent pane, String emoji) {
+    private static @Nullable Button tileOf(Parent pane, String emoji) {
         return pane.lookupAll(".emoji-button").stream().filter(n -> n instanceof Button b && emoji.equals(b.getText()) && b.isVisible())
                 .map(Button.class::cast).findFirst().orElse(null);
     }
