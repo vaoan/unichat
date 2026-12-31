@@ -69,7 +69,7 @@ class CloakPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CloakSend.java:open.r", "timeline/CloakSend.java:open.cancel"})
+    @Covers({"timeline/Composer.java:attachMenu.item", "timeline/CloakSend.java:open.r", "timeline/CloakSend.java:open.cancel"})
     void aLevelIsPickedWithThePointerAndCancelClosesTheSheet() throws Exception {
         sheet();
         RadioButton light = level("LIGHT");
