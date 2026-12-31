@@ -28,7 +28,6 @@ import java.util.stream.Stream;
  * item a message's menu can offer ({@link Timeline.Act}). A control drawn from the core's list (a settings item, a menu
  * of the core's) is the one place that draws it.
  */
-@SuppressFBWarnings(value = "REDOS", justification = "reads the repo's own sources, a line at a time; never text from outside")
 final class ControlInventory {
     private ControlInventory() {}
 
@@ -65,10 +64,7 @@ final class ControlInventory {
      * is named under, so a control added elsewhere in the file never takes another's key. A statement isn't one: no
      * keyword first, no type before the name, no {@code =} or lambda.
      */
-    private static final Pattern MEMBER = Pattern.compile("^(?: {4}| {8})(?!return\\b|if\\b|for\\b|while\\b|switch\\b|catch\\b|else\\b|try\\b"
-            + "|do\\b|new\\b|throw\\b|super\\b|this\\b|case\\b|yield\\b)"
-            + "(?:(?:public|protected|private|static|final|synchronized|abstract|default|native)\\s+)*"
-            + "(?:(?:<[^>]+>\\s+)?[\\w.]+(?:<[^=]*?>)?(?:\\[\\])*\\s+(\\w+)|([A-Z]\\w*))\\s*\\(");
+    private static final Pattern MEMBER = member();
     private static final Pattern FIELD = Pattern.compile("^ {4}(?:private|public|protected|static|final)\\b.*=");
     private static final Pattern HANDLER = Pattern.compile("(?:(\\w+)\\.)?(setOn\\w+|addEvent(?:Handler|Filter)|hoverProperty|getSelectionModel)\\(");
 
@@ -79,6 +75,14 @@ final class ControlInventory {
     static final Map<String, String> NOT_CONTROLS = Map.of(
             "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is",
             "key:BRING_FRONT", "the macOS helper's system-wide hotkey, never a key the window gets (desk/NativeBarHotkeyTest)");
+
+    @SuppressFBWarnings(value = "REDOS", justification = "reads the repo's own sources, a line at a time; never text from outside")
+    private static Pattern member() {
+        return Pattern.compile("^(?: {4}| {8})(?!return\\b|if\\b|for\\b|while\\b|switch\\b|catch\\b|else\\b|try\\b"
+                + "|do\\b|new\\b|throw\\b|super\\b|this\\b|case\\b|yield\\b)"
+                + "(?:(?:public|protected|private|static|final|synchronized|abstract|default|native)\\s+)*"
+                + "(?:(?:<[^>]+>\\s+)?[\\w.]+(?:<[^=]*?>)?(?:\\[\\])*\\s+(\\w+)|([A-Z]\\w*))\\s*\\(");
+    }
 
     /** Every control of the window, in the order of its files and lines. */
     static List<Control> all() {
