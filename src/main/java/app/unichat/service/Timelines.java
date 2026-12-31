@@ -25,8 +25,12 @@ final class Timelines implements Timeline {
     private final MessageMenus menus;
     /** Its rows, built again at each change: each message's content kept while it stays the same. */
     private final ThreadRows threadRows = new ThreadRows();
-    /** The stickers and GIFs already seen here, by chat and message: each kept among the recents once. */
-    private final Map<String, Boolean> seenOnce = app.unichat.support.BoundedMap.byUse(4096);
+    /**
+     * The stickers and GIFs already seen here, each chat's messages' ids: each kept among the recents once. A chat's
+     * set holds only messages it has loaded (a count bound would let a long chat's first ones be seen again at each
+     * build); the chats are bounded instead, one opened again after many others seeing its stickers again once.
+     */
+    private final Map<String, Set<String>> seenOnce = app.unichat.support.BoundedMap.byUse(64);
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
 
@@ -101,7 +105,7 @@ final class Timelines implements Timeline {
         Map<String, Message> byId = new java.util.HashMap<>();
         for (Message m : messages) byId.put(m.id(), m);
         built = new Built(chatId, Map.copyOf(byId));
-        seen(messages);
+        seen(chatId, messages, true);
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
@@ -116,7 +120,7 @@ final class Timelines implements Timeline {
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
-        seen(picked);
+        seen(chatId, picked, false);
         return threadRows.build(picked, around(chatId));
     }
 
@@ -124,7 +128,13 @@ final class Timelines implements Timeline {
      * The stickers and GIFs a window is given rows of are seen: kept among the recents here, where the rows are built.
      * The window telling it from drawing each row waited on the core there (2026-12-30).
      */
-    private void seen(List<Message> messages) {
+    private void seen(String chatId, List<Message> messages, boolean all) {
+        Set<String> before;
+        synchronized (seenOnce) {
+            before = seenOnce.computeIfAbsent(chatId, k -> new java.util.HashSet<>());
+            // All its loaded messages given: what's no longer loaded is let go (it can't be drawn without being loaded).
+            if (all) before.retainAll(messages.stream().map(Message::id).collect(java.util.stream.Collectors.toSet()));
+        }
         Picks p = null;
         for (Message m : messages) {
             String url = m.mediaUrl();
@@ -133,7 +143,7 @@ final class Timelines implements Timeline {
             // Each message once, as when its row was first drawn: the library telling a change redraws the rows,
             // and telling it again at each build would never end.
             synchronized (seenOnce) {
-                if (seenOnce.put(m.chatId() + "\n" + m.id(), Boolean.TRUE) != null) continue;
+                if (!before.add(m.id())) continue;
             }
             if (p == null) p = picks();
             p.seen(MediaLibrary.of(m));

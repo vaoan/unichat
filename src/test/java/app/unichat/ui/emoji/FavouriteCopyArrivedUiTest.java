@@ -137,12 +137,12 @@ class FavouriteCopyArrivedUiTest {
             FxWait.onFx(pane::refresh);
             assertEquals(before, asked.get(), "a redraw with no copy come never asks the foreign address again");
 
-            java.util.List<javafx.scene.Node> before = tiles(pane);
+            java.util.List<javafx.scene.Node> failedTiles = tiles(pane);
             copy.set(png); // the cloud brought their copies
             svc.copiesArrived(java.util.Set.of("one.png", "two.png"));
             // The tiles drawn again first: the core's news reaches the tab two turns of the UI thread later, and the
             // failed tile still there passed for "failed again" (now and then on CI).
-            FxWait.until("the tiles drawn again", () -> FxWait.fx(() -> anew(pane, before)));
+            FxWait.until("the tiles drawn again", () -> FxWait.fx(() -> anew(pane, failedTiles)));
             FxWait.until("drawn from the copies, or failed again", () -> FxWait.fx(() -> drawn(pane) || failed(pane)));
             assertTrue(FxWait.fx(() -> drawn(pane)), "both drawn from their copies");
         } finally {

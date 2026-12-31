@@ -249,6 +249,23 @@ class MessageMenusTest {
     }
 
     @Test
+    void aChatWithMoreStickersThanAnyBoundSeesItsFirstOnesOnceToo() {
+        Message[] many = new Message[4200];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = text("$" + i, false, "");
+            many[i].setType(MessageType.STICKER);
+            many[i].setMediaUrl("mxc://s/sticker-" + i);
+        }
+        svc.say("!c", many);
+        app.unichat.api.Picks picks = views.composing().picks("w");
+        var _ = timeline.rows("!c");
+        var _ = timeline.rows("!c"); // built again: the library's change redraws the rows
+        List<String> recents = picks.recents(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList();
+        assertFalse(recents.contains("mxc://s/sticker-0"), "the chat's first sticker seen once, not again at each build: " + recents);
+        assertEquals("mxc://s/sticker-4199", recents.getFirst(), "the latest seen first");
+    }
+
+    @Test
     void aMessageTheChatDoesntHaveOffersNothing() {
         assertEquals(List.of(), timeline.menu("!c", "$gone", Asking.NONE));
         assertEquals(Set.of(), timeline.offers("!c", "$gone"));
