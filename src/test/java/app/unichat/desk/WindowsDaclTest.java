@@ -93,11 +93,21 @@ class WindowsDaclTest {
         UserPrincipal ownerRights = dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName("OWNER RIGHTS");
         Objects.requireNonNull(Files.getFileAttributeView(stuck, AclFileAttributeView.class)).setAcl(List.of(AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW).setPrincipal(ownerRights).setPermissions(AclEntryPermission.READ_DATA).build()));
+        assumeTrue(lockedOut(stuck), "this account passes every ACL by its privileges (CI's elevated runner): nothing is refused");
         OwnerAcl.restrict(folder, true); // said, never a save's failure
         assertTrue(OwnerAcl.keptFromFolder(folder), "the folder's own entries are its owner's alone already");
         assertFalse(OwnerAcl.alone(folder, true), "but not taken as done: tried again next run");
         Files.delete(stuck);
         OwnerOnly.tookItsFolders(folder);
+    }
+
+    private static boolean lockedOut(Path p) {
+        try {
+            var _ = new WindowsDacl().kept(p);
+            return false;
+        } catch (IOException refused) {
+            return true;
+        }
     }
 
     private static List<AclEntry> acl(Path p) throws IOException {
