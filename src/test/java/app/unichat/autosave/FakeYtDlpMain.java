@@ -52,8 +52,17 @@ final class FakeYtDlpMain {
             int space = step.indexOf(' ');
             String what = space < 0 ? step : step.substring(0, space);
             String rest = space < 0 ? "" : step.substring(space + 1);
-            if ("exit".equals(what)) System.exit(Integer.parseInt(rest));
+            if ("exit".equals(what)) System.exit(number(rest));
             fake.run(what, rest);
+        }
+    }
+
+    /** A step's number (an exit code, a port); a step written wrong says so. */
+    private static int number(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("not a number in a step: " + text, e);
         }
     }
 
@@ -77,7 +86,7 @@ final class FakeYtDlpMain {
                 String template = Objects.requireNonNull(after("-o"), "-o");
                 save(Path.of(template.substring(0, template.lastIndexOf('/'))).resolve(rest));
             }
-            case "started" -> started(Integer.parseInt(rest));
+            case "started" -> started(number(rest));
             case "" -> { }
             default -> throw new IllegalArgumentException("no such step: " + what);
         }
