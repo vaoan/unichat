@@ -112,13 +112,31 @@ class WindowKeysPressUiTest {
         FxWait.until("an unread chat opens", () -> !start.equals(pw.view.currentChatId()));
         String unread = Present.of(pw.view.currentChatId());
         assertNotEquals(start, unread);
+        String before = unreadBefore(pw, unread);
         pw.person.keys(KeyCode.ALT, KeyCode.SHIFT, KeyCode.UP);
-        FxWait.until("another unread one opens", () -> !unread.equals(pw.view.currentChatId()));
+        FxWait.until("the unread chat before it opens: " + before, () -> before.equals(pw.view.currentChatId()));
         Chat open = Present.of(svc.chat(Present.of(pw.view.currentChatId())));
         boolean was = open.isUnread();
         pw.person.shortcut(KeyCode.SHIFT, KeyCode.U);
         FxWait.until("read and unread swap", () -> open.isUnread() != was);
         assertNotEquals(next, start, "two chats");
+    }
+
+    /** The unread chat before {@code id} in the list as drawn, going round from the top to the end. */
+    @SuppressWarnings("unchecked") // the chat list's items are the core's rows
+    private static String unreadBefore(PersonWindow pw, String id) throws InterruptedException {
+        javafx.scene.control.ListView<app.unichat.api.ChatList.Row> list =
+                (javafx.scene.control.ListView<app.unichat.api.ChatList.Row>) pw.find(".chat-list");
+        return FxWait.fx(() -> {
+            List<app.unichat.api.ChatList.Row> rows = List.copyOf(list.getItems());
+            int at = 0;
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).id().equals(id)) at = i;
+            for (int step = 1; step < rows.size(); step++) {
+                app.unichat.api.ChatList.Row r = rows.get(Math.floorMod(at - step, rows.size()));
+                if (r.kind() == app.unichat.api.ChatList.Kind.CHAT && r.unread()) return r.id();
+            }
+            throw new AssertionError("no other unread chat in " + rows);
+        });
     }
 
     @Test

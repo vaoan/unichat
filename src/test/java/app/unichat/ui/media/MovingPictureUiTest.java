@@ -18,6 +18,7 @@ import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -430,20 +431,22 @@ class MovingPictureUiTest {
 
     /**
      * A player of a 10 s clip of this test's, ready and never played. On Windows a player now and then fails at once
-     * (UNKNOWN), and the waits for READY never ended: one that fails is let go and another made, as the app's own
-     * players are ({@code PlayerTries}), and three failures fail the test with what they said.
+     * (UNKNOWN): it's made as the app makes a clip's ({@link PlayerTries#open}, the viewer's and the chat's), so one that
+     * fails is let go and another made by the app's own rule, and the test makes no tries of its own.
      */
     private MediaPlayer ready() throws IOException, InterruptedException {
         Path clip = mp4("clip.mp4", 250);
-        List<String> failed = new CopyOnWriteArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            int before = failed.size();
-            MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, failed::add)));
-            FxWait.until("ready, or failed", () -> p.getStatus() == MediaPlayer.Status.READY || failed.size() > before);
-            if (FxWait.fx(() -> p.getStatus() == MediaPlayer.Status.READY)) return p;
-            FxWait.onFx(() -> MediaPlayers.letGo(p));
-        }
-        throw new AssertionError("no player got ready: " + failed);
+        java.util.concurrent.atomic.AtomicReference<@Nullable MediaPlayer> made = new java.util.concurrent.atomic.AtomicReference<>();
+        List<String> gaveUp = new CopyOnWriteArrayList<>();
+        boolean[] taken = {false}; // UI thread: once the test has it, a failure is the test's to see
+        FxWait.onFx(() -> new PlayerTries<MediaPlayer>("MovingPictureUiTest", clip, "the test fails").open(() -> !taken[0],
+                failed -> MediaPlayers.open(clip, failed), (p, failed) -> made.set(p), MediaPlayers::letGo, gaveUp::addAll));
+        FxWait.until("ready, or given up", () -> !gaveUp.isEmpty() || (made.get() != null && Present.of(made.get()).getStatus() == MediaPlayer.Status.READY));
+        assertEquals(List.of(), gaveUp, "no player got ready");
+        return FxWait.fx(() -> {
+            taken[0] = true;
+            return Present.of(made.get());
+        });
     }
 
     /** That player, played (heard playing) and paused. */

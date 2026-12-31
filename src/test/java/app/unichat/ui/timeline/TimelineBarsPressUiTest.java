@@ -138,7 +138,7 @@ class TimelineBarsPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/CloakBar.java:button.site", "timeline/UploadBar.java:button.site"})
+    @Covers({"timeline/CloakBar.java:button.iconButton", "timeline/UploadBar.java:button.iconButton"})
     void theProtectionsAndTheUploadsCrossesAreToldToTheCore() throws Exception {
         List<String> pressed = new CopyOnWriteArrayList<>();
         Protection protecting = new Protection(Protection.Phase.PROTECTING, "foto.jpg", ProtectionLevel.MEDIUM, null, 0.37,

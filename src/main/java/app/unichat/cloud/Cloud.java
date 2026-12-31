@@ -178,7 +178,13 @@ public final class Cloud implements CloudSync {
     }
 
     @Override
-    public Status status() { return status.get(); }
+    public Status status() {
+        Status s = status.get();
+        if (s.connected() || s.lastSync() != null || s.error() != null || account.get() == null) return s;
+        // An account and no round over yet (its first took 8 minutes on the person's PC): connected, being checked.
+        return new Status(true, null, null, s.uploaded(), s.waiting(), s.now(), s.retrying(), s.nextRetry(), s.conflicts(),
+                s.lastVerified(), vaultKnown(s.vault()), s.moving(), s.vaultNotice(), s.mediaPaused());
+    }
 
     /** Set once a round of this session has the account's settings and choices in, or found no account. */
     private volatile boolean settingsHeard;

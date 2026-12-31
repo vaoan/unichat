@@ -90,7 +90,7 @@ class ControlCoverageTest {
     @Test
     void theInventoryFindsTheHoverBarsButtons() {
         Set<String> keys = ControlInventory.sites().stream().map(ControlInventory.Control::key).collect(Collectors.toSet());
-        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:more.message.more", "timeline/MessageActionsUi.java:hoverActions.message.react")), String.valueOf(keys));
+        assertTrue(keys.containsAll(List.of("timeline/MessageActionsUi.java:hoverActions.more", "timeline/MessageActionsUi.java:hoverActions.message.react")), String.valueOf(keys));
         assertTrue(keys.stream().noneMatch(ControlInventory.NOT_CONTROLS::containsKey), "factories aren't controls");
         assertEquals(keys.size(), ControlInventory.sites().size(), "every key names one control");
     }
@@ -123,6 +123,56 @@ class ControlCoverageTest {
         assertEquals("Bar", ControlInventory.member(lines, 3), "the constructor");
         assertEquals("buttons", ControlInventory.member(lines, 8), "a method declared over two lines, through an if");
         assertEquals("draw", ControlInventory.member(lines, 11), "a nested class's method");
+    }
+
+    /**
+     * A method that makes a control is a factory: each call of it, or the method handed on, is the control, and what it
+     * makes inside isn't (the rail's "+" and settings were one key, pressed for neither); an override's control is its
+     * own; a class of the window's own named like a control isn't one; a drop, a wheel, a hover and a list's choice are.
+     */
+    @Test
+    void eachCallOfAFactoryIsAControlAndWhatItMakesInsideIsnt() {
+        List<String> rail = List.of(
+                "import javafx.scene.control.Button;",
+                "final class Rail {",
+                "    Rail() {",
+                "        addAccount = railButton(plus);",
+                "        list.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> open(b));",
+                "    }",
+                "    void draw() {",
+                "        top.add(places.computeIfAbsent(id, this::place));",
+                "        spin = new Spinner(p);",
+                "        target.setOnDragDropped(e -> drop(e));",
+                "    }",
+                "    private Button place(String id) {",
+                "        Button b = railButton(icon(id));",
+                "        return b;",
+                "    }",
+                "    private static Button railButton(Node graphic) {",
+                "        Button b = new Button();",
+                "        return b;",
+                "    }",
+                "}");
+        List<String> bar = List.of(
+                "final class CloakBar extends TaskBar {",
+                "    @Override",
+                "    protected Button button(TaskAction a) {",
+                "        return Icons.iconButton(Icons.CLOSE, a.label(), a.run());",
+                "    }",
+                "}");
+        List<String> icons = List.of(
+                "final class Icons {",
+                "    public static javafx.scene.control.Button iconButton(String icon, String tooltip, Runnable action) {",
+                "        javafx.scene.control.Button b = new javafx.scene.control.Button();",
+                "    }",
+                "}");
+        Map<String, List<String>> sources = Map.of("chats/Rail.java", rail, "timeline/CloakBar.java", bar, "Icons.java", icons);
+        List<ControlInventory.Factory> factories = ControlInventory.factories(sources);
+        assertEquals(List.of("Rail.addAccount", "Rail.list.getSelectionModel", "draw.place", "draw.target.setOnDragDropped"),
+                ControlInventory.sites("chats/Rail.java", rail, factories).stream().map(c -> c.key().substring("chats/Rail.java:".length())).toList());
+        assertEquals(List.of("timeline/CloakBar.java:button.iconButton"),
+                ControlInventory.sites("timeline/CloakBar.java", bar, factories).stream().map(ControlInventory.Control::key).toList());
+        assertEquals(List.of(), ControlInventory.sites("Icons.java", icons, factories), "the factory's own button");
     }
 
     /** {@code top}'s source, found among the tests' own files. */

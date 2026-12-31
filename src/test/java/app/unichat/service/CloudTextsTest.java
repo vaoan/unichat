@@ -43,6 +43,21 @@ class CloudTextsTest {
         assertTrue(Double.isNaN(CloudTexts.ring(settings)), "only files going up fill it");
     }
 
+    /** An account whose first round isn't over: connected, being checked, never "hasn't synced" (read as not connected). */
+    @Test
+    void aFirstRoundIsConnectedAndChecking() {
+        CloudSync.Status first = new CloudSync.Status(true, null, null, 0, 0);
+        assertTrue(first.checking());
+        assertEquals("Conectada · revisando la cuenta por primera vez…", CloudTexts.status(first, AT));
+        assertEquals(List.of("Nube: conectada, revisando la cuenta por primera vez…"), CloudTexts.menuLines(first, AT));
+        CloudSync.Status settings = new CloudSync.Status(true, null, null, 0, 0, new CloudSync.Activity(CloudSync.Step.SETTINGS, 0, 0, null), 0, null, 0, null);
+        assertEquals("Revisando tus ajustes y las opciones de los chats…", CloudTexts.status(settings, AT), "a step going on says itself");
+        assertFalse(new CloudSync.Status(true, null, "sin red", 0, 0).checking(), "a first round that failed says why");
+        assertFalse(new CloudSync.Status(true, NOW, null, 0, 0).checking());
+        assertFalse(CloudSync.Status.OFF.checking(), "no account");
+        assertEquals("Todavía no ha sincronizado.", CloudTexts.status(CloudSync.Status.OFF, AT));
+    }
+
     @Test
     void whenIdleHowItWentAndWhatsWaiting() {
         CloudSync.Status idle = new CloudSync.Status(true, NOW.minusSeconds(120), null, 28, 3, null, 2, NOW.plusSeconds(300), 1, null);

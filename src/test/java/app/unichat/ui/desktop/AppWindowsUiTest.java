@@ -78,6 +78,34 @@ class AppWindowsUiTest {
         });
     }
 
+    /**
+     * While the windows are watched, one hidden and shown again is watched again (its keys still taken), and once closed
+     * nothing of the watching holds it: a closed viewer's stage, scene and pictures are let go.
+     */
+    @Test
+    void aWindowShownAgainIsWatchedAndOneClosedIsLetGo() throws Exception {
+        app.unichat.ui.PersonWindow.toolkit();
+        Platform.setImplicitExit(false);
+        Stage main = FxWait.fx(() -> shown("main"));
+        uninstall = FxWait.fx(() -> AppWindows.install(main));
+        java.lang.ref.WeakReference<Stage> viewer = FxWait.fx(() -> new java.lang.ref.WeakReference<>(shown("viewer")));
+        FxWait.onFx(() -> app.unichat.Present.of(viewer.get()).hide());
+        FxWait.onFx(() -> app.unichat.Present.of(viewer.get()).show());
+        org.junit.jupiter.api.Assertions.assertTrue(taken(app.unichat.Present.of(viewer.get())), "shown again, still watched");
+        FxWait.onFx(() -> app.unichat.Present.of(viewer.get()).close());
+        FxWait.settled();
+        org.junit.jupiter.api.Assertions.assertTrue(app.unichat.Collected.collected(viewer), "closed, nothing of the watching holds it");
+        FxWait.onFx(main::hide);
+    }
+
+    private static Stage shown(String title) {
+        Stage st = new Stage();
+        st.setScene(new Scene(new StackPane(), 300, 200));
+        st.setTitle(title);
+        st.show();
+        return st;
+    }
+
     /** Whether the shortcut ⌘` sent in {@code st} is taken before its own content hears it. */
     private static boolean taken(Stage st) throws InterruptedException {
         boolean[] reached = {false};

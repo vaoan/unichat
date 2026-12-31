@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The list's filters, a server's channels and the side panel's tabs, pressed as a person does. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class ChatColumnPressUiTest {
-    private static final String SERVER = "!server:demo";
+    static final String SERVER = "!server:demo";
     private static final List<String> CHANNELS = List.of("!srv-general:demo", "!srv-memes:demo");
 
     private @Nullable PersonWindow w;
@@ -44,7 +44,7 @@ class ChatColumnPressUiTest {
     }
 
     @Test
-    @Covers("chats/FilterBar.java:part.b")
+    @Covers("chats/FilterBar.java:build.part")
     void eachFilterPressedShowsItsList() throws Exception {
         PersonWindow pw = open(new MockChatService());
         Node unread = filter(pw, I18n.t("chatList.chip.unread"));

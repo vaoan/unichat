@@ -57,7 +57,7 @@ class LinkPressUiTest {
     }
 
     @Test
-    @Covers("timeline/HtmlView.java:part.site")
+    @Covers("timeline/HtmlView.java:part.link")
     void aFormattedMessagesLinkOpensItsAddress() throws Exception {
         Message m = received(x -> {
             x.setBody("mira el documento");

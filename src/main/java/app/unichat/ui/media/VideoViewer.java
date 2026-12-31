@@ -47,8 +47,8 @@ final class VideoViewer {
     private @Nullable MediaPlayer player;
     private @Nullable VideoControls controls;
     private @Nullable Runnable onSave;
-    /** Bumped when its player is let go: what an old one says late is no longer heard. */
-    private long generation;
+    /** The players being tried for what shows now: an older one's failures are nobody's. */
+    private @Nullable PlayerTries<MediaPlayer> tries;
 
     private VideoViewer(Consumer<Path> openElsewhere) {
         this.openElsewhere = openElsewhere;
@@ -161,24 +161,18 @@ final class VideoViewer {
 
     /** @param mayConvert when its players failed, try once more through ffmpeg */
     private void playVideo(Path file, boolean mayConvert) {
-        playVideo(file, mayConvert, new PlayerTries(WHERE, file));
+        PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, mayConvert ? "converting it" : "failure screen");
+        tries = mine;
+        mine.open(() -> stage.isShowing() && tries == mine, failed -> MediaPlayers.open(file, failed),
+                (p, failed) -> show(p, file, failed), _ -> release(), _ -> {
+                    if (mayConvert) convertAndPlay(file);
+                    else fail(I18n.t("video.unsupported"), file);
+                });
     }
 
-    private void playVideo(Path file, boolean mayConvert, PlayerTries tries) {
-        if (!stage.isShowing()) return; // closed while its file was read: a player now would never be let go
-        long mine = generation;
-        Consumer<String> failed = why -> {
-            if (!stage.isShowing() || mine != generation) return;
-            boolean again = tries.failed(why, mayConvert ? "converting it" : "failure screen");
-            release();
-            if (again) playVideo(file, mayConvert, tries);
-            else if (mayConvert) convertAndPlay(file);
-            else fail(I18n.t("video.unsupported"), file);
-        };
-        MediaPlayer p = MediaPlayers.open(file, failed);
-        if (mine != generation) return; // failed at once: tried again or fell back meanwhile
+    /** {@code p} on the screen with its bar, asked to play; {@code failed} when it ends far too early. */
+    private void show(MediaPlayer p, Path file, Consumer<String> failed) {
         player = p;
-        if (p == null) return;
         stage.getProperties().put(PLAYER, p);
         MediaView view = new MediaView(p);
         view.setPreserveRatio(true);
@@ -255,7 +249,6 @@ final class VideoViewer {
     }
 
     private void release() {
-        generation++;
         VideoControls c = controls;
         if (c != null) c.dispose();
         controls = null;

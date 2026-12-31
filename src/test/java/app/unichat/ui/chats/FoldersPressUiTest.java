@@ -77,6 +77,16 @@ class FoldersPressUiTest {
     }
 
     @Test
+    @Covers("chats/AskSheet.java:ask.field.setOnAction")
+    void enterInTheNamesFieldMakesTheFolder() throws Exception {
+        askNewFolder();
+        w().person.type("Viajes");
+        w().person.keys(javafx.scene.input.KeyCode.ENTER);
+        FxWait.until("the folder is made", () -> names().contains("Viajes"));
+        FxWait.until("the question went", () -> !ChatsPress.overlayOpen(w()));
+    }
+
+    @Test
     @Covers("chats/AskSheet.java:ask.cancel")
     void cancelTurnsTheQuestionDownAndMakesNothing() throws Exception {
         askNewFolder();

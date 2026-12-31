@@ -70,7 +70,7 @@ class HoverBarPressUiTest {
     }
 
     @Test
-    @Covers({"timeline/MessageActionsUi.java:more.message.more", "timeline/MessageActionsUi.java:messageMenu.item"})
+    @Covers({"timeline/MessageActionsUi.java:hoverActions.more", "timeline/MessageActionsUi.java:messageMenu.item"})
     void theMoreButtonsMenuStaysWhileThePointerGoesToItAndItsItemDoesItsThing() throws Exception {
         Message m = text();
         Node more = Rows.barButton(w(), m, "message.more");

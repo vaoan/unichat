@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Favourites saved on another computer: their addresses are that computer's server's, so their tiles fail or never
@@ -92,6 +93,21 @@ class FavouriteCopyArrivedUiTest {
         }) && pane.lookupAll(".sticker-tile").size() == 2;
     }
 
+    /** The failures each tile shows now, each its own node: one drawn after is a new failure. */
+    private static java.util.Set<javafx.scene.Node> failures(javafx.scene.Parent pane) {
+        java.util.Set<javafx.scene.Node> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        pane.lookupAll(".sticker-tile").forEach(t -> {
+            javafx.scene.Node retry = t.lookup(".media-retry");
+            if (retry != null) seen.add(retry);
+        });
+        return seen;
+    }
+
+    /** A tile shows a failure that wasn't among {@code old}: it failed again since. */
+    private static boolean failedAgain(javafx.scene.Parent pane, java.util.Set<javafx.scene.Node> old) {
+        return failures(pane).stream().anyMatch(n -> !old.contains(n));
+    }
+
     private static boolean failed(javafx.scene.Parent pane) {
         return pane.lookupAll(".sticker-tile").stream().anyMatch(t -> t.lookup(".media-retry") != null);
     }
@@ -125,10 +141,12 @@ class FavouriteCopyArrivedUiTest {
             FxWait.onFx(pane::refresh);
             assertEquals(before, asked.get(), "a redraw with no copy come never asks the foreign address again");
 
+            java.util.Set<javafx.scene.Node> old = FxWait.fx(() -> failures(pane));
             copy.set(png); // the cloud brought their copies
             svc.copiesArrived(java.util.Set.of("one.png", "two.png"));
-            // the tiles still show their failure until the news of the copies reaches them: wait for the drawing itself
-            FxWait.until("both drawn from their copies", () -> drawn(pane));
+            // the tiles still show their old failure until the news of the copies reaches them: a failure after it is a new one
+            FxWait.until("both drawn from their copies, or one failed again", () -> drawn(pane) || failedAgain(pane, old));
+            assertTrue(FxWait.fx(() -> drawn(pane)), "both drawn from their copies, none failed again");
         } finally {
             FxWait.onFx(() -> pane.getScene().getWindow().hide());
         }
@@ -165,9 +183,11 @@ class FavouriteCopyArrivedUiTest {
         try {
             FxWait.until("the favourite is suggested", () -> !row.lookupAll(".sticker-tile").isEmpty());
             FxWait.until("the suggestion fails: its address is another computer's", () -> failed(row));
+            java.util.Set<javafx.scene.Node> old = FxWait.fx(() -> failures(row));
             copy.set(png);
             svc.copiesArrived(java.util.Set.of("one.png"));
-            FxWait.until("drawn from its copy", () -> drawnOne(row));
+            FxWait.until("drawn from its copy, or failed again", () -> drawnOne(row) || failedAgain(row, old));
+            assertTrue(FxWait.fx(() -> drawnOne(row)), "drawn from its copy, not failed again");
         } finally {
             FxWait.onFx(() -> row.getScene().getWindow().hide());
         }

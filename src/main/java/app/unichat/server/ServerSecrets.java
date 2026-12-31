@@ -2,6 +2,7 @@ package app.unichat.server;
 
 import app.unichat.support.Folders;
 import app.unichat.support.SafeFile;
+import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -14,17 +15,26 @@ import java.util.Properties;
 /** The local server's secrets file: its account, registration token and double-puppet token, made up the first time. */
 final class ServerSecrets {
     private final Path dir;
+    private final @Nullable Path ownFolder;
     private final java.util.concurrent.atomic.AtomicBoolean folderKept = new java.util.concurrent.atomic.AtomicBoolean();
 
-    ServerSecrets(Path dir) {
+    ServerSecrets(Path dir) { this(dir, null); }
+
+    /** {@code ownFolder}: Unichat's own folder holding {@code dir} (made with it), kept the person's too; null for none. */
+    ServerSecrets(Path dir, @Nullable Path ownFolder) {
         this.dir = dir;
+        this.ownFolder = ownFolder;
     }
 
     /** What's saved, after creating whatever is missing. */
     Properties load() throws IOException {
         // The server's whole folder is the person's: what tuwunel and the bridges write there (their databases, a
         // config a bridge saves itself) takes its one entry on Windows, and other accounts can't enter it anywhere.
-        if (folderKept.compareAndSet(false, true)) Folders.ownerOnlyIfItCan(dir); // once a run: it walks the whole folder
+        if (folderKept.compareAndSet(false, true)) { // once a run: it walks the whole folder
+            Files.createDirectories(dir);
+            if (ownFolder != null) Folders.ownerOnlyIfItCan(ownFolder); // made along with it, inheriting %LOCALAPPDATA%'s entries
+            Folders.ownerOnlyIfItCan(dir);
+        }
         Path f = dir.resolve("secrets.properties");
         Properties p = new Properties();
         if (Files.exists(f)) {

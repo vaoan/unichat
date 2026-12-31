@@ -155,11 +155,14 @@ final class MediaDownloader {
         CompletableFuture<Path> prev = mediaInFlight.putIfAbsent(key, f);
         if (prev != null) return prev;
         io.execute(() -> {
+            // Out of the in-flight map before it's told: one asked once it's done asks again, never gets this one back.
             try {
-                f.complete(download(url, width, height, dir, hash, done -> {
+                Path got = download(url, width, height, dir, hash, done -> {
                     var l = watching.get(key);
                     if (l != null) l.forEach(c -> c.accept(done));
-                }));
+                });
+                mediaInFlight.remove(key, f);
+                f.complete(got);
                 trim(folder, dir);
             } catch (Throwable t) {
                 notThere.heard(url, t);
@@ -167,9 +170,8 @@ final class MediaDownloader {
                     if (told.size() > MAX_TOLD) told.clear();
                     System.err.println(failure(url, t));
                 }
-                f.completeExceptionally(t);
-            } finally {
                 mediaInFlight.remove(key, f);
+                f.completeExceptionally(t);
             }
         });
         return f;

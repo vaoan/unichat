@@ -87,7 +87,7 @@ class FootBarsPressUiTest {
     }
 
     @Test
-    @Covers({"TaskBar.java:button.b", "TaskBar.java:where"})
+    @Covers({"TaskBar.java:drawActions.b", "TaskBar.java:where"})
     void aTaskBarsButtonTellsTheCoreAndItsChatLinkOpensTheChat() throws Exception {
         List<String> acted = new CopyOnWriteArrayList<>();
         List<String> openedChats = new CopyOnWriteArrayList<>();

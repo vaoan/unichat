@@ -352,8 +352,9 @@ public final class Person {
             javafx.scene.Scene scene = inScene.getScene();
             Node target = scene.getFocusOwner() != null ? scene.getFocusOwner() : scene.getRoot();
             Bounds b = target.localToScreen(target.getBoundsInLocal());
-            javafx.event.Event.fireEvent(target, new javafx.scene.input.ContextMenuEvent(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
-                    b.getWidth() / 2, b.getHeight() / 2, b.getCenterX(), b.getCenterY(), true, null));
+            var asked = new javafx.scene.input.ContextMenuEvent(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                    b.getWidth() / 2, b.getHeight() / 2, b.getCenterX(), b.getCenterY(), true, null);
+            javafx.event.Event.fireEvent(target, asked); // lesson-ok: press-test-fire (no robot sends the menu key)
         });
         FxWait.settled();
     }

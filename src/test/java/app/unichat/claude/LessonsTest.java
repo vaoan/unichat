@@ -25,6 +25,7 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("fake-tool-skipped-on-windows", new String[] {"src/test/java/app/unichat/autosave/XTest.java", "    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script"}), // lesson-ok: fake-tool-skipped-on-windows
+            Map.entry("press-test-fire", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        button.fire();"}), // lesson-ok: press-test-fire
             Map.entry("doubled-apostrophe", new String[] {"src/main/resources/app/unichat/i18n/messages_x.properties", "a.b=It can''t travel"}), // lesson-ok: doubled-apostrophe
             Map.entry("vault-state-of-a-round", new String[] {"src/test/java/app/unichat/cloud/XTest.java", "        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());"}), // lesson-ok: vault-state-of-a-round
             Map.entry("cut-by-code-point", new String[] {"src/main/java/app/unichat/service/X.java", "        return s.substring(0, s.offsetByCodePoints(0, MAX)) + \"…\";"}), // lesson-ok: cut-by-code-point
@@ -73,6 +74,7 @@ class LessonsTest {
             Map.entry("ui-toggle-reaction", new String[] {"src/main/java/app/unichat/ui/X.java", "        var _ = svc.toggleReaction(chatId, m.id(), emoji);"}), // lesson-ok: ui-toggle-reaction
             Map.entry("ui-way-by-id", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (\"protected\".equals(w.id())) onProtect.run();"}), // lesson-ok: ui-way-by-id
             Map.entry("static-text", new String[] {"src/main/java/X.java", "    private static final String TITLE = I18n.t(\"x\");"}),
+            Map.entry("powershell-modules", new String[] {"src/main/java/X.java", "        Process p = new ProcessBuilder(\"powershell\", \"-Command\", script).start();"}), // lesson-ok: powershell-modules
             Map.entry("gif-as-image", new String[] {"src/main/java/X.java", "        view.setImage(new Image(file + \".gif\"));"}),
             Map.entry("stop-on-scene-null", new String[] {"src/main/java/app/unichat/ui/X.java", "            if (scene == null) ticks.stop();"}),
             Map.entry("css-accent-loop", new String[] {"src/main/resources/x.css", ".root { -accent: derive(-accent, 20%); }"}),

@@ -86,7 +86,7 @@ class EmojiPressUiTest {
     }
 
     @Test
-    @Covers("emoji/EmojiGrid.java:button.b")
+    @Covers("emoji/EmojiGrid.java:updateItem.button")
     void anEmojiPressedIsPicked() throws Exception {
         EmojiGrid g = grid();
         Button b = Present.of(FxWait.fx(() -> first(g)));
@@ -170,7 +170,7 @@ class EmojiPressUiTest {
 
     /** A favourite emoji's tile, as the Favourites tab draws it: pressed it's picked, and its menu stays and does what it says. */
     @Test
-    @Covers({"emoji/FavoritesPane.java:tile.site", "emoji/LibraryMenu.java:attach.tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:menu.site"})
+    @Covers({"emoji/FavoritesPane.java:tile.button", "emoji/LibraryMenu.java:attach.tile.setOnContextMenuRequested", "emoji/LibraryMenu.java:menu.item"})
     void aFavouriteEmojisTilePicksItAndItsMenuStaysAndDoesWhatItSays() throws Exception {
         Picks k = Present.of(picks);
         MediaLibrary.Item item = MediaLibrary.emoji("😀");

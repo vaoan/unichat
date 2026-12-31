@@ -1,7 +1,6 @@
 package app.unichat.support;
 
 import app.unichat.OwnerOnly;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -177,9 +176,8 @@ class OwnerAclTest {
         assertFalse(OwnerAcl.keptFromFolder(open));
     }
 
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "the test's own script; the paths reach it as environment variables, not code")
     private static String powershell(String script, Path kept, Path open) throws IOException, InterruptedException {
-        ProcessBuilder pb = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command", script).redirectErrorStream(true);
+        ProcessBuilder pb = PowerShell.process(PowerShell.command(script)).redirectErrorStream(true); // never pwsh's modules
         pb.environment().put("KEPT", kept.toString());
         pb.environment().put("OPEN", open.toString());
         Process p = pb.start();
