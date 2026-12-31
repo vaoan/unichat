@@ -85,6 +85,27 @@ public final class SessionFields {
         return v == null || v.isEmpty() ? null : v;
     }
 
+    /**
+     * {@code bridge}'s web cookies among a login's {@code fields} (Instagram's for instagram.com, Facebook's for
+     * facebook.com), by name: only its cookies, each a valid value, with the one that says which login it is; empty for
+     * any other network, a login without it, or a Messenger login (its cookies are messenger.com's). For a download of
+     * that site's link ({@code autosave/LinkCookies}).
+     */
+    public static Optional<Map<String, String>> webCookies(String bridge, Map<String, String> fields) {
+        List<String> names = switch (bridge) {
+            case "instagram" -> INSTAGRAM;
+            case "facebook" -> FACEBOOK;
+            default -> List.of();
+        };
+        if (names.isEmpty() || "messenger".equals(fields.get(FLOW)) || identity(bridge, fields) == null) return Optional.empty();
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String n : names) {
+            String v = fields.get(n);
+            if (v != null && valid(bridge, n, v)) out.put(n, v);
+        }
+        return out.containsKey(IDENTITY.get(bridge)) ? Optional.of(Map.copyOf(out)) : Optional.empty();
+    }
+
     /** Whether {@code bridge}'s sessions are shared with the person's other computers. */
     public static boolean shared(String bridge) {
         return BRIDGES.contains(bridge);

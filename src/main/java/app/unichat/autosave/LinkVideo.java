@@ -35,14 +35,25 @@ public final class LinkVideo {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(Threads.daemon("link-video"));
 
+    /** The tools a fetch runs, found (or downloaded) when first needed. */
+    @FunctionalInterface
+    interface ToolsWhenNeeded {
+        instatray.core.Tools get() throws IOException, InterruptedException;
+    }
+
     private LinkVideo() { }
+
+    /** The engine that saves links, with {@code cookies}: Downloads' file or, for a reel of Instagram's own, the bridge's session. */
+    static Fetch saving(ToolsWhenNeeded tools, LinkCookies.Sources cookies) {
+        return (u, dir) -> LinkSaver.save(u, dir, "reel", p -> { }, tools.get(), cookies);
+    }
 
     /** {@code url}'s video, from the cache or fetched now (off the caller's thread); failing with why it couldn't. */
     public static CompletableFuture<Path> of(String url) {
         Path cache = Settings.get().cacheDir().resolve("media");
         return CompletableFuture.supplyAsync(() -> {
             try {
-                return fetch(url, cache, (u, dir) -> LinkSaver.save(u, dir, "reel", p -> { }, LinkSaver.tools(), LinkSaver.COOKIES));
+                return fetch(url, cache, saving(LinkSaver::tools, LinkCookies.here()));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             } catch (InterruptedException e) {

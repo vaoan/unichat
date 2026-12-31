@@ -15,6 +15,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code server/CLAUDE.md}, "Shared sessions"). Every value here is made up.
  */
 class SessionFieldsTest {
+    @Test
+    void aMetaLoginsWebCookiesAreItsCookiesOnlyWithTheOneThatSaysWhichLogin() {
+        String xs = "x" + "s-" + 9_876_543L;
+        assertEquals(Optional.of(Map.of("xs", xs, "c_user", "2")),
+                SessionFields.webCookies("facebook", Map.of("xs", xs, "c_user", "2", SessionFields.FLOW, "facebook", "other", "y")),
+                "the flow isn't a cookie, nor a field the bridge doesn't keep");
+        assertEquals(Optional.of(Map.of("sessionid", "s1d", "mid", "m")),
+                SessionFields.webCookies("instagram", Map.of("sessionid", "s1d", "mid", "m", "csrftoken", "a\tb")),
+                "a value that isn't one token is left out");
+        assertEquals(Optional.empty(), SessionFields.webCookies("facebook", Map.of("xs", xs, SessionFields.FLOW, "messenger")),
+                "a Messenger login's cookies are messenger.com's");
+        assertEquals(Optional.empty(), SessionFields.webCookies("instagram", Map.of("csrftoken", "c")), "no sessionid: nobody");
+        assertEquals(Optional.empty(), SessionFields.webCookies("twitter", Map.of("ct0", "a", "auth_token", "b")), "only Meta's");
+    }
+
     /** user-id.timestamp.hmac, the shape of a Discord user token; made up. */
     static final String DISCORD_TOKEN = "MTAwMDAwMDAwMDAwMDAwMDAw.Gabcde.abcdefghijklmnopqrstuvwxyz0123";
 
