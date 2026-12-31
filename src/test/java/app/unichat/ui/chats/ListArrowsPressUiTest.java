@@ -19,6 +19,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.util.List;
 import java.util.function.Predicate;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * Arrowing onto a chat opens it, in the inbox, in a folder and in a server's channels: the keyboard brought to the list
  * with F6 as a person does, then Down.
@@ -58,13 +60,27 @@ class ListArrowsPressUiTest {
         });
         for (int i = 0; i < downs[0]; i++) pw.person.keys(KeyCode.DOWN);
         FxWait.until("the chat below opens: " + expected, () -> expected.equals(pw.view.currentChatId()));
+        FxWait.settled(); // the chat drawn, and whatever it does with the keyboard done
+        assertTrue(FxWait.fx(list::isFocused), "the keyboard stays in the list, to arrow on: it went to "
+                + FxWait.fx(() -> list.getScene().getFocusOwner()));
     }
 
     @Test
     @Covers("chats/ChatListPane.java:configureList.list.getSelectionModel")
     void downInTheInboxOpensTheChatBelow() throws Exception {
-        downOpensTheNext(open(new MockChatService()), "the inbox", n -> n.getStyleClass().contains("chat-list")
-                && !n.getStyleClass().contains("folder-chats") && !n.getStyleClass().contains("space-list"));
+        downOpensTheNext(open(new MockChatService()), "the inbox", ListArrowsPressUiTest::inbox);
+    }
+
+    /** A person arrows through the chats: each Down opens the next, the keyboard staying in the list. */
+    @Test
+    void twoDownsInTheInboxOpenTwoChatsInTurn() throws Exception {
+        PersonWindow pw = open(new MockChatService());
+        downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
+        downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
+    }
+
+    private static boolean inbox(Node n) {
+        return n.getStyleClass().contains("chat-list") && !n.getStyleClass().contains("folder-chats") && !n.getStyleClass().contains("space-list");
     }
 
     @Test
