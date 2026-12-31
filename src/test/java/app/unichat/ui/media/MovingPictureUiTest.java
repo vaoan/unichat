@@ -68,7 +68,6 @@ class MovingPictureUiTest {
     @BeforeEach
     void listen() {
         MediaLog.sendTo(logged::add);
-        FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
     }
 
     /** Every player the test made let go before its folder is deleted: one still open holds its file on Windows. */
@@ -76,9 +75,7 @@ class MovingPictureUiTest {
     void letGo() throws Exception {
         MediaLog.sendTo(System.err::println);
         MediaPlayers.beforeDisposing(p -> { });
-        MediaPlayers.stoppedWithin(javafx.util.Duration.seconds(5));
-        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
-        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+        TestPlayers.letGo(dir);
     }
 
     /** A JCodec MP4 of {@code frames} at 25 a second: what WhatsApp's and Telegram's GIFs are (H.264). */
@@ -159,7 +156,7 @@ class MovingPictureUiTest {
                     || (node.lookup(".image-view") instanceof ImageView v && AnimatedImage.moving(v)));
             assertNull(FxWait.fx(() -> node.lookup(".file-chip")), "drawn, not a file");
             assertFalse(FxWait.fx(() -> has(node, MediaView.class) || has(node, InlineVideo.class)), "no native player for a GIF");
-            assertEquals(0, MediaPlayers.live(), "no player made");
+            assertEquals(0, MediaPlayers.holding(dir), "no player made");
         } finally {
             FxWait.onFx(stage::close);
         }
@@ -185,7 +182,7 @@ class MovingPictureUiTest {
             assertTrue(bottom != null && FxWait.fx(() -> bottom.lookup(".video-position") == null), "no video controls");
             assertTrue(FxWait.fx(() -> bottom.lookupAll(".button").stream()
                     .anyMatch(b -> app.unichat.support.I18n.t("video.save").equals(b.getAccessibleText()))), "but it can be saved");
-            assertEquals(0, MediaPlayers.live(), "no player made");
+            assertEquals(0, MediaPlayers.holding(dir), "no player made");
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -335,7 +332,6 @@ class MovingPictureUiTest {
             return v;
         });
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
-        MediaPlayers.stoppedWithin(javafx.util.Duration.hours(1)); // only its stop lets it go here
         try {
             FxWait.until("plays", () -> playing(video, null));
             MediaPlayer p = Present.of(FxWait.fx(video::player));
@@ -344,6 +340,7 @@ class MovingPictureUiTest {
             FxWait.onFx(() -> root.getChildren().remove(video));
             FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
             assertEquals(List.of(MediaPlayer.Status.STOPPED), atDispose);
+            assertFalse(MediaPlayers.unheard(p), "heard stopped, not disposed at the limit");
         } finally {
             FxWait.onFx(stage::close);
         }
@@ -351,14 +348,15 @@ class MovingPictureUiTest {
 
     /**
      * A player let go before it was ready (scrolled past while loading, a voice note changed) was disposed at once, then
-     * started at READY by its autoplay, or by its opener's "play when ready" (AudioPlayback's, the second review).
+     * started at READY by its autoplay, or by its opener's "play when ready" (AudioPlayback's, the second review). It's
+     * let go at READY: on Linux a player stopped before it played never says STOPPED, and this test, waiting for it with
+     * no limit, hung CI's ui-headless for 45 minutes (every later test then waited for its player to go).
      */
     @Test
     void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
         List<MediaPlayer.Status> heard = new CopyOnWriteArrayList<>();
-        MediaPlayers.stoppedWithin(javafx.util.Duration.hours(1));
         MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
         MediaPlayer p = FxWait.fx(() -> {
             MediaPlayer made = Present.of(MediaPlayers.open(clip, why -> { }));
@@ -370,8 +368,9 @@ class MovingPictureUiTest {
         });
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
         FxWait.settled();
-        assertEquals(List.of(MediaPlayer.Status.STOPPED), atDispose, "stopped once ready");
+        assertEquals(List.of(MediaPlayer.Status.READY), atDispose, "let go once ready, never having played");
         assertFalse(heard.contains(MediaPlayer.Status.PLAYING), "never playing: " + heard);
+        assertFalse(MediaPlayers.unheard(p), "let go at READY, not at the limit (Linux never says STOPPED then)");
     }
 
     /** A bar replaced (its player made again) or closed stops following the window and its screen. */
@@ -424,7 +423,7 @@ class MovingPictureUiTest {
         }
         var _ = WebmStickers.WORKER.submit(() -> { }).get(); // lesson-ok: test-future-join (what it read, done)
         FxWait.settled(); // and what that handed the FX thread
-        assertEquals(0, MediaPlayers.live(), "no player made for a closed viewer");
+        assertEquals(0, MediaPlayers.holding(dir), "no player made for a closed viewer");
         FxWait.onFx(owner::close);
     }
 
@@ -557,7 +556,7 @@ class MovingPictureUiTest {
         List<MediaPlayer> disposed = new CopyOnWriteArrayList<>();
         MediaPlayers.beforeDisposing(disposed::add);
         MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
-        assertEquals(1, MediaPlayers.live());
+        assertEquals(1, MediaPlayers.holding(dir));
         FxWait.onFx(() -> {
             MediaPlayers.letGo(p);
             MediaPlayers.letGo(p);
@@ -565,7 +564,7 @@ class MovingPictureUiTest {
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
         assertEquals(List.of(p), disposed);
-        assertEquals(0, MediaPlayers.live());
+        assertEquals(0, MediaPlayers.holding(dir));
     }
 
     @Test

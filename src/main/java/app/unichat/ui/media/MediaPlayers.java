@@ -14,11 +14,14 @@ import java.util.function.Consumer;
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
-    /** How long a player let go may take to say it stopped before it's disposed anyway (a test waits for good). */
-    private static volatile Duration stoppedWithin = Duration.seconds(5);
+    /** How long a player let go may take to say it stopped before it's disposed anyway. */
+    private static final Duration STOPPED_WITHIN = Duration.seconds(5);
+    /** Players disposed at that limit, never heard stopped. */
+    private static final java.util.Set<MediaPlayer> UNHEARD =
+            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
-    /** Another limit to {@link #letGo}'s wait (tests: one that only the stop ends). */
-    static void stoppedWithin(Duration d) { stoppedWithin = d; }
+    /** Whether {@code p} was disposed at the limit, never heard stopped (tests: none should be). */
+    static boolean unheard(MediaPlayer p) { return UNHEARD.contains(p); }
 
     /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
     static final java.util.concurrent.ExecutorService LET_GO =
@@ -29,11 +32,18 @@ final class MediaPlayers {
 
     /** {@code hook} is told of each player about to be disposed (tests). */
     static void beforeDisposing(Consumer<MediaPlayer> hook) { disposing = hook; }
-    /** Players made and not yet disposed: each holds its file open (Windows won't delete it meanwhile). */
-    private static final java.util.concurrent.atomic.AtomicInteger LIVE = new java.util.concurrent.atomic.AtomicInteger();
+    /** Players made and not yet disposed, with their files: each holds its file open (Windows won't delete it meanwhile). */
+    private static final java.util.Map<MediaPlayer, Path> OPEN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    /** How many players hold a file now (tests wait for none before their files go). */
-    static int live() { return LIVE.get(); }
+    /**
+     * How many players hold a file in {@code dir} now (a test waits for none of its own before its folder goes). Its own
+     * only: one another test left open made every later test wait to the limit (CI's ui-headless, 45 minutes).
+     */
+    static int holding(Path dir) {
+        synchronized (OPEN) {
+            return (int) OPEN.values().stream().filter(f -> f.startsWith(dir)).count();
+        }
+    }
 
     /** Players already let go: a second {@link #letGo} (a viewer closed after its player failed) does nothing. FX thread. */
     private static final java.util.Set<MediaPlayer> LET_GO_ALREADY = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -54,12 +64,17 @@ final class MediaPlayers {
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
         p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
-        if (stopped(p.getStatus())) {
+        p.setAutoPlay(false); // nor will it start by itself
+        MediaPlayer.Status was = p.getStatus();
+        if (stopped(was)) {
             dispose(p);
             return;
         }
+        // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
+        // Linux a stop then says nothing more (no STOPPED): READY itself is the end of it (CI waited for good).
+        boolean neverReady = was == null || was == MediaPlayer.Status.UNKNOWN;
         boolean[] gone = {false};
-        PauseTransition deadline = new PauseTransition(stoppedWithin);
+        PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
         Runnable once = () -> {
             if (gone[0]) return;
             gone[0] = true;
@@ -68,10 +83,13 @@ final class MediaPlayers {
         };
         p.statusProperty().addListener((o, a, st) -> { // lesson-ok: player-status-heard-off-fx, it ignores DISPOSED and acts on the FX thread only
             if (gone[0] || !Platform.isFxApplicationThread()) return;
-            if (stopped(st)) once.run();
+            if (stopped(st) || (neverReady && st == MediaPlayer.Status.READY)) once.run();
             else if (st != MediaPlayer.Status.UNKNOWN) p.stop(); // ready, or a PLAYING already on its way: stopped (again)
         });
-        deadline.setOnFinished(e -> once.run());
+        deadline.setOnFinished(e -> {
+            if (!gone[0]) UNHEARD.add(p);
+            once.run();
+        });
         deadline.play();
         p.stop();
     }
@@ -90,7 +108,7 @@ final class MediaPlayers {
                 disposing.accept(p);
                 p.dispose(); // lesson-ok: player-dispose-on-fx, this is the thread it's for
             } finally {
-                LIVE.decrementAndGet();
+                OPEN.remove(p);
             }
         });
     }
@@ -115,7 +133,7 @@ final class MediaPlayers {
         try {
             media = new Media(file.toUri().toString());
             player = new MediaPlayer(media);
-            LIVE.incrementAndGet();
+            OPEN.put(player, file);
         } catch (MediaException e) {
             onFailure.accept(String.valueOf(e.getType()));
             return null;

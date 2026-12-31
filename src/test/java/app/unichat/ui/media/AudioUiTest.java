@@ -55,17 +55,11 @@ class AudioUiTest {
         Platform.setImplicitExit(false);
     }
 
-    /** Every player let go before and after (one being disposed holds its file on Windows when JUnit deletes it). */
-    @BeforeEach
-    void noPlayerLeft() {
-        FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
-    }
-
+    /** Every player of the test's files let go before JUnit deletes them (one being disposed holds its file on Windows). */
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
         FxWait.onFx(playback::stop);
-        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
-        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+        TestPlayers.letGo(dir);
     }
 
     @BeforeEach
