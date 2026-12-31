@@ -31,6 +31,7 @@ class TimeoutDumpTest {
         }, "stuck-in-withVault");
         waiting.setDaemon(true);
         waiting.start();
+        while (waiting.getState() != Thread.State.WAITING) Thread.onSpinWait(); // parked in the latch: the dump shows it there
         try {
             ByteArrayOutputStream said = new ByteArrayOutputStream();
             TimeoutException late = new TimeoutException("withVault() timed out after 3 minutes");
