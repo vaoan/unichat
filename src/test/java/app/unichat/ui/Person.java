@@ -75,6 +75,27 @@ public final class Person implements AutoCloseable {
         FxWait.settled();
     }
 
+    /** The main button pressed and let go at {@code x, y} of {@code n} (its own coordinates): a spot beside what's in it. */
+    public void pressAt(Node n, double x, double y) throws InterruptedException {
+        Point2D p = FxWait.fx(() -> n.localToScreen(x, y));
+        moveTo(p.getX(), p.getY());
+        act(() -> robot.mousePress(MouseButton.PRIMARY));
+        FxWait.settled();
+        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
+    /** {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, and let go there: a drag. */
+    public void drag(Node n, double dx, double dy) throws InterruptedException {
+        Point2D from = FxWait.fx(() -> middle(n));
+        moveTo(from.getX(), from.getY());
+        act(() -> robot.mousePress(MouseButton.PRIMARY));
+        FxWait.settled();
+        moveTo(from.getX() + dx, from.getY() + dy);
+        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
     /**
      * {@code r} on the UI thread, as the platform delivers a hand's input: what a handler throws there is kept for
      * {@link #noErrors} (the test goes on, as the window would), never thrown into the test's step.
@@ -92,6 +113,13 @@ public final class Person implements AutoCloseable {
     /** Forgets what was thrown so far: for a test whose point was a throw. */
     void forget() {
         failures.clear();
+    }
+
+    /** What was thrown on the UI thread so far, taken (no longer failing the test): for a step known to throw there. */
+    public List<Throwable> takeErrors() {
+        List<Throwable> taken = List.copyOf(failures);
+        failures.removeAll(taken);
+        return taken;
     }
 
     /** The pointer to {@code x, y} of the screen. */
