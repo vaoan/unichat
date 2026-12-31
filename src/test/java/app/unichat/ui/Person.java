@@ -47,8 +47,24 @@ public final class Person {
 
     /** The pointer onto {@code n}'s middle, from wherever it was (it passes into it as a hand does: entered, moved). */
     public void hover(Node n) throws InterruptedException {
-        Point2D p = FxWait.fx(() -> middle(n));
+        Point2D p = still(n);
         moveTo(p.getX(), p.getY());
+    }
+
+    /**
+     * {@code n}'s middle once it stays put over a settled turn: what's still sliding into place (the side panel as it opens,
+     * the split moving) is reached where it ends, as a person waits for it. A press at its first place landed on the
+     * split's divider, 500 px off (ChatColumnPressUiTest on Linux).
+     */
+    private static Point2D still(Node n) throws InterruptedException {
+        Point2D at = FxWait.fx(() -> middle(n));
+        for (int turns = 0;; turns++) {
+            FxWait.settled();
+            Point2D now = FxWait.fx(() -> middle(n));
+            if (now.equals(at)) return now;
+            if (turns > 200) fail("it never stays put: " + n + ", last at " + now);
+            at = now;
+        }
     }
 
     /** The pointer onto {@code n}, pressed and let go there: the main button, each step on its own frame. */
@@ -140,7 +156,7 @@ public final class Person {
 
     /** {@code n} pressed in its middle, the pointer moved {@code dx, dy} with the button down, a step at a time, and let go there: a drag. */
     public void drag(Node n, double dx, double dy) throws InterruptedException {
-        Point2D from = FxWait.fx(() -> middle(n));
+        Point2D from = still(n);
         moveTo(from.getX(), from.getY());
         act(() -> robot.mousePress(MouseButton.PRIMARY));
         FxWait.settled();

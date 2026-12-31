@@ -124,6 +124,24 @@ class PersonUiTest {
         assertFalse(FxWait.fx(menu.popup::isShowing));
     }
 
+    /** What moves into place a frame after it's found (a panel laid out late) is pressed where it ends, not where it was. */
+    @Test
+    void aPressWaitsForWhatMovesIntoPlace() throws Exception {
+        Button pl = java.util.Objects.requireNonNull(plain);
+        int before = pressed.get();
+        FxWait.onFx(() -> new javafx.animation.AnimationTimer() {
+            private int frames;
+
+            @Override public void handle(long now) {
+                if (++frames < 2) return;
+                pl.setTranslateX(150); // the frame after the test found it
+                stop();
+            }
+        }.start());
+        p().press(pl);
+        assertEquals(before + 1, pressed.get(), "pressed where it went");
+    }
+
     /** What opened a menu drawn again meanwhile, as a row the list redrew: the pointer leaves from the window it was in. */
     @Test
     void aPopupWhoseOpenerWasDrawnAgainIsLeftFromItsWindow() throws Exception {

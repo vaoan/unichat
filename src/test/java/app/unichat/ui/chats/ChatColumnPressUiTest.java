@@ -90,7 +90,7 @@ class ChatColumnPressUiTest {
         for (SidePanel.Tab t : List.of(SidePanel.Tab.STICKERS, SidePanel.Tab.GIFS, SidePanel.Tab.FAVORITES, SidePanel.Tab.EMOJIS, SidePanel.Tab.PROFILE)) {
             Node tab = pw.find("the tab " + t, n -> n instanceof ToggleButton b && ChatsPress.inside(n, "side-panel-tabs") && t.label().equals(b.getText()));
             Person.reachable(tab);
-            java.util.List<String> heard = Waits.mouseHeard();
+            List<String> heard = Waits.mouseHeard();
             pw.person.press(tab);
             Waits.until(t + " shows", () -> panel.current() == t && ((ToggleButton) tab).isSelected(), () -> "showing " + panel.current()
                     + ", tab selected " + ((ToggleButton) tab).isSelected() + " at " + tab.localToScreen(tab.getBoundsInLocal()) + ", heard " + heard);
