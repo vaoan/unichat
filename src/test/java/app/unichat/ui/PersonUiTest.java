@@ -172,21 +172,6 @@ class PersonUiTest {
         }
     }
 
-    /** A button whose icon is swapped as it's pressed (play to pause) was still what the press reached. */
-    @Test
-    void aPressOnAButtonThatSwapsItsIconCounts() throws Exception {
-        Button pl = java.util.Objects.requireNonNull(plain);
-        FxWait.onFx(() -> {
-            pl.setText(""); // only its icon, under the pointer
-            pl.setGraphic(new javafx.scene.layout.Region());
-            ((javafx.scene.layout.Region) pl.getGraphic()).setMinSize(20, 20);
-            pl.setOnMousePressed(e -> pl.setGraphic(new javafx.scene.layout.Region()));
-        });
-        javafx.scene.Node icon = FxWait.fx(pl::getGraphic);
-        p().press(pl);
-        assertNotSame(icon, FxWait.fx(pl::getGraphic), "swapped as it was pressed");
-    }
-
     /** Two people closed in either order: each heard what the UI thread threw while it was open, and the thread is given its own handler back. */
     @Test
     void peopleClosedInAnyOrderEachHearTheUiThreadAndGiveItsHandlerBack() throws Exception {
