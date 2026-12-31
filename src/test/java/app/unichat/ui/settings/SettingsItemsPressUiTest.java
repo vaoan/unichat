@@ -149,11 +149,18 @@ class SettingsItemsPressUiTest {
         Node thumb = Sliders.thumb(slider);
         List<Double> seen = new CopyOnWriteArrayList<>();
         FxWait.onFx(() -> slider.valueProperty().addListener((o, a, now) -> seen.add(now.doubleValue())));
+        List<String> events = new CopyOnWriteArrayList<>(); // what reached the window during the drag, when it lands wrong
+        javafx.event.EventHandler<javafx.scene.input.MouseEvent> heard = e -> {
+            if (e.getEventType() != javafx.scene.input.MouseEvent.MOUSE_MOVED || e.isPrimaryButtonDown())
+                events.add(e.getEventType() + "@" + Math.round(e.getSceneX()) + (e.isPrimaryButtonDown() ? "+" : "") + ">" + e.getTarget().getClass().getSimpleName());
+        };
+        FxWait.onFx(() -> slider.getScene().addEventFilter(javafx.scene.input.MouseEvent.ANY, heard));
         // half the track's length: from 0 (the thumb at the start), to 5 of 0..10
         double travel = FxWait.fx(() -> Present.of(slider.lookup(".track")).getLayoutBounds().getWidth() - thumb.getLayoutBounds().getWidth());
         String before = FxWait.fx(() -> describe(slider, thumb));
         p().drag(thumb, travel / 2, 0);
-        String why = before + " -> " + FxWait.fx(() -> describe(slider, thumb)) + ", seen " + seen + ", told " + told();
+        FxWait.onFx(() -> slider.getScene().removeEventFilter(javafx.scene.input.MouseEvent.ANY, heard));
+        String why = before + " -> " + FxWait.fx(() -> describe(slider, thumb)) + ", seen " + seen + ", told " + told() + ", events " + events;
         double dragged = lastSet();
         assertEquals(5, dragged, 1, "let go half way along: within a step of 5; " + why);
         assertEquals(FxWait.fx(slider::getValue), dragged, 1e-9, "the value where it was let go is the one told; " + why);

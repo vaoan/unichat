@@ -83,6 +83,7 @@ public final class SettingsWindow {
         content.getStyleClass().add("settings-content");
         ListView<SettingsPages.Nav> nav = new ListView<>();
         nav.getStyleClass().add("settings-nav");
+        nav.setAccessibleText(I18n.t("settings.navList")); // a screen reader said nothing for the list of pages
         nav.setCellFactory(l -> new ListCell<>() {
             @Override protected void updateItem(SettingsPages.@Nullable Nav item, boolean empty) {
                 super.updateItem(item, empty);
