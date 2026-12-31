@@ -197,7 +197,7 @@ class LinkSaverTest {
         }
         assertTrue(Files.readString(dir.resolve("Ana/.jar")).contains(LinkCookiesTest.IG_SECRET), "the tool had it");
         String told = why == null ? "" : why.why();
-        assertTrue(told.contains("refused with"), told.length() + " chars");
+        assertTrue(told.contains("refused with"), () -> "told: " + told.replace(LinkCookiesTest.IG_SECRET, "<the secret>"));
         assertFalse(told.contains(LinkCookiesTest.IG_SECRET), "the notice never says a value");
         assertFalse(printed.toString(StandardCharsets.UTF_8).contains(LinkCookiesTest.IG_SECRET), "nor the log");
         noTempLeft();

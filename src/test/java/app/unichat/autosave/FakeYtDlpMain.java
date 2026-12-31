@@ -24,7 +24,7 @@ import java.util.Objects;
  *   <li>{@code touch NAME}: an empty file NAME in {@code $FAKE_OUT};</li>
  *   <li>{@code keep-jar}: what it's given with {@code --cookies}, copied to {@code $FAKE_OUT/.jar};</li>
  *   <li>{@code say TEXT}, {@code warn TEXT}: a line on its output or its errors, {@code {jar}} in it the cookies'
- *       text with its tabs and line breaks as spaces;</li>
+ *       text with its tabs and line breaks ({@code \r} too) as spaces;</li>
  *   <li>{@code save NAME}: a clip NAME in {@code $FAKE_OUT}, said as yt-dlp says it (its destination, then its path);</li>
  *   <li>{@code save-by-o NAME}: the same in the folder of its {@code -o} template;</li>
  *   <li>{@code started PORT}: says "go" to the test listening on the loopback's PORT, then waits until the test lets go
@@ -91,7 +91,8 @@ final class FakeYtDlpMain {
 
     private String withJar(String text) throws IOException {
         if (!text.contains("{jar}")) return text;
-        String jar = Files.readString(out.resolve(".jar"), StandardCharsets.UTF_8).replace('\t', ' ').replace('\n', ' ');
+        // Every line break, Windows' \r too: the engine splits what a tool says at a \r as well (gallery-dl's progress).
+        String jar = Files.readString(out.resolve(".jar"), StandardCharsets.UTF_8).replaceAll("[\t\r\n]", " ");
         return text.replace("{jar}", jar);
     }
 
