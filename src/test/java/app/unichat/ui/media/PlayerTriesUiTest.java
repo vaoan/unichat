@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -87,6 +88,7 @@ class PlayerTriesUiTest {
     }
 
     /** Its first players failing as many times in a row as Windows' did, the clip plays: no copy made. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipWhosePlayersFailPlaysWithTheFirstOneThatDoesnt() throws Exception {
         Path clip = clip();
@@ -106,6 +108,7 @@ class PlayerTriesUiTest {
     }
 
     /** Every player of the clip failing, the copy ffmpeg makes plays in its place. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipWhosePlayersAllFailPlaysTheCopyFfmpegMade() throws Exception {
         Path clip = clip();
@@ -126,6 +129,7 @@ class PlayerTriesUiTest {
     }
 
     /** A codec JavaFX hasn't: no other player of it would play it, so the copy is made at once. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipNoPlayerCanReadIsCopiedAtOnce() throws Exception {
         Path clip = clip();
@@ -193,6 +197,7 @@ class PlayerTriesUiTest {
      * Scrolled away while its copy was made: the copy stops (ffmpeg's interrupted, its reading of a file too:
      * ClosedByInterruptException, no failure of it logged), and seen again it plays, with no "converting" left over it.
      */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipLetGoWhileCopiedStopsTheCopyAndLeavesNoSpinner() throws Exception {
         Path clip = clip();
@@ -278,6 +283,7 @@ class PlayerTriesUiTest {
     }
 
     /** A clip's copy being made in the chat holds up none for the viewer: each has its own. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void theViewersCopyDoesntWaitForTheChats() throws Exception {
         Path chatClip = clip();
@@ -336,6 +342,7 @@ class PlayerTriesUiTest {
         }
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void theViewersPlayersFailingTheCopyPlays() throws Exception {
         Path clip = clip();
@@ -358,6 +365,7 @@ class PlayerTriesUiTest {
         }
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void theViewerPlaysWithTheFirstPlayerThatDoesnt() throws Exception {
         Path clip = clip();

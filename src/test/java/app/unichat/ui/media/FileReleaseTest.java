@@ -1,54 +1,74 @@
 package app.unichat.ui.media;
 
+import app.unichat.support.Later;
+import app.unichat.support.ManualLater;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Players disposed one after another cost one collection, once they stop: not one each (a full one stopped the window);
- * and never later than {@link FileRelease#AT_MOST} after the first. A player another test left may be disposed meanwhile
- * (Windows): counts are at least.
+ * Players disposed one after another cost one collection, once they stop: not one each (a full one stopped the
+ * window); and a dispose never waits for it longer than {@link FileRelease#AT_MOST}, however many follow it.
  */
 class FileReleaseTest {
-    private static final Duration LONG = Duration.ofHours(1);
+    private static final long QUIET = FileRelease.QUIET.toMillis();
+    private final ManualLater clock = new ManualLater();
+
+    @BeforeEach
+    void manual() {
+        FileRelease.timingWith(clock);
+    }
 
     @AfterEach
     void putBack() {
-        FileRelease.waiting(FileRelease.QUIET, FileRelease.AT_MOST);
+        FileRelease.timingWith(Later.REAL);
     }
 
     @Test
     void playersDisposedTogetherCostOneCollectionOnceTheyStop() throws Exception {
-        FileRelease.waiting(LONG, LONG); // not before the test says so
         int before = FileRelease.collections();
         FileRelease.disposed();
+        clock.runDue(QUIET / 2);
         FileRelease.disposed();
         FileRelease.disposed();
+        clock.runDue(QUIET - 1);
+        FileRelease.settled();
         assertEquals(before, FileRelease.collections(), "none while they're being disposed");
-        assertEquals(1, FileRelease.waitingCollections(), "one waiting for the three");
-        FileRelease.waiting(Duration.ZERO, LONG);
+        clock.runDue(1);
         FileRelease.settled();
-        assertTrue(FileRelease.collections() > before, "made");
-        assertEquals(0, FileRelease.waitingCollections());
-        int after = FileRelease.collections();
+        assertEquals(before + 1, FileRelease.collections(), "one, its quiet after the last");
+        assertEquals(0, clock.pending(), "nothing more waiting");
         FileRelease.disposed();
+        clock.runDue(QUIET);
         FileRelease.settled();
-        assertTrue(FileRelease.collections() > after, "a later one has its own");
+        assertEquals(before + 2, FileRelease.collections(), "a later one has its own");
     }
 
     /** Disposes that never stop (a long fast scroll) don't put the collection off for good. */
     @Test
     void aCollectionComesAtMostSoLongAfterTheFirstDispose() throws Exception {
-        FileRelease.waiting(LONG, LONG);
-        FileRelease.settled();
         int before = FileRelease.collections();
-        FileRelease.waiting(LONG, Duration.ZERO);
-        FileRelease.disposed();
+        long step = QUIET - 1;
+        for (long t = 0; t < FileRelease.AT_MOST.toMillis(); t += step) {
+            FileRelease.disposed();
+            clock.runDue(Math.min(step, FileRelease.AT_MOST.toMillis() - t));
+        }
         FileRelease.settled();
-        assertTrue(FileRelease.collections() > before, "made, however long the quiet");
+        assertEquals(before + 1, FileRelease.collections(), "made, the disposes going on");
+    }
+
+    @Test
+    void whatsWaitingCanBeMadeNow() throws Exception {
+        int before = FileRelease.collections();
+        FileRelease.dueNow();
+        FileRelease.settled();
+        assertEquals(before, FileRelease.collections(), "nothing waiting, nothing made");
+        FileRelease.disposed();
+        FileRelease.dueNow();
+        FileRelease.settled();
+        assertEquals(before + 1, FileRelease.collections());
+        assertEquals(0, clock.pending(), "and nothing left for later");
     }
 }

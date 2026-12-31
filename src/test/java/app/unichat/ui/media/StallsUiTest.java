@@ -11,6 +11,7 @@ import javafx.util.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,6 +69,7 @@ class StallsUiTest {
         OwnPlayers.letGo(dir);
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipWhoseTimeStandsStillIsMadeAgain() throws Exception {
         GoodClipsPlay.Tries.expect("stalled");
@@ -77,16 +79,18 @@ class StallsUiTest {
         try {
             FxWait.until("plays", () -> playing(video.player(), clip));
             MediaPlayer first = Present.of(FxWait.fx(video::player));
+            GoodClipsPlay.Tries.holding();
             frozen.add(first);
             standsStill();
             FxWait.until("a new player plays", () -> video.player() != first && playing(video.player(), clip));
-            assertTrue(logged.getFirst().contains("stalled") && logged.getFirst().contains("trying a new player"), logged.toString());
+            assertTrue(logged.stream().anyMatch(l -> l.contains("stalled") && l.contains("trying a new player")), logged.toString());
         } finally {
             FxWait.onFx(stage::close);
         }
     }
 
     /** Ten seconds of video stalling past its middle: the next player goes on from there, not from the start. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void theViewersNextPlayerGoesOnFromWhereItStalled() throws Exception {
         GoodClipsPlay.Tries.expect("stalled");
@@ -98,13 +102,14 @@ class StallsUiTest {
             FxWait.onFx(() -> bar(viewer).seekTo(0.6));
             FxWait.until("past the middle", () -> playing(player(viewer), clip) && Present.of(player(viewer)).getCurrentTime().toSeconds() >= 6);
             MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
+            GoodClipsPlay.Tries.holding();
             frozen.add(first);
             standsStill();
             FxWait.until("a new player shows a frame", () -> player(viewer) != first && playing(player(viewer), clip)
                     && Present.of(player(viewer)).getCurrentTime().greaterThan(Duration.ZERO));
             double at = FxWait.fx(() -> Present.of(player(viewer)).getCurrentTime().toSeconds());
             assertTrue(at >= 5.5, "from where it was, not the start: " + at + " s");
-            assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("stalled"), logged.toString());
+            assertTrue(logged.stream().anyMatch(l -> l.contains("video viewer") && l.contains("stalled")), logged.toString());
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -114,6 +119,7 @@ class StallsUiTest {
     }
 
     /** Paused, its time stands still and that's no stall: its checks stop, the same player stays. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aPausedPlayerIsNoStall() throws Exception {
         Path clip = TestClips.mp4(dir.resolve("clip.mp4"), 160, 120, 250);
@@ -124,6 +130,8 @@ class StallsUiTest {
         try {
             FxWait.until("plays", () -> playing(player(viewer), clip));
             MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
+            GoodClipsPlay.Tries.holding();
+            logged.clear(); // what the app got past before
             frozen.add(first); // and paused: its time stands still, and it's no stall
             FxWait.onFx(first::pause);
             FxWait.until("paused", () -> first.getStatus() == MediaPlayer.Status.PAUSED);

@@ -13,6 +13,7 @@ import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import app.unichat.Present;
@@ -85,6 +86,7 @@ class VideoUiTest {
         });
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipPlaysMutedAndLoopsAndIsLetGoWhenItLeaves() throws Exception {
         Path clip = mp4();
@@ -109,6 +111,7 @@ class VideoUiTest {
     }
 
     /** Nobody can see Unichat: the clip's native player and its visibility timeline go, and come back once it's seen. */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen() throws Exception {
         Path clip = mp4();
@@ -152,7 +155,8 @@ class VideoUiTest {
         FxWait.onFx(stage::close);
     }
 
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void theViewerPlaysAndClosingItLetsGo() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -160,6 +164,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         await(() -> player.getCurrentTime().greaterThan(javafx.util.Duration.ZERO), "a frame on screen");
         FxWait.settled();
         FxWait.onFx(() -> {
@@ -179,7 +184,8 @@ class VideoUiTest {
      * controls must not hear that and draw there (CI's "media-let-go: Not on FX application thread", out of
      * VideoControls.showPlaying). JavaFX refuses only a change to a window showing: one closed first says nothing.
      */
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aPlayerLetGoWhileShownDrawsNothingOffTheFxThread() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -187,6 +193,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         java.util.List<Throwable> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> offFx.add(e));
@@ -205,7 +212,8 @@ class VideoUiTest {
         assertEquals(java.util.List.of(), offFx.stream().map(Throwable::toString).toList());
     }
 
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void theViewerKeysChangeSpeedJumpToTheEndAndPlayAgain() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -213,6 +221,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         double rate = fx(player::getRate);
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
         assertEquals(VideoControls.nextRate(rate, 1), fx(player::getRate), 0.001, "> speeds up");
@@ -231,6 +240,7 @@ class VideoUiTest {
         });
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aTallVideoLeavesRoomForTheControls() throws Exception {
         Path clip = mp4(240, 1600); // a phone video, taller than the window
@@ -256,6 +266,7 @@ class VideoUiTest {
         });
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void fullScreenFillsTheScreen() throws Exception {
         Path clip = mp4();
@@ -276,7 +287,8 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void repeatingKeepsTheSpeed() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -284,6 +296,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         FxWait.onFx(() -> {
             viewer.getScene().getRoot().lookupAll(".icon-button").stream()
                     .filter(n -> n.getAccessibleText() != null && n.getAccessibleText().startsWith("Repetir"))
@@ -332,7 +345,8 @@ class VideoUiTest {
         });
     }
 
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void thePlayersKeysAreTheCores() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -340,6 +354,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         app.unichat.ui.MovedKeys.use(java.util.Map.of("M", "X", "Esc", "Q"));
         key(viewer, javafx.scene.input.KeyCode.M, "m");
         FxWait.settled();

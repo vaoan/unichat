@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -258,6 +259,7 @@ class MovingPictureUiTest {
      * A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still): a fresh
      * player ({@code PlayerTriesUiTest}: how many, then what).
      */
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipThatEndsEarlyGetsANewPlayer() throws Exception {
         Path clip = mp4("clip.mp4", 250);
@@ -283,6 +285,7 @@ class MovingPictureUiTest {
         }
     }
 
+    @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void theViewersPlayerThatEndsEarlyIsMadeAgain() throws Exception {
         Path clip = mp4("clip.mp4", 250);
@@ -313,7 +316,8 @@ class MovingPictureUiTest {
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
      */
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -328,6 +332,7 @@ class MovingPictureUiTest {
         try {
             FxWait.until("plays", () -> playing(video, null));
             MediaPlayer p = Present.of(FxWait.fx(video::player));
+            GoodClipsPlay.Tries.holding();
             assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
             MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
             FxWait.onFx(() -> root.getChildren().remove(video));
@@ -345,6 +350,7 @@ class MovingPictureUiTest {
      * let go at READY: on Linux a player stopped before it played never says STOPPED, and this test, waiting for it with
      * no limit, hung CI's ui-headless for 45 minutes (every later test then waited for its player to go).
      */
+    @TestTemplate
     @GoodClipsPlay
     void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
         Path clip = mp4("clip.mp4", 250);
@@ -372,6 +378,7 @@ class MovingPictureUiTest {
      * on CI's Linux this failed at the limit before the fix). Stopped, its time updates are off and nothing plays it
      * again: it's handed to be disposed there and then, before letGo returns.
      */
+    @TestTemplate
     @GoodClipsPlay
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
@@ -393,6 +400,7 @@ class MovingPictureUiTest {
     }
 
     /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
+    @TestTemplate
     @GoodClipsPlay
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
@@ -405,6 +413,7 @@ class MovingPictureUiTest {
      * be on its way: disposed then, that PLAYING would start JavaFX's timer on a player gone ("this.gstMedia is null").
      * It isn't disposed at once, and if it's heard playing, it's heard stopped before it's disposed.
      */
+    @TestTemplate
     @GoodClipsPlay
     void aPlayerLetGoWithAPlayOnItsWayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
@@ -422,6 +431,7 @@ class MovingPictureUiTest {
     }
 
     /** The same for one ready as it's asked to play (a voice note plays at READY, AudioPlayback's, the viewer's clip). */
+    @TestTemplate
     @GoodClipsPlay
     void aPlayerLetGoReadyAsItsAskedToPlayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
@@ -530,7 +540,8 @@ class MovingPictureUiTest {
     }
 
     /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
-    @GoodClipsPlay // it holds its first player: a failure of it ends the run at once
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aSeekToTheEndIsNoEarlyEnd() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
@@ -540,6 +551,8 @@ class MovingPictureUiTest {
             FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
                     && p.getStatus() == MediaPlayer.Status.PLAYING);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            GoodClipsPlay.Tries.holding();
+            logged.clear(); // what the app got past before
             VideoControls bar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
             FxWait.onFx(() -> {
                 bar.seekTo(1);

@@ -83,10 +83,8 @@
   </rule>
   <rule ref="category/java/design.xml/SignatureDeclareThrowsException">
     <properties>
-      <!-- A JUnit test "throws Exception" so a failure is the test's error. PMD knows a test by @Test and its kin, not
-           through a meta-annotation: @GoodClipsPlay (ui/media's tests, a @TestTemplate) is one too. -->
+      <!-- A JUnit test "throws Exception" so a failure is the test's error (PMD knows a test by @Test and its kin). -->
       <property name="IgnoreJUnitCompletely" value="true"/>
-      <property name="violationSuppressXPath" value="//MethodDeclaration[ModifierList/Annotation[@SimpleName='GoodClipsPlay']]"/>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/NcssCount">

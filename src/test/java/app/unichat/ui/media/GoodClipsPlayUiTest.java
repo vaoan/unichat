@@ -9,6 +9,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.opentest4j.TestAbortedException;
@@ -64,6 +65,7 @@ class GoodClipsPlayUiTest {
     }
 
     /** Its first run's player fails (as Windows' does a good clip): the wait for it to play ends then, and it runs again. */
+    @TestTemplate
     @GoodClipsPlay
     @Order(1)
     void aRunThePlayerSpoiledEndsAtOnceAndRunsAgain() throws Exception {
@@ -88,6 +90,30 @@ class GoodClipsPlayUiTest {
         assertEquals(2, RUNS.get(), "spoiled once, then run again and passed");
         assertEquals(java.util.List.of(false), SHOWING_AT_AFTER_EACH,
                 "what the spoiled run left showing was closed before its @AfterEach waited for its players");
+    }
+
+    /**
+     * What makes its players again itself gets past a failure (the wait goes on), until the test holds the player it
+     * made: from then a failure ends the wait at once (another player in its place is none it tests).
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    @Order(3)
+    void aFailureEndsTheWaitsOnceTheTestHoldsItsPlayer() throws Exception {
+        Path clip = Files.writeString(dir.resolve("clip.mp4"), "the platform fails this one");
+        java.util.List<String> failed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Path again = Files.copy(clip, dir.resolve("again.mp4"));
+        java.util.List<MediaPlayer> opened = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            opened.add(app.unichat.Present.of(FxWait.fx(() -> MediaPlayers.open(clip, failed::add))));
+            FxWait.until("heard failing, the wait going on", () -> !failed.isEmpty());
+            GoodClipsPlay.Tries.holding();
+            opened.add(app.unichat.Present.of(FxWait.fx(() -> MediaPlayers.open(again, failed::add))));
+            assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("never", () -> false),
+                    "held, a failure ends the wait at once");
+        } finally {
+            FxWait.onFx(() -> opened.forEach(MediaPlayers::letGo));
+        }
     }
 
     @Test

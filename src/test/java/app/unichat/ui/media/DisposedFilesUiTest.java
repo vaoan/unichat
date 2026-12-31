@@ -6,6 +6,7 @@ import javafx.application.Platform;
 import javafx.scene.media.MediaPlayer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -46,6 +47,7 @@ class DisposedFilesUiTest {
      * Clips played and let go one after another, each a copy of one made first (as CI's diagnosis did, where every
      * file stayed open three seconds and more): each file can be deleted then.
      */
+    @TestTemplate
     @GoodClipsPlay
     void theFilesOfPlayersLetGoAreReleased() throws Exception {
         Path made = TestClips.mp4(Files.createDirectory(dir.resolve("made")).resolve("clip.mp4"), 160, 120, 50);

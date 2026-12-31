@@ -26,6 +26,7 @@ import java.util.stream.Stream;
  * COM apartment; the next player of the same file plays it, which {@link PlayerTries} counts on). A run in which it
  * failed one tells nothing of the test's own: its waits end there and then, and it runs again from its
  * {@code @BeforeEach}, {@link #TRIES} times at most. Anything else fails it as ever, and a run that passes passes.
+ * Each such test says {@code @TestTemplate} too, as JUnit's own: PMD knows a test by it, not through this.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -39,7 +40,8 @@ import java.util.stream.Stream;
      * Whether what's tested makes its players again itself when one fails ({@link PlayerTries}: a clip in the chat, the
      * viewer): a failure then ends no wait, the app gets past it, and only a run that failed anyway with one in it runs
      * again (ending its waits at once, five runs in a cluster of failures all failed on CI). Otherwise a failure ends
-     * the run's waits there and then: a player of the test's own never plays after one.
+     * the run's waits there and then: a player of the test's own never plays after one. One that, once the app's player
+     * plays, holds it to test it ({@link Tries#holding}) has its waits ended by a failure from then on.
      */
     boolean appTriesAgain() default false;
 
@@ -59,6 +61,16 @@ import java.util.stream.Stream;
 
         /** Failures the test itself brings about in this run ({@link #expect}): not the platform's. */
         private static final java.util.Set<String> EXPECTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        /** Whether the test holds the player the app made ({@link #holding}): one made in its place is none it tests. */
+        private static volatile boolean holding;
+
+        /**
+         * The test holds the player playing now, the app's, to test it: a failure from now on ends the run's waits
+         * (another player the app makes isn't the one held), one before didn't (the app got past it).
+         */
+        static void holding() {
+            holding = true;
+        }
 
         /** The test makes a player fail with {@code why} in this run (a stall it causes, say): not the platform's failure. */
         static void expect(String why) {
@@ -99,13 +111,17 @@ import java.util.stream.Stream;
             template.put("run", template.getOrDefault("run", Integer.class, 0) + 1);
             context.getStore(NS).put("why", why);
             EXPECTED.clear();
-            MediaPlayers.whenFailing(w -> {
-                if (!forcing && !EXPECTED.contains(w)) why.compareAndSet(null, w);
-            });
+            holding = false;
             boolean appTriesAgain = app.unichat.Present.of(context.getRequiredTestMethod().getAnnotation(GoodClipsPlay.class)).appTriesAgain();
+            AtomicReference<@Nullable String> spoils = new AtomicReference<>();
+            MediaPlayers.whenFailing(w -> {
+                if (forcing || EXPECTED.contains(w)) return;
+                why.compareAndSet(null, w);
+                if (!appTriesAgain || holding) spoils.compareAndSet(null, w);
+            });
             FxWait.spoiledBy(() -> {
-                String w = why.get();
-                return w == null || appTriesAgain ? null : new PlatformFailed(w);
+                String w = spoils.get();
+                return w == null ? null : new PlatformFailed(w);
             });
         }
 
