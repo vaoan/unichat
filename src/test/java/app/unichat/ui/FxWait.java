@@ -102,6 +102,7 @@ public final class FxWait {
      * Until {@code condition}, run on the FX thread, is true: checked now and after every pulse. A condition that throws
      * (a node not there yet) counts as not yet.
      */
+    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "what ended the wait (OnFxThread, or a spoiler's), thrown again as it was")
     public static void until(String what, Callable<Boolean> condition) {
         // A condition runs on the FX thread: waiting there (settled() or until() inside it) waits for itself, for good;
         // a whole test class hung to JUnit's limit, three minutes a test, saying nothing. It fails at once instead.

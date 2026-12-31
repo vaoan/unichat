@@ -1,6 +1,7 @@
 package app.unichat.ui.media;
 
 import app.unichat.ui.FxWait;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +19,7 @@ final class OwnPlayers {
      * JavaFX's reader go (CI's Windows: three of 35, still open three seconds on, closed by the next collection), and
      * JUnit couldn't delete the folder ("being used by another process").
      */
+    @SuppressFBWarnings(value = "DM_GC", justification = "what holds a disposed player's file open goes with a collection (as its NOPMD says)")
     static void letGo(Path dir) throws InterruptedException, ExecutionException {
         FxWait.until("every player of this test's files let go", () -> MediaPlayers.holding(dir) == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
