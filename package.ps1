@@ -107,6 +107,8 @@ $common = @("--name", "Unichat", "--app-version", $Version, "--vendor", "Unichat
             # G1's own memory as the core's: a 1 MB starting marking stack, two GC threads, one concurrent (package.sh).
             "--java-options", "-XX:MarkStackSize=1m", "--java-options", "-XX:ParallelGCThreads=2",
             "--java-options", "-XX:ConcGCThreads=1",
+            # A collection asked for (a disposed player's file closed: ui/media/FileRelease) runs concurrently, no long pause.
+            "--java-options", "-XX:+ExplicitGCInvokesConcurrent",
             # The core: a launcher of its own (UnichatCore.exe) with its own JVM's options, as package.sh says.
             "--add-launcher", "UnichatCore=packaging\core-launcher.properties")
 

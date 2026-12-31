@@ -169,7 +169,7 @@ jobs:
   windows:
     needs: [test, lottie-windows]
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -211,6 +211,15 @@ jobs:
         shell: pwsh
         timeout-minutes: 20
         run: ./mvnw.cmd -B test -Pheadless-ui -Dtest='BridgedAndLeftAcrossComputersTest,KeptAcrossComputersTest'
+      # JavaFX's player on Windows fails good clips now and then, in clusters, and kept a disposed player's file open until a
+      # collection (2026-12-31): the media tests headless, the converter the app's own pinned build, downloaded.
+      - name: Video, GIFs and voice notes on Windows, headless
+        if: success() || failure()
+        shell: bash
+        timeout-minutes: 25
+        env:
+          JAVA_TOOL_OPTIONS: -XX:+ExplicitGCInvokesConcurrent # the window's (package.ps1): FileRelease's collections as it makes them
+        run: ./mvnw -B test -Pheadless-ui -Dunichat.downloadTools=true -Dtest='AudioUiTest,VideoUiTest,MovingPictureUiTest,PlayerTriesUiTest,StallsUiTest,StallTest,DisposedFilesUiTest,FileReleaseTest,GoodClipsPlayUiTest'
       - name: Install WiX 3 (for the .msi)
         continue-on-error: true
         shell: pwsh

@@ -58,6 +58,7 @@ class LessonsTest {
             Map.entry("plain-http-request", new String[] {"src/main/java/app/unichat/cloud/X.java", "        http.send(HttpRequest.newBuilder(uri).build(), handler);"}),
             Map.entry("process-destroy-closes-output",new String[] {"src/main/java/app/unichat/server/X.java", "        p.destroy();"}),
             Map.entry("copy-then-read-live-size", new String[] {"src/test/java/X.java", "        List.copyOf(server.log).subList(from, server.log.size());"}), // lesson-ok: copy-then-read-live-size
+            Map.entry("test-player-paused-once", new String[] {"src/test/java/X.java", "        FxWait.onFx(p::pause);"}), // lesson-ok: test-player-paused-once
             Map.entry("test-sleep", new String[] {"src/test/java/X.java", "        Thread.sleep(200);"}), // lesson-ok: test-sleep
             Map.entry("test-collected-negated", new String[] {"src/test/java/X.java", "        assertFalse(Collected.collected(ref), \"held\");"}), // lesson-ok: test-collected-negated
             Map.entry("key-read-by-window", new String[] {"src/main/java/app/unichat/ui/timeline/X.java", "        if (e.getCode() == KeyCode.ESCAPE) close();"}), // lesson-ok: key-read-by-window

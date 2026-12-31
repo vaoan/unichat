@@ -7,7 +7,6 @@ import app.unichat.ui.Theme;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import app.unichat.support.I18n;
-import app.unichat.codec.VideoTranscoder;
 import app.unichat.codec.WebmStickers;
 import javafx.scene.Scene;
 import javafx.scene.image.ImageView;
@@ -23,19 +22,21 @@ import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
 /**
  * Video window: opens at once with a spinner while the file downloads, and plays it with its controls
- * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails or ends far too early
- * gets more, up to {@link PlayerTries#TRIES}; what JavaFX still can't play goes through ffmpeg; failing that, it offers the
- * system's player. A moving picture (a GIF however it came, a video sticker) loops drawn frame by frame, with no video
- * controls and no native player.
+ * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails, ends far too early or
+ * stalls gets fresh ones a moment apart ({@link PlayerTries}); what JavaFX still can't play goes through ffmpeg
+ * ({@link PlayableCopy}); failing that, it offers the system's player. A moving picture (a GIF however it came, a video
+ * sticker) loops drawn frame by frame, with no video controls and no native player.
  */
 final class VideoViewer {
     static final String PLAYER = "video-player";
@@ -46,9 +47,11 @@ final class VideoViewer {
     private final Consumer<Path> openElsewhere;
     private @Nullable MediaPlayer player;
     private @Nullable VideoControls controls;
+    /** The copy ffmpeg is making of what its players couldn't play ({@link PlayableCopy}). */
+    private @Nullable Future<?> copying;
     private @Nullable Runnable onSave;
-    /** The players being tried for what shows now: an older one's failures are nobody's. */
-    private @Nullable PlayerTries<MediaPlayer> tries;
+    /** Bumped when its player is let go: what an old one says late is no longer heard. */
+    private long generation;
     /** The failure screen's style class: a test waiting for the video to play stops at it. */
     static final String FAILED = "video-failed";
     /** "Repeat" as chosen on this video's bar: a player made again (it failed, it ended far too early) keeps it. */
@@ -170,22 +173,34 @@ final class VideoViewer {
      * @param mayConvert when its players failed, try once more through ffmpeg
      */
     private void playVideo(Path file, Path original, boolean mayConvert) {
-        PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, mayConvert ? "converting it" : "failure screen");
-        tries = mine;
-        mine.open(() -> stage.isShowing() && tries == mine, failed -> MediaPlayers.open(file, failed),
-                (p, failed) -> show(p, original, failed), (p, gone) -> {
-                    release();
-                    preparing(); // its controls and picture go with it: nothing of a player being let go can be pressed
-                    MediaPlayers.letGo(p, gone); // the one given: the one shown, or one that failed as it was made
-                }, _ -> {
-                    if (mayConvert) convertAndPlay(file);
-                    else fail(I18n.t("video.unsupported"), original);
-                });
+        playVideo(file, original, mayConvert, new PlayerTries(WHERE, file), 0);
     }
 
-    /** {@code p} on the screen with its bar, asked to play; {@code failed} when it ends far too early; {@code original} is what "open elsewhere" opens. */
-    private void show(MediaPlayer p, Path original, Consumer<String> failed) {
+    /**
+     * @param fromMs where the player before it was heard at (it stalled 25 minutes in, say): the next one goes on from
+     *               there, the copy too, not from the start
+     */
+    private void playVideo(Path file, Path original, boolean mayConvert, PlayerTries tries, double fromMs) {
+        if (!stage.isShowing()) return; // closed while its file was read: a player now would never be let go
+        long mine = generation;
+        MediaPlayers.@Nullable Reached[] heard = {null};
+        Consumer<String> failed = why -> {
+            if (!stage.isShowing() || mine != generation) return;
+            double at = heard[0] == null ? fromMs : Math.max(fromMs, heard[0].most());
+            release();
+            preparing(); // its controls and picture go with it: nothing of a player being let go can be pressed
+            long after = generation;
+            tries.failed(why, mayConvert ? "converting it" : "failure screen", () -> {
+                if (stage.isShowing() && after == generation) playVideo(file, original, mayConvert, tries, at);
+            }, () -> {
+                if (mayConvert) convertAndPlay(file, at);
+                else fail(I18n.t("video.unsupported"), original);
+            });
+        };
+        MediaPlayer p = MediaPlayers.open(file, failed);
+        if (mine != generation) return; // failed at once: tried again or fell back meanwhile
         player = p;
+        if (p == null) return;
         stage.getProperties().put(PLAYER, p);
         MediaView view = new MediaView(p);
         view.setPreserveRatio(true);
@@ -195,10 +210,24 @@ final class VideoViewer {
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(original));
         bar.repeat(repeating);
-        bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
+        MediaPlayers.Reached reached = MediaPlayers.endsEarlyOrStalls(p, failed);
+        heard[0] = reached;
+        bar.onSeek(reached);
+        if (fromMs > 0) goOnFrom(p, reached, Duration.millis(fromMs));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
         MediaPlayers.play(p); // not ready yet: JavaFX plays it at READY
+    }
+
+    /** {@code p} goes on from {@code at} once it's ready (no player seeks before). */
+    private static void goOnFrom(MediaPlayer p, MediaPlayers.Reached reached, Duration at) {
+        boolean[] done = {false};
+        MediaPlayers.onStatus(p, st -> {
+            if (done[0] || (st != MediaPlayer.Status.READY && st != MediaPlayer.Status.PLAYING)) return;
+            done[0] = true;
+            reached.seekedTo(at);
+            p.seek(at);
+        });
     }
 
     /** The spinner and "preparing…" instead of the video and its controls; returns its label, for what comes next. */
@@ -214,22 +243,12 @@ final class VideoViewer {
         return what;
     }
 
-    private void convertAndPlay(Path file) {
+    private void convertAndPlay(Path file, double fromMs) {
         Label what = preparing();
-        long since = System.nanoTime();
-        WebmStickers.WORKER.execute(() -> {
-            try {
-                Path playable = VideoTranscoder.toPlayable(file, done ->
-                        Platform.runLater(() -> what.setText(I18n.t("video.installingConverter", (int) (done * 100)))));
-                Platform.runLater(() -> {
-                    if (stage.isShowing()) playVideo(playable, file, false);
-                });
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (IOException e) {
-                MediaLog.failed(WHERE, "not converted (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
-                fail(I18n.t("video.unsupported"), file);
-            }
+        copying = PlayableCopy.make(PlayableCopy.For.VIEWER, WHERE, file, done -> what.setText(I18n.t("video.installingConverter", (int) (done * 100))), copy -> {
+            if (stage.isShowing()) playVideo(copy, file, false, new PlayerTries(WHERE, copy), fromMs);
+        }, "failure screen", () -> {
+            if (stage.isShowing()) fail(I18n.t("video.unsupported"), file);
         });
     }
 
@@ -270,6 +289,9 @@ final class VideoViewer {
     }
 
     private void release() {
+        generation++;
+        if (copying != null) copying.cancel(true); // closed while its copy was being made: ffmpeg stops
+        copying = null;
         VideoControls c = controls;
         if (c != null) {
             repeating = c.repeats(); // a player made again for this video keeps it
@@ -277,7 +299,8 @@ final class VideoViewer {
         }
         controls = null;
         MediaPlayer p = player;
+        if (p == null) return;
+        MediaPlayers.letGo(p);
         player = null;
-        if (p != null) MediaPlayers.letGo(p);
     }
 }

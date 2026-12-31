@@ -13,13 +13,12 @@ import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import app.unichat.Present;
 import org.jspecify.annotations.Nullable;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +53,14 @@ class VideoUiTest {
      */
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
+        PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
+        FxWait.onFx(VideoControls::forgetWhatCarriesOver); // a run sped up, run again, sped the next test's up past its top
         OwnPlayers.letGo(dir);
+    }
+
+    /** An ffmpeg, or the test skipped: CI's Windows has none, and there it's the app's own pinned build, downloaded as the person's is ({@code -Dunichat.downloadTools}). */
+    private static Path ffmpeg() throws IOException, InterruptedException {
+        return Present.orSkip(Boolean.getBoolean("unichat.downloadTools") ? app.unichat.codec.Ffmpeg.install(p -> { }) : app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
     }
 
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {
@@ -66,18 +72,7 @@ class VideoUiTest {
     }
 
     private Path mp4(int width, int height) throws IOException {
-        Path f = dir.resolve("clip-" + width + "x" + height + ".mp4");
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
-        for (int i = 0; i < 50; i++) {
-            BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
-            Graphics2D g = img.createGraphics();
-            g.setColor(new Color(i * 5, 80, 160));
-            g.fillRect(0, 0, width, height);
-            g.dispose();
-            enc.encodeImage(img);
-        }
-        enc.finish();
-        return f;
+        return TestClips.mp4(dir.resolve("clip-" + width + "x" + height + ".mp4"), width, height, 50);
     }
 
     /** Until {@code c}; never met, the failure says each player's status then (Windows: one never played, unsaid). */
@@ -107,7 +102,8 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipPlaysMutedAndLoopsAndIsLetGoWhenItLeaves() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -131,7 +127,8 @@ class VideoUiTest {
     }
 
     /** Nobody can see Unichat: the clip's native player and its visibility timeline go, and come back once it's seen. */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aClipIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen() throws Exception {
         Path clip = mp4();
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -157,6 +154,9 @@ class VideoUiTest {
     @Test
     void whatCantPlayShowsTheFallbackInstead() throws Exception {
         Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
+        PlayableCopy.convertingWith((video, installing) -> {
+            throw new IOException("ffmpeg can't read it either");
+        });
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(bad);
         StackPane root = fx(StackPane::new);
         Stage stage = window(root);
@@ -171,7 +171,8 @@ class VideoUiTest {
         FxWait.onFx(stage::close);
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void theViewerPlaysAndClosingItLetsGo() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -179,6 +180,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         await(() -> player.getCurrentTime().greaterThan(javafx.util.Duration.ZERO), "a frame on screen");
         FxWait.settled();
         FxWait.onFx(() -> {
@@ -198,7 +200,8 @@ class VideoUiTest {
      * controls must not hear that and draw there (CI's "media-let-go: Not on FX application thread", out of
      * VideoControls.showPlaying). JavaFX refuses only a change to a window showing: one closed first says nothing.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aPlayerLetGoWhileShownDrawsNothingOffTheFxThread() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -206,6 +209,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         java.util.List<Throwable> offFx = new java.util.concurrent.CopyOnWriteArrayList<>();
         Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> offFx.add(e));
@@ -224,7 +228,8 @@ class VideoUiTest {
         assertEquals(java.util.List.of(), offFx.stream().map(Throwable::toString).toList());
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void theViewerKeysChangeSpeedJumpToTheEndAndPlayAgain() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -232,6 +237,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         double rate = fx(player::getRate);
         key(viewer, javafx.scene.input.KeyCode.PERIOD, ">");
         assertEquals(VideoControls.nextRate(rate, 1), fx(player::getRate), 0.001, "> speeds up");
@@ -250,7 +256,8 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aTallVideoLeavesRoomForTheControls() throws Exception {
         Path clip = mp4(240, 1600); // a phone video, taller than the window
         StackPane root = fx(StackPane::new);
@@ -276,7 +283,8 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void fullScreenFillsTheScreen() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -295,13 +303,50 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    /** A speed carries over to the next video; forgotten, the next plays at normal speed again. */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void theSpeedCarriesOverUntilForgotten() throws Exception {
+        Path clip = mp4();
+        Stage owner = window(fx(StackPane::new));
+        try {
+            Stage first = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+            OwnPlayers.playing(first, "plays");
+            key(first, javafx.scene.input.KeyCode.PERIOD, ">");
+            FxWait.onFx(first::close);
+            assertEquals(VideoControls.nextRate(1, 1), rateOfANewViewer(owner, clip), 0.001, "carried over");
+            FxWait.onFx(VideoControls::forgetWhatCarriesOver);
+            assertEquals(1, rateOfANewViewer(owner, clip), 0.001, "forgotten");
+        } finally {
+            FxWait.onFx(owner::close);
+        }
+    }
+
+    /** The speed a viewer shown now plays {@code clip} at, once it plays. */
+    private static double rateOfANewViewer(Stage owner, Path clip) throws InterruptedException {
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+        try {
+            double[] rate = new double[1];
+            OwnPlayers.until(viewer, "plays", () -> { // its rate read as it's seen playing: the one after may be another's
+                if (!OwnPlayers.plays(viewer)) return false;
+                rate[0] = OwnPlayers.current(viewer).getRate();
+                return true;
+            });
+            return rate[0];
+        } finally {
+            FxWait.onFx(viewer::close);
+        }
+    }
+
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void repeatingKeepsTheSpeed() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         OwnPlayers.playing(viewer, "viewer plays");
+        GoodClipsPlay.Tries.holding();
         FxWait.onFx(() -> {
             viewer.getScene().getRoot().lookupAll(".icon-button").stream()
                     .filter(n -> n.getAccessibleText() != null && n.getAccessibleText().startsWith("Repetir"))
@@ -351,7 +396,8 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void thePlayersKeysAreTheCores() throws Exception {
         Path clip = mp4();
         StackPane root = fx(StackPane::new);
@@ -359,6 +405,7 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
         OwnPlayers.playing(viewer, "viewer plays");
         MediaPlayer player = Present.of((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER));
+        GoodClipsPlay.Tries.holding();
         app.unichat.ui.MovedKeys.use(java.util.Map.of("M", "X", "Esc", "Q"));
         key(viewer, javafx.scene.input.KeyCode.M, "m");
         FxWait.settled();
@@ -406,7 +453,7 @@ class VideoUiTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aWebmStickerPlaysConverted() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        Path ffmpeg = ffmpeg();
         Path webm = dir.resolve("sticker.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi",
                 "-i", "testsrc=s=128x128:d=1:r=10,format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", webm.toString())
@@ -506,7 +553,7 @@ class VideoUiTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aVideoJavaFxCantReadIsConvertedAndPlays() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        Path ffmpeg = ffmpeg();
         Path webm = dir.resolve("video.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
                 "-c:v", "libvpx-vp9", webm.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();

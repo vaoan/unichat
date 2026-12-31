@@ -2,15 +2,12 @@ package app.unichat.ui.media;
 
 import app.unichat.Present;
 import app.unichat.ui.FxWait;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Stream;
 
@@ -61,42 +58,35 @@ final class OwnPlayers {
     }
 
     /**
-     * Every player of a file in {@code dir} disposed, the disposing thread done with it, and every file of {@code dir} let go:
-     * on Windows, a file JavaFX's media opened stays open after its player is disposed, until what holds it is collected
-     * (JUnit failed every media test there deleting its folder: "being used by another process"). So each look deletes what
-     * it can, and collects what's left over for the next.
+     * Every player of a file in {@code dir} disposed, the disposing thread done with it, and every file in {@code dir}
+     * released. On Windows a disposed player's file stayed open until a collection let JavaFX's reader go, and JUnit
+     * couldn't delete the folder ("being used by another process"): {@link FileRelease} collects once they're
+     * disposed, so nothing here does (every test proves it), only has it not wait out its quiet ({@code dueNow}).
      */
-    @SuppressFBWarnings(value = "DM_GC", justification = "what holds a file JavaFX's media opened closes it only once collected (Windows)")
     static void letGo(Path dir) throws InterruptedException, ExecutionException {
         FxWait.until("every player of this test's files let go", () -> MediaPlayers.holding(dir) == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
-        // On the test's thread, never in a wait's condition (that runs on the UI thread, every frame): a try, a collection,
-        // a frame for the UI thread to let go, and again. A folder that's gone fails at once.
-        for (int tries = 0; !deleted(dir); tries++) {
-            if (tries >= 100) throw new AssertionError("files of this test still held after " + tries + " collections: " + left(dir));
-            System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, what holds the file closes it once collected
-            FxWait.settled();
-        }
+        FileRelease.dueNow(); // the test is done: no quiet to wait for
+        FileRelease.settled();
+        FxWait.until("every file of this test's released", () -> released(dir));
     }
 
-    private static List<Path> left(Path dir) {
-        try (Stream<Path> all = Files.walk(dir)) {
-            return all.filter(Files::isRegularFile).toList();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    /** Whether every file under {@code dir} could be deleted (its folders are JUnit's). */
-    private static boolean deleted(Path dir) {
-        boolean all = true;
-        for (Path f : left(dir)) {
-            try {
-                Files.deleteIfExists(f);
-            } catch (IOException stillOpen) {
-                all = false;
+    /**
+     * Whether no file directly in {@code dir} is held open: each can be renamed and back, which Windows refuses while
+     * one is open (as it refuses to delete it). Elsewhere it always can.
+     */
+    static boolean released(Path dir) throws IOException {
+        try (Stream<Path> files = Files.list(dir)) {
+            for (Path f : files.toList()) {
+                Path aside = f.resolveSibling(f.getFileName() + ".released");
+                try {
+                    Files.move(f, aside);
+                } catch (IOException held) {
+                    return false;
+                }
+                Files.move(aside, f);
             }
         }
-        return all;
+        return true;
     }
 }

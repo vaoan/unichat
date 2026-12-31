@@ -18,17 +18,14 @@ import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -76,23 +73,13 @@ class MovingPictureUiTest {
     void letGo() throws Exception {
         MediaLog.sendTo(System.err::println);
         MediaPlayers.beforeDisposing(p -> { });
+        PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
         OwnPlayers.letGo(dir);
     }
 
     /** A JCodec MP4 of {@code frames} at 25 a second: what WhatsApp's and Telegram's GIFs are (H.264). */
     private Path mp4(String name, int frames) throws IOException {
-        Path f = dir.resolve(name);
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
-        for (int i = 0; i < frames; i++) {
-            BufferedImage img = new BufferedImage(160, 120, BufferedImage.TYPE_3BYTE_BGR);
-            Graphics2D g = img.createGraphics();
-            g.setColor(new Color(i * 5 % 256, 80, 160));
-            g.fillRect(0, 0, 160, 120);
-            g.dispose();
-            enc.encodeImage(img);
-        }
-        enc.finish();
-        return f;
+        return TestClips.mp4(dir.resolve(name), 160, 120, frames);
     }
 
     /** A GIF as WhatsApp and Telegram send it: a silent H.264 MP4, made by ffmpeg (skipped without one). */
@@ -123,7 +110,7 @@ class MovingPictureUiTest {
     }
 
     /** Whether {@code v}'s player, another than {@code not}, plays. */
-    private static boolean playing(InlineVideo v, @Nullable MediaPlayer not) {
+    private static boolean playing(InlineVideo v, @org.jspecify.annotations.Nullable MediaPlayer not) {
         MediaPlayer p = v.player();
         return p != null && p != not && p.getStatus() == MediaPlayer.Status.PLAYING;
     }
@@ -236,9 +223,13 @@ class MovingPictureUiTest {
         }
     }
 
+    /** A file no player reads: then a copy ffmpeg makes (which fails here), then the file, each failure logged. */
     @Test
-    void aClipWhosePlayerFailsGetsMoreThenItsFileAndEachIsLogged() throws Exception {
+    void aClipNoPlayerReadsIsCopiedThenItsFileAndEachFailureIsLogged() throws Exception {
         Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
+        PlayableCopy.convertingWith((video, installing) -> {
+            throw new IOException("ffmpeg can't read it either");
+        });
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(bad);
         StackPane root = FxWait.fx(StackPane::new);
         Stage stage = window(root);
@@ -250,11 +241,10 @@ class MovingPictureUiTest {
         });
         try {
             FxWait.until("fallback shown", () -> video.getChildren().contains(fallback));
-            assertEquals(PlayerTries.TRIES, logged.size(), "a failure each: " + logged);
-            for (String line : logged.subList(0, logged.size() - 1)) {
-                assertTrue(line.contains("inline video") && line.endsWith("trying a new player"), line);
-            }
-            assertTrue(logged.getLast().endsWith("file chip"), logged.getLast());
+            // How many players it got depends on what JavaFX called it (PlayerTries.hopeless): PlayerTriesUiTest counts them.
+            assertTrue(logged.size() >= 2 && logged.getFirst().contains("inline video"), logged.toString());
+            assertTrue(logged.get(logged.size() - 2).endsWith("converting it"), logged.toString());
+            assertTrue(logged.getLast().contains("not converted (IOException)") && logged.getLast().endsWith("file chip"), logged.toString());
             for (String line : logged) {
                 assertTrue(line.contains(".mp4") && line.contains(" ms"), line);
                 assertFalse(line.contains(dir.toString()) || line.contains("roto"), "never the file's path or name: " + line);
@@ -264,9 +254,13 @@ class MovingPictureUiTest {
         }
     }
 
-    /** A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still). */
-    @Test
-    void aClipThatEndsEarlyGetsNewPlayersThenItsFile() throws Exception {
+    /**
+     * A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still): a fresh
+     * player ({@code PlayerTriesUiTest}: how many, then what).
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void aClipThatEndsEarlyGetsANewPlayer() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
         StackPane root = FxWait.fx(StackPane::new);
@@ -278,50 +272,35 @@ class MovingPictureUiTest {
             return v;
         });
         try {
-            // Each player that plays is made to loop far too early, until its file shows. On Windows a player may also fail
-            // by itself first (ERROR_MEDIA_INVALID): that one is a try too. The player is read and made to loop in the
-            // same UI turn: one failing between two turns left the next turn without it.
-            List<MediaPlayer> looped = new CopyOnWriteArrayList<>();
-            app.unichat.ui.Waits.until("its file, each new player made to loop early", () -> {
-                if (video.getChildren().contains(fallback)) return true;
-                MediaPlayer now = video.player();
-                Runnable repeat = now == null ? null : now.getOnRepeat();
-                if (now != null && repeat != null && now.getStatus() == MediaPlayer.Status.PLAYING && !looped.contains(now)) {
-                    looped.add(now);
-                    repeat.run();
-                }
-                return false;
-            }, () -> MediaPlayers.statuses() + " " + logged);
-            long loopedEarly = looped.size();
-            assertEquals(PlayerTries.TRIES, logged.size(), "a failure each, as many as the tries: " + logged);
-            for (String line : logged.subList(0, logged.size() - 1)) assertTrue(line.endsWith("trying a new player"), logged.toString());
-            assertTrue(logged.getLast().contains("ended early") && logged.getLast().endsWith("file chip"), "the last loop gave it up: " + logged);
-            assertEquals(loopedEarly, logged.stream().filter(l -> l.contains("ended early")).count(), "each loop said so: " + logged);
-            assertNull(FxWait.fx(video::player), "no player left once its file shows");
+            FxWait.until("plays", () -> playing(video, null));
+            MediaPlayer first = Present.of(FxWait.fx(video::player));
+            FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnRepeat())));
+            FxWait.until("a new player plays", () -> playing(video, first));
+            assertEquals(1, logged.size(), logged.toString());
+            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player in 150 ms"), logged.toString());
+            assertFalse(FxWait.fx(() -> video.getChildren().contains(fallback)));
         } finally {
             FxWait.onFx(stage::close);
         }
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void theViewersPlayerThatEndsEarlyIsMadeAgain() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
+            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             VideoControls firstBar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
-            // What was said before is the players' own (on Windows one may fail at once and be made again): this end's comes after.
-            int before = logged.size();
-            FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
-            app.unichat.ui.Waits.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
+            FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia())));
+            FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
             assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
-            String said = logged.get(before);
-            assertTrue(said.contains("video viewer") && said.contains("ended early"), logged.toString());
+            assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("ended early"), logged.toString());
             assertTrue(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-replay") == null), "no \"watch again\" for an early end");
             assertFalse(FxWait.fx(firstBar::listening), "the first player's bar no longer follows the window");
         } finally {
@@ -333,29 +312,31 @@ class MovingPictureUiTest {
     }
 
     /**
-     * While a player that ended early is let go (up to 5 s for one that never says it stopped), its bar and picture were
-     * still up, their buttons pressable on a player going away: the viewer shows "preparing" instead, at once.
+     * While a player that ended early is let go and the next is made a moment later ({@link PlayerTries#FIRST_WAIT}), its
+     * bar and picture were still up, their buttons pressable on a player going away: the viewer shows "preparing"
+     * instead, at once.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aPlayerBeingLetGoLeavesNothingOfItToPress() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            app.unichat.ui.Waits.until("plays", () -> OwnPlayers.plays(viewer), MediaPlayers::statuses);
+            FxWait.until("plays", () -> OwnPlayers.plays(viewer));
+            MediaPlayer first = FxWait.fx(() -> OwnPlayers.current(viewer));
             List<String> left = FxWait.fx(() -> {
-                MediaPlayer first = OwnPlayers.current(viewer);
                 BorderPane frame = (BorderPane) viewer.getScene().getRoot();
                 Node bar = frame.getBottom();
-                Present.of(first.getOnEndOfMedia()).run(); // ended far too early: let go, another to come
+                GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia())); // ended far too early: let go, another to come
                 List<String> still = new java.util.ArrayList<>();
                 if (bar != null && frame.getBottom() == bar) still.add("its bar");
                 if (has(frame, MediaView.class)) still.add("its picture");
                 return still;
             });
             assertEquals(List.of(), left, "nothing of the player being let go is left to press");
-            app.unichat.ui.Waits.until("a new player plays", () -> OwnPlayers.plays(viewer), MediaPlayers::statuses);
+            FxWait.until("a new player plays", () -> OwnPlayers.plays(viewer) && OwnPlayers.current(viewer) != first);
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -365,22 +346,21 @@ class MovingPictureUiTest {
     }
 
     /** "Repeat" chosen, then the player made again (it looped far too early): the new one repeats too, and says so. */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aPlayerMadeAgainKeepsTheRepeatChosen() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
-            MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            FxWait.until("plays", () -> OwnPlayers.plays(viewer));
+            MediaPlayer first = FxWait.fx(() -> OwnPlayers.current(viewer));
             FxWait.onFx(() -> repeatButton(viewer, "video.repeat").fire());
             assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(first::getCycleCount), "repeats");
-            FxWait.onFx(() -> Present.of(first.getOnRepeat()).run()); // looped far too early: made again
-            app.unichat.ui.Waits.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
-            MediaPlayer now = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnRepeat()))); // looped far too early: made again
+            FxWait.until("a new player plays", () -> OwnPlayers.plays(viewer) && OwnPlayers.current(viewer) != first);
+            MediaPlayer now = FxWait.fx(() -> OwnPlayers.current(viewer));
             assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(now::getCycleCount), "the new one repeats too");
             assertNotNull(FxWait.fx(() -> repeatButton(viewer, "video.repeatOff")), "and its button says so");
         } finally {
@@ -400,7 +380,8 @@ class MovingPictureUiTest {
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aPlayerIsStoppedBeforeItsDisposedAndOnlyLetGoFromTheFxThread() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
@@ -413,8 +394,9 @@ class MovingPictureUiTest {
         });
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
         try {
-            app.unichat.ui.Waits.until("plays", () -> playing(video, null), MediaPlayers::statuses);
+            FxWait.until("plays", () -> playing(video, null));
             MediaPlayer p = Present.of(FxWait.fx(video::player));
+            GoodClipsPlay.Tries.holding();
             assertThrows(IllegalStateException.class, () -> MediaPlayers.letGo(p), "never from another thread");
             MediaPlayers.beforeDisposing(d -> atDispose.add(d.getStatus()));
             FxWait.onFx(() -> root.getChildren().remove(video));
@@ -432,7 +414,8 @@ class MovingPictureUiTest {
      * let go at READY: on Linux a player stopped before it played never says STOPPED, and this test, waiting for it with
      * no limit, hung CI's ui-headless for 45 minutes (every later test then waited for its player to go).
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay
     void aPlayerLetGoBeforeItsReadyNeverStarts() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         List<MediaPlayer.Status> atDispose = new CopyOnWriteArrayList<>();
@@ -459,13 +442,25 @@ class MovingPictureUiTest {
      * on CI's Linux this failed at the limit before the fix). Stopped, its time updates are off and nothing plays it
      * again: it's handed to be disposed there and then, before letGo returns.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
-        List<String> gone = new CopyOnWriteArrayList<>();
-        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p, () -> gone.add(String.valueOf(p.getStatus()))), new CopyOnWriteArrayList<>()),
-                "handed to be disposed at once");
-        assertDisposed(p, gone);
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
+        staysDisposed(p);
+    }
+
+    /**
+     * Disposed, it says so for good: a stop sent with it was answered (JavaFX's STOPPED, on the FX thread) after
+     * dispose's DISPOSED and overwrote it, a player gone saying it was only stopped (the Mac, one run in five).
+     */
+    private static void staysDisposed(MediaPlayer p) throws InterruptedException, java.util.concurrent.ExecutionException {
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its dispose has run)
+        List<String> after = new CopyOnWriteArrayList<>();
+        FxWait.onFx(() -> p.statusProperty().addListener((o, a, st) -> after.add(String.valueOf(st)))); // lesson-ok: player-status-heard-off-fx, it only records
+        FxWait.settled();
+        assertEquals(MediaPlayer.Status.DISPOSED, FxWait.fx(p::getStatus), "said after it was disposed: " + after);
+        assertFalse(MediaPlayers.unheard(p), "disposed at once, not at the limit");
     }
 
     /**
@@ -483,20 +478,17 @@ class MovingPictureUiTest {
             return made;
         });
         assertEquals(1, why.size(), "its failure said: " + why);
-        List<String> gone = new CopyOnWriteArrayList<>();
-        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p, () -> gone.add(String.valueOf(p.getStatus()))), new CopyOnWriteArrayList<>()),
-                "handed to be disposed at once, not at the 5 s limit");
-        assertDisposed(p, gone);
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once, not at the 5 s limit");
+        staysDisposed(p);
     }
 
     /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
-        List<String> gone = new CopyOnWriteArrayList<>();
-        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p, () -> gone.add(String.valueOf(p.getStatus()))), new CopyOnWriteArrayList<>()),
-                "handed to be disposed at once");
-        assertDisposed(p, gone);
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
+        staysDisposed(p);
     }
 
     /**
@@ -504,7 +496,8 @@ class MovingPictureUiTest {
      * be on its way: disposed then, that PLAYING would start JavaFX's timer on a player gone ("this.gstMedia is null").
      * It isn't disposed at once, and if it's heard playing, it's heard stopped before it's disposed.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay
     void aPlayerLetGoWithAPlayOnItsWayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
         List<String> seen = new CopyOnWriteArrayList<>();
@@ -521,7 +514,8 @@ class MovingPictureUiTest {
     }
 
     /** The same for one ready as it's asked to play (a voice note plays at READY, AudioPlayback's, the viewer's clip). */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay
     void aPlayerLetGoReadyAsItsAskedToPlayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
         assertFalse(handedAtOnce(() -> {
@@ -531,24 +525,12 @@ class MovingPictureUiTest {
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
     }
 
-    /**
-     * A player of a 10 s clip of this test's, ready and never played. On Windows a player now and then fails at once
-     * (UNKNOWN): it's made as the app makes a clip's ({@link PlayerTries#open}, the viewer's and the chat's), so one that
-     * fails is let go and another made by the app's own rule, and the test makes no tries of its own.
-     */
+    /** A player of a 10 s clip of this test's, ready and never played (a test using it is {@link GoodClipsPlay}). */
     private MediaPlayer ready() throws IOException, InterruptedException {
         Path clip = mp4("clip.mp4", 250);
-        java.util.concurrent.atomic.AtomicReference<@Nullable MediaPlayer> made = new java.util.concurrent.atomic.AtomicReference<>();
-        List<String> gaveUp = new CopyOnWriteArrayList<>();
-        boolean[] taken = {false}; // UI thread: once the test has it, a failure is the test's to see
-        FxWait.onFx(() -> new PlayerTries<MediaPlayer>("MovingPictureUiTest", clip, "the test fails").open(() -> !taken[0],
-                failed -> MediaPlayers.open(clip, failed), (p, failed) -> made.set(p), MediaPlayers::letGo, gaveUp::addAll));
-        FxWait.until("ready, or given up", () -> !gaveUp.isEmpty() || (made.get() != null && Present.of(made.get()).getStatus() == MediaPlayer.Status.READY));
-        assertEquals(List.of(), gaveUp, "no player got ready");
-        return FxWait.fx(() -> {
-            taken[0] = true;
-            return Present.of(made.get());
-        });
+        MediaPlayer p = FxWait.fx(() -> Present.of(MediaPlayers.open(clip, why -> { })));
+        FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
+        return p;
     }
 
     /** That player, played (heard playing) and paused. */
@@ -556,22 +538,8 @@ class MovingPictureUiTest {
         MediaPlayer p = ready();
         FxWait.onFx(() -> MediaPlayers.play(p));
         FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
-        FxWait.onFx(p::pause);
-        FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+        TestClips.pause(p);
         return p;
-    }
-
-    /**
-     * {@code p} disposed, as its let-go said once it was ({@code gone}, on the FX thread), and its file no longer held.
-     * Not by its status: dispose sets DISPOSED on the let-go thread, and the STOPPED of the stop just before it, posted
-     * to the FX thread, can land after it and stay (on the Mac a wait for DISPOSED ran to JUnit's limit; read here, it
-     * said STOPPED).
-     */
-    private void assertDisposed(MediaPlayer p, List<String> gone) throws InterruptedException {
-        FxWait.until("its let-go says it's gone", () -> !gone.isEmpty());
-        assertEquals(1, gone.size(), "said once: " + gone);
-        assertEquals(0, MediaPlayers.holding(dir), "and its file no longer held");
-        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
     }
 
     /**
@@ -654,29 +622,30 @@ class MovingPictureUiTest {
     }
 
     /** The End key, then the end: no early end, the same player, "watch again" (JavaFX's time isn't told of a seek). */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void aSeekToTheEndIsNoEarlyEnd() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         StackPane root = FxWait.fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
-            app.unichat.ui.Waits.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                    && p.getStatus() == MediaPlayer.Status.PLAYING, MediaPlayers::statuses);
+            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            GoodClipsPlay.Tries.holding();
+            logged.clear(); // what the app got past before
             VideoControls bar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
-            // What was said before is the players' own (on Windows one may fail at once and be made again): this end's comes after.
-            int before = logged.size();
             FxWait.onFx(() -> {
                 bar.seekTo(1);
-                Present.of(first.getOnEndOfMedia()).run();
+                GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia()));
             });
             FxWait.until("watch again", () -> viewer.getScene().getRoot().lookup(".video-replay") != null);
             assertEquals(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
-            assertEquals(List.of(), logged.subList(before, logged.size()), "the end after a seek to it said nothing");
+            assertEquals(List.of(), logged);
             FxWait.onFx(() -> {
                 bar.replay(); // watch again: an end now, before half, is early again
-                Present.of(first.getOnEndOfMedia()).run();
+                GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia()));
             });
             FxWait.until("made again", () -> viewer.getProperties().get(VideoViewer.PLAYER) != first);
         } finally {

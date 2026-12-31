@@ -1,6 +1,5 @@
 package app.unichat.support;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -11,11 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** What the computer says about how apps should look, asked once, and no when it can't be asked. */
+/** What the computer says about how apps should look, asked once, and no when it can't be asked ({@link PlainLook} asks no computer before each). */
 class SystemLookTest {
-    @AfterEach
-    void real() { SystemLook.probe(cmd -> Processes.capture(cmd, 3).out()); }
-
     @Test
     void aProbeThatFailsSaysOff() {
         SystemLook.probe(cmd -> { throw new IOException("no such command"); });

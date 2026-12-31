@@ -83,7 +83,7 @@
   </rule>
   <rule ref="category/java/design.xml/SignatureDeclareThrowsException">
     <properties>
-      <!-- A JUnit test "throws Exception" so a failure is the test's error. -->
+      <!-- A JUnit test "throws Exception" so a failure is the test's error (PMD knows a test by @Test and its kin). -->
       <property name="IgnoreJUnitCompletely" value="true"/>
     </properties>
   </rule>

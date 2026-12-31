@@ -4,11 +4,13 @@ import app.unichat.ui.Showing;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Theme;
 import app.unichat.service.MediaSource;
+import app.unichat.support.I18n;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
@@ -16,7 +18,7 @@ import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
-import java.util.function.Consumer;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 /**
@@ -39,7 +41,13 @@ final class InlineVideo extends StackPane {
     /** Behind a sheet it pauses at once: its frames under the card's shadow made the Mac flash black. */
     private final Runnable coverChanged = this::followVisibility;
     private @Nullable MediaPlayer player;
-    private @Nullable PlayerTries<MediaPlayer> tries;
+    private @Nullable PlayerTries tries;
+    /** Whether it plays the copy ffmpeg made ({@link PlayableCopy}): its players failing, the file chip comes. */
+    private boolean copied;
+    /** Shown while the copy is being made. */
+    private final ProgressIndicator converting = new ProgressIndicator();
+    /** The copy being made: stopped when it's let go. */
+    private @Nullable Future<?> copying;
     private long generation;
 
     /** @param onFailure what to show instead when the video can't play (it replaces the video) */
@@ -51,6 +59,8 @@ final class InlineVideo extends StackPane {
         view.setFitHeight(height);
         view.setPreserveRatio(true);
         getChildren().add(view);
+        converting.setMaxSize(28, 28);
+        converting.setAccessibleText(I18n.t("video.preparing"));
         visibility.setCycleCount(Timeline.INDEFINITE);
         start.setOnFinished(e -> load());
         if (Theme.reduceMotion()) {
@@ -72,27 +82,26 @@ final class InlineVideo extends StackPane {
                 MediaLog.failed(WHERE, "not downloaded", null, asked, "file chip");
                 failed();
             } else {
+                tries = new PlayerTries(WHERE, p);
+                copied = false;
                 play(p);
             }
         }));
     }
 
     private void play(Path file) {
-        PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, "file chip");
-        tries = mine;
-        mine.open(() -> tries == mine, failed -> MediaPlayers.open(file, failed), this::show, (p, gone) -> {
-            release();
-            MediaPlayers.letGo(p, gone); // the one given: the one shown, or one that failed as it was made
-            tries = mine; // let go to make another: still this video's tries
-        }, _ -> failed());
-    }
-
-    /** {@code p} drawn, muted and looping, played while it can be seen; {@code failed} when it ends far too early. */
-    private void show(MediaPlayer p, Consumer<String> failed) {
+        long mine = generation;
+        MediaPlayer p = MediaPlayers.open(file, why -> {
+            if (mine == generation) didntPlay(file, why);
+        });
+        if (mine != generation) return; // failed at once, and tried again or fell back meanwhile
         player = p;
+        if (p == null) return;
         p.setMute(true);
         p.setCycleCount(MediaPlayer.INDEFINITE);
-        MediaPlayers.endsEarly(p, () -> failed.accept("ended early"));
+        MediaPlayers.endsEarlyOrStalls(p, why -> {
+            if (mine == generation) didntPlay(file, why);
+        });
         view.setMediaPlayer(p);
         MediaPlayers.play(p);
         visibility.playFromStart();
@@ -108,6 +117,38 @@ final class InlineVideo extends StackPane {
         else if (!shown && playing) player.pause();
     }
 
+    /** Its player failed: fresh ones a moment apart ({@link PlayerTries}), then a copy ffmpeg made, then the fallback. */
+    private void didntPlay(Path file, String why) {
+        PlayerTries t = tries;
+        if (t == null) return;
+        boolean copy = copied;
+        release();
+        tries = t;
+        copied = copy;
+        long mine = generation;
+        t.failed(why, copy ? "file chip" : "converting it", () -> {
+            if (mine == generation && getScene() != null) play(file);
+        }, () -> {
+            if (copy) failed();
+            else convert(file);
+        });
+    }
+
+    /** Its players kept failing: a copy ffmpeg made plays instead, with players of its own ({@link PlayableCopy}). */
+    private void convert(Path file) {
+        long mine = generation;
+        getChildren().add(converting);
+        copying = PlayableCopy.make(PlayableCopy.For.CHAT, WHERE, file, d -> { }, copy -> {
+            if (mine != generation || getScene() == null) return; // released meanwhile
+            getChildren().remove(converting);
+            tries = new PlayerTries(WHERE, copy);
+            copied = true;
+            play(copy);
+        }, "file chip", () -> {
+            if (mine == generation) failed();
+        });
+    }
+
     private void failed() {
         release();
         getChildren().setAll(onFailure.get());
@@ -116,12 +157,15 @@ final class InlineVideo extends StackPane {
     private void release() {
         generation++;
         tries = null;
+        copied = false;
+        getChildren().remove(converting);
+        if (copying != null) copying.cancel(true);
+        copying = null;
         start.stop();
         visibility.stop();
         AnimatedImage.unwatchCover(coverChanged);
         view.setMediaPlayer(null);
-        MediaPlayer p = player;
+        if (player != null) MediaPlayers.letGo(player);
         player = null;
-        if (p != null) MediaPlayers.letGo(p);
     }
 }

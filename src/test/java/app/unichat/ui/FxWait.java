@@ -9,6 +9,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Waits for what happens on screen, never for a length of time. The screen only changes on the FX thread, so a
@@ -33,6 +34,12 @@ public final class FxWait {
     public interface FxCall<T extends @Nullable Object, E extends Exception> {
         T call() throws E;
     }
+
+    /** What ends every wait at once, if anything: a test spoiled by something not its own (set by its extension). */
+    private static volatile Supplier<@Nullable RuntimeException> spoiled = () -> null;
+
+    /** From now, a wait ends at once with what {@code by} gives, once it gives one; null for none. */
+    public static void spoiledBy(Supplier<@Nullable RuntimeException> by) { spoiled = by; }
 
     /** Runs {@code c} on the FX thread and returns its result (or rethrows what it threw). */
     @SuppressFBWarnings(value = {"BC_UNCONFIRMED_CAST_OF_RETURN_VALUE", "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"}, justification = "the task's checked exception can only be the E its FxCall declares; the task's own unchecked exception, thrown again as it was")
@@ -76,6 +83,7 @@ public final class FxWait {
      * Until {@code condition}, run on the FX thread, is true: checked now and after every pulse. A condition that throws
      * (a node not there yet) counts as not yet.
      */
+    @SuppressFBWarnings(value = "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION", justification = "what ended the wait (OnFxThread, or a spoiler's), thrown again as it was")
     public static void until(String what, Callable<Boolean> condition) {
         // A condition runs on the FX thread: waiting there (settled() or until() inside it) waits for itself, for good;
         // a whole test class hung to JUnit's limit, three minutes a test, saying nothing. It fails at once instead.
@@ -85,6 +93,12 @@ public final class FxWait {
         AnimationTimer[] timer = new AnimationTimer[1];
         Runnable check = () -> {
             if (met.isDone()) return;
+            RuntimeException spoilt = spoiled.get();
+            if (spoilt != null) {
+                if (timer[0] != null) timer[0].stop();
+                met.completeExceptionally(spoilt);
+                return;
+            }
             try {
                 if (Boolean.TRUE.equals(condition.call())) {
                     if (timer[0] != null) timer[0].stop();
@@ -108,8 +122,8 @@ public final class FxWait {
         try {
             met.get();
         } catch (ExecutionException e) {
-            if (e.getCause() instanceof OnFxThread wrong) throw wrong; // NOPMD: PreserveStackTrace, as above
-            throw new IllegalStateException(e); // never: only OnFxThread completes it exceptionally
+            if (e.getCause() instanceof RuntimeException ended) throw ended; // NOPMD: PreserveStackTrace, as above (OnFxThread, or the spoiler's)
+            throw new IllegalStateException(e); // never: only those complete it exceptionally
         } catch (InterruptedException timedOut) {
             Platform.runLater(() -> { if (timer[0] != null) timer[0].stop(); });
             Thread.currentThread().interrupt();

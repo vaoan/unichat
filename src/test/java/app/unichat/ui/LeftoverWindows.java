@@ -41,8 +41,15 @@ public final class LeftoverWindows implements BeforeEachCallback, AfterEachCallb
     }
 
     @Override
+    public void afterEach(ExtensionContext context) throws Exception { closeLeftBy(context); }
+
+    /**
+     * Closes what the test of {@code context} opened and left showing (said on stderr); nothing the second time. Before
+     * its {@code @AfterEach} too, for a test whose run stopped half-way: its viewer left open held its player, which its
+     * {@code @AfterEach} waited for to JUnit's limit ({@code media/GoodClipsPlay}).
+     */
     @SuppressWarnings("unchecked") // the store holds what beforeEach put there: a Set<Window>
-    public void afterEach(ExtensionContext context) throws Exception {
+    public static void closeLeftBy(ExtensionContext context) throws InterruptedException, ExecutionException {
         Set<Window> before = (Set<Window>) context.getStore(HERE).get("before");
         List<String> left = onFx(() -> {
             List<Window> extra = Window.getWindows().stream()
