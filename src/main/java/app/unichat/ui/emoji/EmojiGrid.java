@@ -16,6 +16,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 
@@ -271,6 +272,13 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
             b.setUserData(view);
             b.setOnAction(ev -> {
                 if (b.getProperties().get("emoji") instanceof String e) use(e); // put there when drawn
+            });
+            // The core's keys to choose (Enter, Space): a button alone fires on Space only. A filter, before the button
+            // arms on Space, so one press picks once.
+            b.addEventFilter(KeyEvent.KEY_PRESSED, ev -> {
+                if (Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE)) != KeyAction.CHOOSE) return;
+                ev.consume();
+                b.fire();
             });
             b.setOnKeyPressed(ev -> {
                 KeyAction a = Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE));

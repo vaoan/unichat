@@ -61,10 +61,23 @@ class SettingsItemsPressUiTest {
         return new Page("probe", "Probe", "Volver", List.of(new Group("Group", "", false, items)));
     }
 
+    /** {@code p} with item {@code id}'s value {@code value}, as the core answers once it's set. */
+    private static Page valued(Page p, String id, String value) {
+        List<Group> groups = p.groups().stream().map(g -> new Group(g.title(), g.help(), g.section(), g.items().stream()
+                .map(i -> i.id().equals(id) ? new Item(i.id(), i.kind(), i.label(), i.help(), value, i.detail(), i.options(), i.range(),
+                        i.enabled(), i.tone(), i.a11y()) : i).toList())).toList();
+        return new Page(p.id(), p.title(), p.back(), groups);
+    }
+
     @BeforeEach
     void open() throws Exception {
         PersonWindow.toolkit();
-        PageViewUiTest.Recorded c = new PageViewUiTest.Recorded(page());
+        PageViewUiTest.Recorded c = new PageViewUiTest.Recorded(page()) {
+            @Override public void set(String itemId, String value) {
+                super.set(itemId, value);
+                page = valued(page, itemId, value); // the core holds it: the page drawn again shows it
+            }
+        };
         core = c;
         view = FxWait.fx(() -> {
             PageView v = new PageView(c);
