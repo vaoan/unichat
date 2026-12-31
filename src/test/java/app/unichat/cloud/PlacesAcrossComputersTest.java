@@ -252,8 +252,9 @@ class PlacesAcrossComputersTest {
             pc.svc.said(chat(pc, 0), "$pc-1", sent, "uno");
             pc.svc.said(chat(pc, 0), "$pc-2", sent.plusSeconds(10), "dos"); // never reaches the Mac (its bridge missed it)
             rounds(mac, pc, mac);
-            mac.svc.markRead(chat(mac, 0));
             pc.svc.markRead(chat(pc, 0));
+            rounds(pc); // the PC's goes up first
+            mac.svc.markRead(chat(mac, 0)); // the Mac's after: a later change, of an older message
             rounds(mac, pc, mac, pc);
             int puts = cloud.puts.get();
             rounds(mac, pc, mac, pc);
