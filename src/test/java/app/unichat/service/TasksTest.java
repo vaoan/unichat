@@ -77,8 +77,15 @@ class TasksTest {
     /** Sends that wait until the test ends them. */
     private static final class Sender {
         final List<CompletableFuture<Void>> sends = new CopyOnWriteArrayList<>();
+        /** Held here: the queue only holds its service weakly, so a proxy nobody keeps goes at the next GC and nothing is sent. */
+        private @Nullable ChatMessaging messaging;
 
         ChatMessaging messaging() {
+            if (messaging == null) messaging = proxy();
+            return messaging;
+        }
+
+        private ChatMessaging proxy() {
             return (ChatMessaging) java.lang.reflect.Proxy.newProxyInstance(ChatMessaging.class.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
                     new Class<?>[]{ChatMessaging.class}, (proxy, method, args) -> {
                         if (method.getDeclaringClass() == Object.class) {

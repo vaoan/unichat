@@ -55,7 +55,7 @@ class ChatRowPressUiTest {
 
         CountingOpens(String id) { this.id = id; }
 
-        @Override public app.unichat.model.@org.jspecify.annotations.Nullable Chat chat(String chatId) {
+        @Override public app.unichat.model.@Nullable Chat chat(String chatId) {
             // Asked by ChatOpening.open itself (once per open of a row), not by what the open sets off while it runs.
             if (chatId.equals(id) && StackWalker.getInstance().walk(f -> f.skip(1).findFirst()
                     .filter(x -> x.getClassName().endsWith(".ChatOpening") && "open".equals(x.getMethodName())).isPresent())) {

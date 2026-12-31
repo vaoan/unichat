@@ -351,7 +351,7 @@ class MovingPictureUiTest {
                 Present.of(first.getOnEndOfMedia()).run(); // ended far too early: let go, another to come
                 List<String> still = new java.util.ArrayList<>();
                 if (bar != null && frame.getBottom() == bar) still.add("its bar");
-                if (has(frame, javafx.scene.media.MediaView.class)) still.add("its picture");
+                if (has(frame, MediaView.class)) still.add("its picture");
                 return still;
             });
             assertEquals(List.of(), left, "nothing of the player being let go is left to press");

@@ -118,8 +118,7 @@ class TimelinesRevealTest {
         for (int i = 0; i < hands; i++) html.append("<span data-mx-spoiler>secreto ").append(i).append("</span> ");
         m.setBody("secretos");
         m.setHtml(html.toString());
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(hands);
-        try {
+        try (java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(hands)) {
             for (int round = 0; round < 200; round++) {
                 Timeline w = views.timeline("w" + round); // a window of its own: nothing revealed yet
                 java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
@@ -134,8 +133,6 @@ class TimelinesRevealTest {
                 Timeline.MessageRow r = row(w);
                 assertFalse(veiled(r), "round " + round + ": every veil lifted, none lost: " + r.content().words());
             }
-        } finally {
-            pool.shutdownNow();
         }
     }
 }
