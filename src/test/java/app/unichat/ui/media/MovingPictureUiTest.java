@@ -417,14 +417,14 @@ class MovingPictureUiTest {
                 "heard playing, it's heard stopped before it's disposed: " + seen);
     }
 
-    /** The same for one ready whose autoplay is on (the viewer's): JavaFX plays it at READY by itself. */
+    /** The same for one ready as it's asked to play (a voice note plays at READY, AudioPlayback's, the viewer's clip). */
     @Test
-    void aPlayerLetGoReadyWithAutoplayIsNotDisposedAtOnce() throws Exception {
+    void aPlayerLetGoReadyAsItsAskedToPlayIsNotDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
         assertFalse(handedAtOnce(() -> {
-            p.setAutoPlay(true);
+            MediaPlayers.play(p);
             MediaPlayers.letGo(p);
-        }, new CopyOnWriteArrayList<>()), "not disposed while its autoplay's PLAYING may still come");
+        }, new CopyOnWriteArrayList<>()), "not disposed while its PLAYING may still come");
         FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
     }
 

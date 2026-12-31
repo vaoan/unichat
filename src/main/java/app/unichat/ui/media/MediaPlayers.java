@@ -28,10 +28,13 @@ final class MediaPlayers {
     /** Whether {@code p} was disposed at the limit, never heard stopped (tests: none should be). */
     static boolean unheard(MediaPlayer p) { return UNHEARD.contains(p); }
 
-    /** {@code p} plays: every play goes through here, so {@link #letGo} knows whether one is on its way. FX thread. */
+    /**
+     * {@code p} plays (one not ready yet, once it is): every play goes through here (ArchitectureTest), so {@link #letGo}
+     * knows whether one is on its way. FX thread.
+     */
     static void play(MediaPlayer p) {
         ASKED.add(p);
-        p.play(); // lesson-ok: player-play-direct, this is the one
+        p.play();
     }
 
     /** Letting players go: never on the FX thread, which waited on a native player's end with every frame. */
@@ -68,7 +71,7 @@ final class MediaPlayers {
      * player dispose had emptied ("this.gstMedia is null", Windows). Stopped and heard stopped first, nothing starts it
      * again, so disposing can't race it. One that wasn't playing (paused, ready, not ready yet) is stopped at once and
      * may never say so (Linux): one not ready yet goes once it's ready, one paused or ready at once unless a play was
-     * asked for ({@link #play}) and not yet heard, or autoplay asked for it. FX thread.
+     * asked for ({@link #play}) and not yet heard. FX thread.
      */
     static void letGo(MediaPlayer p) {
         if (!Platform.isFxApplicationThread()) throw new IllegalStateException("A player is let go from the FX thread");
@@ -77,7 +80,6 @@ final class MediaPlayers {
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
         p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
-        boolean autoPlayed = p.isAutoPlay();
         p.setAutoPlay(false); // nor will it start by itself
         MediaPlayer.Status was = p.getStatus();
         if (stopped(was)) {
@@ -87,10 +89,10 @@ final class MediaPlayers {
         // Not ready yet: the stop below drops any play asked for, so at READY it has never played and never will. On
         // Linux a stop then says nothing more (no STOPPED): READY itself is the end of it (CI waited for good).
         boolean neverReady = was == null || was == MediaPlayer.Status.UNKNOWN;
-        // Paused or ready, with no PLAYING on its way (none asked for and unheard, nor by autoplay, which plays at READY):
+        // Paused or ready, with no PLAYING on its way (none asked for and unheard; nothing plays by autoplay, ArchitectureTest):
         // the stop below stops it and turns its time updates off there and then, and nothing starts them again. On
         // Linux one ready that never played says nothing more after it (it waited out the limit): disposed at once.
-        boolean settled = !ASKED.contains(p) && (was == MediaPlayer.Status.PAUSED || (was == MediaPlayer.Status.READY && !autoPlayed));
+        boolean settled = !ASKED.contains(p) && (was == MediaPlayer.Status.PAUSED || was == MediaPlayer.Status.READY);
         boolean[] gone = {false};
         PauseTransition deadline = new PauseTransition(STOPPED_WITHIN);
         Runnable once = () -> {
