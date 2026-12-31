@@ -51,15 +51,24 @@ public final class EmojiPicker {
 
     /** Shows the picker anchored above {@code anchor}; {@code onPick} receives the emoji. */
     public static void show(Node anchor, Picks picks, Consumer<String> onPick) {
-        popup(anchor, picks, Picks.EmojiMode.PLAIN, onPick);
+        showAbove(picker(anchor, picks, Picks.EmojiMode.PLAIN, onPick), anchor);
     }
 
-    /** To react: the ones reacted with most first, and the search box ready to type in. */
-    public static void showForReaction(Node anchor, Picks library, Consumer<String> onPick) {
-        popup(anchor, library, Picks.EmojiMode.REACTIONS, onPick);
+    /**
+     * The picker to react with, not shown yet ({@link #showAbove}): the ones reacted with most first, and the search box
+     * ready to type in once it shows.
+     */
+    public static Popup forReaction(Node anchor, Picks library, Consumer<String> onPick) {
+        return picker(anchor, library, Picks.EmojiMode.REACTIONS, onPick);
     }
 
-    private static void popup(Node anchor, Picks library, Picks.EmojiMode mode, Consumer<String> onPick) {
+    /** Shows {@code popup} (a picker) above {@code anchor}. */
+    public static void showAbove(Popup popup, Node anchor) {
+        var b = anchor.localToScreen(anchor.getBoundsInLocal());
+        popup.show(anchor, b.getMinX(), b.getMinY() - 390);
+    }
+
+    private static Popup picker(Node anchor, Picks library, Picks.EmojiMode mode, Consumer<String> onPick) {
         Popup popup = new Popup();
         popup.setAutoHide(true);
         EmojiGrid grid = new EmojiGrid(library, mode, e -> {
@@ -73,8 +82,7 @@ public final class EmojiPicker {
         wrap.getStyleClass().addAll(anchor.getScene().getRoot().getStyleClass());
         wrap.setStyle(anchor.getScene().getRoot().getStyle());
         popup.getContent().add(wrap);
-        var b = anchor.localToScreen(anchor.getBoundsInLocal());
-        popup.show(anchor, b.getMinX(), b.getMinY() - 390);
-        grid.searchField().requestFocus();
+        popup.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> grid.searchField().requestFocus());
+        return popup;
     }
 }

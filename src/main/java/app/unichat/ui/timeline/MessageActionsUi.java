@@ -148,7 +148,10 @@ final class MessageActionsUi {
     /** The "⋯" that opens the message's menu. */
     private Button more(Message m) {
         Button more = Icons.iconButton(Icons.MORE, I18n.t("message.more"), null);
-        more.setOnAction(e -> messageMenu(m).show(more, Side.BOTTOM, 0, 0));
+        more.setOnAction(e -> {
+            ContextMenu menu = messageMenu(m);
+            MessageLine.openFrom(more, menu, () -> menu.show(more, Side.BOTTOM, 0, 0));
+        });
         return more;
     }
 
@@ -174,15 +177,15 @@ final class MessageActionsUi {
         }
         if (hover.more()) {
             Button plus = Icons.iconButton(Icons.PLUS, I18n.t("message.moreEmojis"), null);
-            plus.setOnAction(ev -> {
-                p.hide();
-                EmojiPicker.showForReaction(anchor, composer.picks(), e -> { var _ = react(m, e); });
+            plus.setOnAction(ev -> { // the picker takes the quick ones' place (one popup from the bar at a time)
+                Popup picker = EmojiPicker.forReaction(anchor, composer.picks(), e -> { var _ = react(m, e); });
+                MessageLine.openFrom(anchor, picker, () -> EmojiPicker.showAbove(picker, anchor));
             });
             row.getChildren().add(plus);
         }
         p.getContent().add(row);
         var b = anchor.localToScreen(anchor.getBoundsInLocal());
-        p.show(anchor, b.getMinX() - 120, b.getMinY() - 52);
+        MessageLine.openFrom(anchor, p, () -> p.show(anchor, b.getMinX() - 120, b.getMinY() - 52));
     }
 
     /** The buttons the core offers over {@code m}: its quick reactions the ones the person reacts with most, as its chat allows. */
