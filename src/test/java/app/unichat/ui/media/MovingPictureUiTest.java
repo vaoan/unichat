@@ -427,18 +427,20 @@ class MovingPictureUiTest {
     @Test
     void aPlayerLetGoReadyIsDisposedAtOnce() throws Exception {
         MediaPlayer p = ready();
-        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
+        List<String> gone = new CopyOnWriteArrayList<>();
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p, () -> gone.add(String.valueOf(p.getStatus()))), new CopyOnWriteArrayList<>()),
+                "handed to be disposed at once");
+        assertDisposed(p, gone);
     }
 
     /** The same for one paused (a voice note paused, then another played): its play was heard, none is on its way. */
     @Test
     void aPlayerLetGoPausedIsDisposedAtOnce() throws Exception {
         MediaPlayer p = paused();
-        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p), new CopyOnWriteArrayList<>()), "handed to be disposed at once");
-        FxWait.until("disposed", () -> p.getStatus() == MediaPlayer.Status.DISPOSED);
-        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
+        List<String> gone = new CopyOnWriteArrayList<>();
+        assertTrue(handedAtOnce(() -> MediaPlayers.letGo(p, () -> gone.add(String.valueOf(p.getStatus()))), new CopyOnWriteArrayList<>()),
+                "handed to be disposed at once");
+        assertDisposed(p, gone);
     }
 
     /**
@@ -501,6 +503,18 @@ class MovingPictureUiTest {
         FxWait.onFx(p::pause);
         FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
         return p;
+    }
+
+    /**
+     * {@code p} disposed, as its let-go said once it was ({@code gone}: the status then, on the FX thread), and its file
+     * no longer held. Not by waiting for {@code getStatus()} to read DISPOSED: dispose sets it on the let-go thread, and
+     * on the Mac a wait on it from the FX thread now and then ran to JUnit's limit after the dispose was done.
+     */
+    private void assertDisposed(MediaPlayer p, List<String> gone) throws InterruptedException {
+        FxWait.until("its let-go says it's gone", () -> !gone.isEmpty());
+        assertEquals(List.of(String.valueOf(MediaPlayer.Status.DISPOSED)), gone, "disposed when it said so");
+        assertEquals(0, MediaPlayers.holding(dir), "and its file no longer held");
+        assertFalse(MediaPlayers.unheard(p), "disposed once stopped, not at the limit");
     }
 
     /**
