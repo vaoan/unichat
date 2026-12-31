@@ -106,7 +106,7 @@ class SettingsItemsPressUiTest {
     /** The node inside {@code in} whose text, or accessible text, is {@code text}. */
     private static Node named(Node in, String text) throws InterruptedException {
         return FxWait.fx(() -> ((Parent) in).lookupAll("*").stream().filter(n -> text.equals(n.getAccessibleText())
-                || n instanceof Labeled l && text.equals(l.getText())).findFirst().orElseThrow());
+                || (n instanceof Labeled l && text.equals(l.getText()))).findFirst().orElseThrow());
     }
 
     @Test
