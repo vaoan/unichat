@@ -87,9 +87,10 @@ class ComposerPressUiTest {
     @Covers({"key:TYPE_INTO_COMPOSER", "key:FOCUS_COMPOSER", "key:PASTE_INTO_CHAT"})
     void outsideTheBoxALetterWritesInItTheShortcutGoesToItAndPastesIntoIt() throws Exception {
         TextArea box = box(w());
-        Node row = w().find("the open chat's row", n -> n.getStyleClass().contains("chat-cell")
-                && n.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("selected")));
-        p().press(row); // the keyboard on the chat list, the chat still open
+        // A message pressed: the keyboard on the messages, the chat still open (a chat's row pressed opens it, which gives
+        // the box the keyboard).
+        Node row = newestMessage();
+        p().press(row);
         FxWait.until("the box lost the keyboard", () -> !box.isFocused());
         p().type("x");
         FxWait.until("the letter in the box", () -> "x".equals(box.getText()));
@@ -109,6 +110,19 @@ class ComposerPressUiTest {
         });
         p().shortcut(KeyCode.V);
         FxWait.until("⌘V pastes into the box", () -> box.getText().endsWith("pegado"));
+    }
+
+    /** The newest message's row of the open chat. */
+    private Node newestMessage() throws InterruptedException {
+        w().find(".timeline .row-cell");
+        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> {
+            Node last = null;
+            for (Node n : w().view.lookupAll(".timeline .row-cell")) {
+                if (n instanceof javafx.scene.control.ListCell<?> c && c.getItem() instanceof app.unichat.api.Timeline.MessageRow
+                        && (last == null || ((javafx.scene.control.ListCell<?>) last).getIndex() < c.getIndex())) last = n;
+            }
+            return last;
+        }));
     }
 
     @Test

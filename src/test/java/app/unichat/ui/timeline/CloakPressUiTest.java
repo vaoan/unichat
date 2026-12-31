@@ -76,7 +76,8 @@ class CloakPressUiTest {
         Person.reachable(light);
         p().press(light);
         assertTrue(FxWait.fx(light::isSelected), "the level pressed is the one chosen");
-        assertFalse(FxWait.fx(() -> level("MEDIUM").isSelected()), "and only that one");
+        RadioButton medium = level("MEDIUM");
+        assertFalse(FxWait.fx(medium::isSelected), "and only that one");
         Node cancel = w().control(I18n.t("folders.dialog.cancel"));
         Person.reachable(cancel);
         p().press(cancel);
