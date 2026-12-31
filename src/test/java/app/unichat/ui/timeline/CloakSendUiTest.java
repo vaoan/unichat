@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class CloakSendUiTest {
     /** A protection that can or can't install, idle or busy. */
-    private record Fake(boolean canInstall, boolean busy) implements ImageProtection {
+    record Fake(boolean canInstall, boolean busy) implements ImageProtection {
         @Override public Protection status() {
             return busy ? new Protection(Protection.Phase.PROTECTING, "a.png", ProtectionLevel.LIGHT, null, 0.5, 1, null) : Protection.IDLE;
         }
