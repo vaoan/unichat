@@ -80,8 +80,9 @@ class VideoUiTest {
         return f;
     }
 
-    private static void await(Callable<Boolean> c, String what) {
-        FxWait.until(what, c);
+    /** Until {@code c}; never met, the failure says each player's status then (Windows: one never played, unsaid). */
+    private static void await(Callable<Boolean> c, String what) throws InterruptedException {
+        app.unichat.ui.Waits.until(what, c, MediaPlayers::statuses);
     }
 
     private Stage window(StackPane root) throws InterruptedException {

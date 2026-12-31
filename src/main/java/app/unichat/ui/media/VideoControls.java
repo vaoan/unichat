@@ -74,6 +74,7 @@ final class VideoControls extends VBox {
     private Runnable restarted = () -> { };
     private boolean ended;
     private boolean disposed;
+    private final Stepping stepping = new Stepping();
 
     /** @param onSave saves the video (null: no button); {@code openElsewhere} hands it to the system's player */
     VideoControls(MediaPlayer p, Stage stage, MediaView view, StackPane screen, @Nullable Runnable onSave, Runnable openElsewhere) {
@@ -242,6 +243,7 @@ final class VideoControls extends VBox {
         stage.fullScreenProperty().removeListener(fullScreen);
         screen.setOnMouseMoved(null);
         idle.stop();
+        stepping.stop();
         disposed = true;
     }
 
@@ -249,6 +251,7 @@ final class VideoControls extends VBox {
     boolean listening() { return !disposed; }
 
     private void seekToSeconds(double s) {
+        stepping.stop(); // the person moved it: a step forward still on its way is over
         double total = p.getTotalDuration().toSeconds();
         double to = clamp(s, total);
         seeked.accept(Duration.seconds(to));
@@ -260,10 +263,43 @@ final class VideoControls extends VBox {
         p.seek(Duration.seconds(to));
     }
 
-    /** One frame (about 1/30 s) back or forward, paused: to stop at the exact moment. */
+    /**
+     * One frame (about 1/30 s) back or forward, paused: to stop at the exact moment. On macOS a paused seek lands on the
+     * key frame at or before where it was asked (a clip with one a second went from 15.03 back to 15.0): a step forward
+     * that hasn't got past where it began asks one frame further at each pulse, until it has, the video ends, it plays
+     * again or another step or seek comes.
+     */
     void frameStep(int dir) {
+        stepping.stop();
         p.pause();
-        seekBy(dir * FRAME);
+        double from = p.getCurrentTime().toSeconds();
+        seekToSeconds(from + dir * FRAME);
+        if (dir > 0) stepping.from(from);
+    }
+
+    /** A step forward until it's past where it began ({@link #frameStep}); its paused time is the player's own, read each pulse. */
+    private final class Stepping extends javafx.animation.AnimationTimer {
+        private double from;
+        private double to;
+
+        void from(double start) {
+            from = start;
+            to = start + FRAME;
+            start();
+        }
+
+        @Override
+        public void handle(long now) {
+            double total = p.getTotalDuration().toSeconds();
+            if (p.getStatus() == MediaPlayer.Status.PLAYING || p.getCurrentTime().toSeconds() > from || to >= total) {
+                stop();
+                return;
+            }
+            to += FRAME;
+            Duration at = Duration.seconds(clamp(to, total));
+            seeked.accept(at);
+            p.seek(at);
+        }
     }
 
     void volumeBy(double delta) {

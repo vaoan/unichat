@@ -26,6 +26,12 @@ final class PlayerTries<P> {
         @Nullable P open(Consumer<String> failed);
     }
 
+    /** How a failed player is let go: {@code gone} runs once it is (disposed), on the UI thread. */
+    @FunctionalInterface
+    interface LetGo<P> {
+        void letGo(P player, Runnable gone);
+    }
+
     /** A player made, for its user to show and play; {@code failed} is how that user says it failed later (it ended early). */
     @FunctionalInterface
     interface Made<P> {
@@ -49,33 +55,44 @@ final class PlayerTries<P> {
 
     /**
      * A player from {@code opener}, handed to {@code made}. One that fails is handed to {@code letGo} (none, when it failed
-     * before it was made) and, while {@link #TRIES} allow, another is made; else {@code gaveUp} hears every failure, once.
-     * Nothing is made or heard once {@code live} is false (the window closed, the row scrolled away).
+     * before it was made) and, once it's gone, another is made while {@link #TRIES} allow; else
+     * {@code gaveUp} hears every failure, once. Nothing is made or heard once {@code live} is false (the window closed, the
+     * row scrolled away). Windows' player failed at once (ERROR_MEDIA_INVALID) or ended at once, made while the one before
+     * it was still being disposed: the next waits for it.
      */
-    void open(BooleanSupplier live, Opener<P> opener, Made<P> made, Consumer<P> letGo, Consumer<List<String>> gaveUp) {
+    void open(BooleanSupplier live, Opener<P> opener, Made<P> made, LetGo<P> letGo, Consumer<List<String>> gaveUp) {
         if (!live.getAsBoolean()) return;
         int mine = ++attempt;
         List<P> opened = new ArrayList<>(1); // the player once made, for its failure to let it go
+        boolean[] opening = {true}; // a failure while it's being made is dealt with once it's made (or not)
         Consumer<String> failed = why -> {
             if (mine != attempt || !live.getAsBoolean()) return;
             attempt++; // heard once
             failures.add(why);
-            boolean again = failures.size() < TRIES;
-            MediaLog.failed(where, why, file, since, again ? "trying a new player" : fallback);
-            opened.forEach(letGo);
-            if (again) open(live, opener, made, letGo, gaveUp);
-            else gaveUp.accept(List.copyOf(failures));
+            MediaLog.failed(where, why, file, since, again() ? "trying a new player" : fallback);
+            if (!opening[0]) next(opened, live, opener, made, letGo, gaveUp);
         };
         @Nullable P p = opener.open(failed);
-        if (mine != attempt) { // failed at once: tried again or given up meanwhile
-            if (p != null) letGo.accept(p);
-            return;
-        }
-        if (p == null) {
-            failed.accept("no player");
-            return;
-        }
-        opened.add(p);
-        made.made(p, failed);
+        opening[0] = false;
+        if (p != null) opened.add(p);
+        if (mine != attempt) next(opened, live, opener, made, letGo, gaveUp); // failed at once
+        else if (p == null) failed.accept("no player");
+        else made.made(p, failed);
+    }
+
+    private boolean again() {
+        return failures.size() < TRIES;
+    }
+
+    /** After a failure: the failed player, if any, let go and, once it's gone, another made or the fallback. */
+    private void next(List<P> failedOne, BooleanSupplier live, Opener<P> opener, Made<P> made,
+            LetGo<P> letGo, Consumer<List<String>> gaveUp) {
+        boolean again = again();
+        Runnable then = () -> {
+            if (again) open(live, opener, made, letGo, gaveUp);
+            else if (live.getAsBoolean()) gaveUp.accept(List.copyOf(failures));
+        };
+        if (failedOne.isEmpty()) then.run();
+        else letGo.letGo(failedOne.getFirst(), then);
     }
 }
