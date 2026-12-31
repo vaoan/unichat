@@ -89,7 +89,7 @@ class CapturePressUiTest {
     }
 
     @Test
-    @Covers({"act:CAPTURE", "timeline/RangeMarkers.java:marker.select.rangeRemove", "timeline/MessageSelection.java:showEnds.site"})
+    @Covers({"act:CAPTURE", "timeline/RangeMarkers.java:marker.select.rangeRemove", "timeline/MessageSelection.java:showEnds.iconButton"})
     void theStretchIsPickedWithThePointerAndEachEndTakenAwayAndPutBack() throws Exception {
         pickLastThree();
         List<Message> all = chat();

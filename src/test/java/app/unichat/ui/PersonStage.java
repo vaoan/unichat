@@ -40,11 +40,20 @@ public final class PersonStage {
 
     /** The person's checks first (what was thrown), then every popup and the window closed. */
     public void close() throws InterruptedException {
+        closeAfter(person, stage, () -> { });
+    }
+
+    /**
+     * {@code person}'s checks first, then, whatever they found, on the UI thread: every popup hidden, {@code also} (what
+     * the window holds let go) and {@code stage} closed. The one way a test's window and hand end.
+     */
+    static void closeAfter(Person person, Stage stage, Runnable also) throws InterruptedException {
         try {
             person.close();
         } finally {
             FxWait.onFx(() -> {
                 for (Window w : List.copyOf(Window.getWindows())) if (w instanceof PopupWindow p) p.hide();
+                also.run();
                 stage.close();
             });
         }

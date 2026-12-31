@@ -100,7 +100,7 @@ class ProfileMediaPressUiTest {
     }
 
     @Test
-    @Covers({"media/ProfileMedia.java:tab.b", "media/ProfileMedia.java:withJump.info.goToMessage"})
+    @Covers({"media/ProfileMedia.java:section.tab", "media/ProfileMedia.java:withJump.info.goToMessage"})
     void theTabsShowEachKindAndARowGoesToItsMessage() throws Exception {
         Person p = Present.of(stage).person;
         ToggleButton audios = tab("AUDIOS");

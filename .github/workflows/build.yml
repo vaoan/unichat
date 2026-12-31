@@ -53,6 +53,7 @@ jobs:
     # 24.04: its FFmpeg 6 is one JavaFX 23 can play video with; newer Ubuntus ship FFmpeg 8, which it can't.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions: {} # Maven runs third-party plugins, as cargo runs build scripts: no token scope
     # Blocking: a failing UI test fails the build (it was informative while ComposerHeightUiTest failed on Linux).
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

@@ -74,7 +74,7 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers({"act:FORWARD", "timeline/MessageSelection.java:send", "timeline/ForwardSheet.java:open.go", "timeline/ForwardSheet.java:box.b",
+    @Covers({"act:FORWARD", "timeline/MessageSelection.java:send", "timeline/ForwardSheet.java:open.go", "timeline/ForwardSheet.java:Saying.b",
             "timeline/ChatChooser.java:ChatCell.setOnMouseClicked", "timeline/ChatChooser.java:sync.check", "timeline/ForwardBar.java:ForwardBar.forwardBar.close"})
     void forwardingPicksWithThePointerAndTheSheetSendsWhereChosen() throws Exception {
         PersonWindow w = open();
@@ -179,7 +179,7 @@ class PickingPressUiTest {
     }
 
     @Test
-    @Covers({"act:DELETE_FOR_ALL", "timeline/DeleteSheet.java:fill.cancel", "timeline/DeleteSheet.java:danger.b"})
+    @Covers({"act:DELETE_FOR_ALL", "timeline/DeleteSheet.java:fill.cancel", "timeline/DeleteSheet.java:ask.next", "timeline/DeleteSheet.java:second.yes"})
     void deletingOneAsksTwiceAndCancelKeepsIt() throws Exception {
         PersonWindow w = open();
         Message mine = Rows.newest(w, ANDRES, m -> m.outgoing() && m.type() == MessageType.TEXT);

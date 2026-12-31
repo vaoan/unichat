@@ -6,7 +6,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.Scene;
-import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
@@ -132,14 +131,11 @@ public final class PersonWindow {
 
     public void close() throws InterruptedException {
         try {
-            person.close();
-        } finally {
-            FxWait.onFx(() -> {
-                for (Window w : List.copyOf(Window.getWindows())) if (w instanceof PopupWindow p) p.hide();
+            PersonStage.closeAfter(person, stage, () -> {
                 view.dispose();
-                stage.close();
                 stage.getScene().setRoot(new javafx.scene.layout.Pane()); // the view out of its scene (src/test/CLAUDE.md)
             });
+        } finally {
             svc.stop();
         }
     }

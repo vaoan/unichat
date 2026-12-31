@@ -190,7 +190,7 @@ class MessageMenuPressUiTest {
     }
 
     @Test
-    @Covers({"act:OPEN_LINK", "timeline/HtmlView.java:line.site"})
+    @Covers({"act:OPEN_LINK", "timeline/HtmlView.java:line.link"})
     void aLinkOpensFromItsMenuAndFromItsText() throws Exception {
         PersonWindow w = open(ANDRES);
         Message link = Rows.newest(w, ANDRES, m -> m.body().startsWith("https://"));

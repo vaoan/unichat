@@ -44,7 +44,7 @@ class ChatColumnPressUiTest {
     }
 
     @Test
-    @Covers("chats/FilterBar.java:part.b")
+    @Covers("chats/FilterBar.java:build.part")
     void eachFilterPressedShowsItsList() throws Exception {
         PersonWindow pw = open(new MockChatService());
         Node unread = filter(pw, I18n.t("chatList.chip.unread"));

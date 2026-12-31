@@ -74,7 +74,7 @@ class LoginViewPressUiTest {
     }
 
     @Test
-    @Covers("login/LoginView.java:demoButton.login.tryDemo")
+    @Covers("login/LoginView.java:LoginView.demo")
     void theDemoIsAskedOfTheCore() throws Exception {
         LoginViewUiTest.Fake fake = new LoginViewUiTest.Fake(false, null);
         LoginView v = open(fake, u -> { });
@@ -85,7 +85,7 @@ class LoginViewPressUiTest {
     }
 
     @Test
-    @Covers("login/LoginView.java:helpLink.login.noServerHelp")
+    @Covers("login/LoginView.java:LoginView.help")
     void theHelpLinkOpensTheCoresAddress() throws Exception {
         List<String> opened = new CopyOnWriteArrayList<>();
         LoginView v = open(new LoginViewUiTest.Fake(false, null), opened::add);

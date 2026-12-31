@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.support.Os;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.win32.StdCallLibrary;
@@ -8,7 +9,6 @@ import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 
 import java.lang.reflect.Method;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Done once, as soon as a test's setup has started JavaFX, before the test or its clean-up disposes a player.
  */
 public final class WindowsFxThread implements InvocationInterceptor {
-    static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+    static final boolean WINDOWS = Os.windows();
     private static final AtomicBoolean DONE = new AtomicBoolean();
 
     @Override

@@ -101,7 +101,7 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers({"media/MediaViewer.java:bar.viewer.zoomIn", "media/MediaViewer.java:bar.viewer.zoomOut", "media/MediaViewer.java:textButton.b",
+    @Covers({"media/MediaViewer.java:bar.viewer.zoomIn", "media/MediaViewer.java:bar.viewer.zoomOut", "media/MediaViewer.java:bar.viewer.fit", "media/MediaViewer.java:bar.viewer.actualSize",
             "media/MediaViewer.java:bar.viewer.rotate", "media/MediaViewer.java:bar.message.saveAs"})
     void theBarsButtonsZoomTurnAndSave() throws Exception {
         Stage v = viewer(1, 0);

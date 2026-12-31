@@ -1,7 +1,9 @@
 package app.unichat.ui;
 
+import app.unichat.Present;
 import app.unichat.api.KeyAction;
 import app.unichat.api.Timeline;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -10,8 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -31,16 +36,28 @@ final class ControlInventory {
     /** One control: its key, and where it's made (for the message that names it). */
     record Control(String key, String where) {}
 
-    private static final Pattern SITE = Pattern.compile(
-            "\\b(?:Icons\\.)?iconButton\\("
-            + "|\\bRichText\\.link\\(|\\bEmojiPicker\\.button\\(|\\bsaveButton\\((?!Runnable )"
-            + "|\\bnew (?:javafx\\.scene\\.control\\.)?(?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem|Menu|Slider)\\b(?!\\[)"
-            + "|\\bChatMenus\\.item\\(|\\bChips\\.sticky\\("
-            + "|\\bsetOn(?:MouseClicked|MousePressed|MouseReleased|ContextMenuRequested)\\("
-            + "|addEvent(?:Handler|Filter)\\(MouseEvent\\.MOUSE_(?:CLICKED|PRESSED|RELEASED)");
+    /** The kinds of control a person presses, drags, ticks or picks from. */
+    private static final String KINDS = "Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem"
+            + "|CheckMenuItem|RadioMenuItem|CustomMenuItem|Menu|Slider|ComboBox|ChoiceBox|Spinner";
+    /** A control made: JavaFX's by its full name or as imported (the window's own Spinner, a picture's, isn't one). */
+    private static final Pattern NEW = Pattern.compile("\\bnew (javafx\\.scene\\.control\\.)?(" + KINDS + ")\\b(?!\\[)");
+    private static final Pattern IMPORTED = Pattern.compile("^import javafx\\.scene\\.control\\.(\\w+|\\*);");
+    /** A press, click, right-click, drag, drop, wheel or hover a node answers, or a list's choice. */
+    private static final Pattern HANDLED = Pattern.compile(
+            "\\bsetOn(?:MouseClicked|MousePressed|MouseReleased|MouseDragged|MouseEntered|ContextMenuRequested|DragDropped|Scroll)\\("
+            + "|addEvent(?:Handler|Filter)\\((?:MouseEvent\\.MOUSE_(?:CLICKED|PRESSED|RELEASED|DRAGGED|ENTERED)|ScrollEvent\\.SCROLL"
+            + "|DragEvent\\.DRAG_DROPPED)\\b"
+            + "|\\bhoverProperty\\(\\)\\.addListener\\(|getSelectionModel\\(\\)\\.selected(?:Item|Index)Property\\(\\)\\.addListener\\(");
+    /** A method that makes a control and gives it back: each call of it is the control, not what it does inside. */
+    private static final Pattern FACTORY = Pattern.compile("^\\s+(?:(?:public|protected|private|static|final)\\s+)*"
+            + "(?:javafx\\.scene\\.control\\.)?(" + KINDS + ")\\s+(\\w+)\\(([^)]*)");
+    /** A text field: Enter in it is a control too ({@code setOnAction}). */
+    private static final Pattern INPUT = Pattern.compile("\\b(?:TextField|PasswordField|TextArea)\\s+(\\w+)\\s*[=;]");
+    /** What a factory's call is kept under ({@code addAccount = railButton(…)}): the text before the call. */
+    private static final Pattern KEPT = Pattern.compile("(\\w+)\\s*=\\s*$");
+    private static final Pattern ACTION = Pattern.compile("\\b(\\w+)\\.setOnAction\\(");
     private static final Pattern TEXT_KEY = Pattern.compile("I18n\\.t\\(\"([^\"]+)\"");
-    private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*(?:new [\\w.]+|(?:Icons\\.)?iconButton|ChatMenus\\.item|Chips\\.sticky"
-            + "|RichText\\.link|EmojiPicker\\.button|(?:VideoControls\\.)?saveButton)\\b");
+    private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*new [\\w.]+\\b");
     /**
      * A method or constructor's declaration (a class's own, or a nested class's at the next indent): what a control's key
      * is named under, so a control added elsewhere in the file never takes another's key. A statement isn't one: no
@@ -51,20 +68,13 @@ final class ControlInventory {
             + "(?:(?:public|protected|private|static|final|synchronized|abstract|default|native)\\s+)*"
             + "(?:(?:<[^>]+>\\s+)?[\\w.]+(?:<[^=]*?>)?(?:\\[\\])*\\s+(\\w+)|([A-Z]\\w*))\\s*\\(");
     private static final Pattern FIELD = Pattern.compile("^ {4}(?:private|public|protected|static|final)\\b.*=");
-    private static final Pattern HANDLER = Pattern.compile("(?:(\\w+)\\.)?(setOn\\w+|addEvent(?:Handler|Filter))\\(");
+    private static final Pattern HANDLER = Pattern.compile("(?:(\\w+)\\.)?(setOn\\w+|addEvent(?:Handler|Filter)|hoverProperty|getSelectionModel)\\(");
 
     /**
-     * What makes controls for others, each with why it isn't one: its callers are the controls (each its own entry), or it
-     * is never pressed.
+     * What looks like a control and isn't, each with why: it is never pressed. (A factory's own control isn't one either,
+     * by itself: each call of the factory is.)
      */
     static final Map<String, String> NOT_CONTROLS = Map.of(
-            "Icons.java:iconButton.site", "Icons.iconButton itself: each call is a control of its own",
-            "Icons.java:iconButton.b", "Icons.iconButton's own button: each call is a control of its own",
-            "emoji/EmojiPicker.java:button.b", "EmojiPicker.button itself: each call is a control of its own",
-            "media/VideoControls.java:saveButton.video.save", "VideoControls.saveButton itself: each call is a control of its own",
-            "timeline/RichText.java:link.h", "RichText.link itself: each call (a message's, a preview's, a profile's) is a control of its own",
-            "Chips.java:sticky.b", "Chips.sticky itself: each call is a control of its own",
-            "chats/ChatMenus.java:item.i", "ChatMenus.item itself: each call is a control of its own",
             "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is",
             "key:BRING_FRONT", "the macOS helper's system-wide hotkey, never a key the window gets (desk/NativeBarHotkeyTest)");
 
@@ -76,28 +86,91 @@ final class ControlInventory {
         return out;
     }
 
+    /** One method that makes a control of {@code kind} for its callers: {@code owner.name(…)}. */
+    record Factory(String file, String owner, String name, String kind) {}
+
     /** The places in {@link #UI}'s code where a control is made, but {@link #NOT_CONTROLS}. */
     static List<Control> sites() {
+        Map<String, List<String>> sources = new TreeMap<>();
         try (Stream<Path> files = Files.walk(UI)) {
-            List<Control> out = new ArrayList<>();
-            for (Path f : files.filter(p -> p.toString().endsWith(".java")).sorted().toList()) out.addAll(sites(f));
-            return out;
+            for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                sources.put(UI.relativize(f).toString().replace('\\', '/'), Files.readAllLines(f, StandardCharsets.UTF_8));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        List<Factory> factories = factories(sources);
+        List<Control> out = new ArrayList<>();
+        sources.forEach((name, lines) -> out.addAll(sites(name, lines, factories)));
+        return out;
     }
 
-    private static List<Control> sites(Path file) throws IOException {
-        String name = UI.relativize(file).toString().replace('\\', '/');
-        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+    /**
+     * Every method that makes a control and hands it back, but an override (its class's own way to draw the base's
+     * control: what it makes is the control) and a wrapper that takes one in.
+     */
+    static List<Factory> factories(Map<String, List<String>> sources) {
+        List<Factory> out = new ArrayList<>();
+        sources.forEach((name, lines) -> {
+            String owner = name.substring(name.lastIndexOf('/') + 1, name.length() - ".java".length());
+            for (int i = 0; i < lines.size(); i++) {
+                Matcher m = FACTORY.matcher(lines.get(i));
+                boolean override = i > 0 && lines.get(i - 1).strip().equals("@Override");
+                if (m.find() && !override && !m.group(3).strip().startsWith(m.group(1) + " ")) out.add(new Factory(name, owner, m.group(2), m.group(1)));
+            }
+        });
+        return out;
+    }
+
+    static List<Control> sites(String name, List<String> lines, List<Factory> factories) {
+        List<Factory> own = factories.stream().filter(f -> f.file().equals(name)).toList();
+        Map<String, Factory> called = new HashMap<>();
+        StringBuilder calls = new StringBuilder("(?!)");
+        for (Factory f : factories) {
+            boolean here = f.file().equals(name);
+            String call = here ? f.name() : f.owner() + "." + f.name();
+            String ref = (here ? "this" : f.owner()) + "::" + f.name();
+            called.put(call, f);
+            called.put(ref, f);
+            calls.append(here ? "|(?<![\\w.:])" : "|\\b").append(Pattern.quote(call)).append("(?=\\()")
+                    .append("|\\b").append(Pattern.quote(ref)).append("\\b"); // a call, or the method handed on (this::place)
+        }
+        Pattern call = Pattern.compile(calls.toString());
+        Set<String> inputs = new HashSet<>();
+        Set<String> imported = new HashSet<>();
+        for (String l : lines) {
+            for (Matcher m = INPUT.matcher(l); m.find();) inputs.add(m.group(1));
+            Matcher m = IMPORTED.matcher(l);
+            if (m.find()) imported.add(m.group(1));
+        }
         Map<String, Integer> seen = new HashMap<>();
         List<Control> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             String code = line.strip();
-            if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || !SITE.matcher(line).find()) continue;
+            if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || FACTORY.matcher(line).find()) continue;
             String in = member(lines, i);
-            String label = (in.isEmpty() ? "" : in + ".") + label(line);
+            @Nullable Factory making = own.stream().filter(f -> f.name().equals(in)).findFirst().orElse(null);
+            boolean site = false;
+            for (Matcher m = NEW.matcher(line); m.find();) {
+                boolean javafx = m.group(1) != null || imported.contains(m.group(2)) || imported.contains("*");
+                // What a factory makes and hands back is its callers' control, not one here.
+                if (javafx && !(making != null && making.kind().equals(m.group(2)))) site = true;
+            }
+            @Nullable String factory = null;
+            for (Matcher m = call.matcher(line); m.find();) {
+                Factory f = Present.of(called.get(m.group()));
+                if (making != null && f.kind().equals(making.kind())) continue;
+                Matcher kept = KEPT.matcher(line.substring(0, m.start()));
+                factory = kept.find() ? kept.group(1) : f.name(); // the name it's kept under, else the factory's
+                site = true;
+            }
+            Matcher action = ACTION.matcher(line);
+            site |= HANDLED.matcher(line).find() || (action.find() && inputs.contains(action.group(1)));
+            if (!site) continue;
+            String label = label(line);
+            if (factory != null && label.equals("site")) label = factory;
+            label = (in.isEmpty() ? "" : in + ".") + label;
             int n = seen.getOrDefault(label, 0) + 1;
             seen.put(label, n);
             String key = name + ":" + label + (n > 1 ? "#" + n : "");
