@@ -93,6 +93,23 @@ public final class Message {
         return mediaInfo != null && mediaInfo.path("fi.mau.gif").asBoolean(false) && type != MessageType.STICKER;
     }
 
+    /**
+     * A moving picture rather than a clip: a GIF however it came, or a sticker that came as a video. It loops silently
+     * in the timeline and in the viewer, with no video controls, as chat apps show them.
+     */
+    public boolean isMovingPicture() {
+        return isGif() || (type == MessageType.STICKER && playsInline());
+    }
+
+    /**
+     * Whether a video that plays by itself is drawn frame by frame, never by the window's native player: a moving picture
+     * (JavaFX's player on Windows ended or failed about half the time on the same MP4 GIF that ffmpeg reads) and a WebM
+     * (JavaFX can't play it).
+     */
+    public boolean playsAsFrames() {
+        return playsInline() && (isMovingPicture() || MimeTypes.isWebm(mimeType));
+    }
+
     /** Stickers, GIFs and WebP may be animated: those load the original file, never a (static) thumbnail. */
     public boolean mayBeAnimated() {
         String mime = mimeType == null ? "" : mimeType;

@@ -36,7 +36,7 @@ public final class MediaOpening {
     public static void video(Window owner, MediaSource svc, Message m, @Nullable String title, @Nullable AudioPlayback audio, Consumer<String> toast) {
         if (audio != null) audio.pause();
         VideoViewer.show(owner, svc.media(m.mediaUrl(), 0, 0), title, () -> MediaSaver.save(owner, svc, m, toast),
-                p -> Browser.openFile(p, () -> toast.accept(I18n.t("video.openFailed"))));
+                p -> Browser.openFile(p, () -> toast.accept(I18n.t("video.openFailed"))), m.isMovingPicture());
     }
 
     /**

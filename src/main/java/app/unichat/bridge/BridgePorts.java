@@ -29,8 +29,14 @@ public final class BridgePorts {
      * fetches the file from the network then. Null for any other server name. Static: needs no running server.
      */
     public static @Nullable String directMediaBase(String serverName) {
-        for (Map.Entry<String, Integer> e : BRIDGE_PORTS.entrySet()) {
-            if (mediaServerName(e.getKey()).equals(serverName)) return "http://127.0.0.1:" + e.getValue();
+        String bridge = directMediaBridge(serverName);
+        return bridge == null ? null : "http://127.0.0.1:" + BRIDGE_PORTS.get(bridge);
+    }
+
+    /** Which bridge's direct media {@code mxc://<serverName>/...} is ({@link #mediaServerName}), or null for any other server. */
+    public static @Nullable String directMediaBridge(String serverName) {
+        for (String bridge : BRIDGE_PORTS.keySet()) {
+            if (mediaServerName(bridge).equals(serverName)) return bridge;
         }
         return null;
     }

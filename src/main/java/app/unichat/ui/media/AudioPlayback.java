@@ -135,8 +135,11 @@ public final class AudioPlayback {
 
     private void open(Path file) {
         long mine = generation;
-        MediaPlayer p = MediaPlayers.open(file, () -> {
-            if (mine == generation) failed();
+        long since = System.nanoTime();
+        MediaPlayer p = MediaPlayers.open(file, why -> {
+            if (mine != generation) return;
+            MediaLog.failed("audio", why, file, since, "a notice");
+            failed();
         });
         if (p == null) return;
         player = p;
@@ -149,6 +152,7 @@ public final class AudioPlayback {
             reached(p, now);
         });
         MediaPlayers.onStatus(p, st -> {
+            if (p != player) return; // one let go (stopped, then disposed) says nothing of the one playing now
             if (st == MediaPlayer.Status.PLAYING) state = State.PLAYING;
             else if (st == MediaPlayer.Status.PAUSED) state = State.PAUSED;
             fire();

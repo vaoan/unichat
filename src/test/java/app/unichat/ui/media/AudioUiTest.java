@@ -55,6 +55,19 @@ class AudioUiTest {
         Platform.setImplicitExit(false);
     }
 
+    /** Every player let go before and after (one being disposed holds its file on Windows when JUnit deletes it). */
+    @BeforeEach
+    void noPlayerLeft() {
+        FxWait.until("no player left by another test", () -> MediaPlayers.live() == 0);
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void everyPlayerLetGo() throws Exception {
+        FxWait.onFx(playback::stop);
+        FxWait.until("every player let go", () -> MediaPlayers.live() == 0);
+        var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+    }
+
     @BeforeEach
     void player() throws Exception {
         Path note = dir.resolve("nota.ogg");
@@ -90,6 +103,49 @@ class AudioUiTest {
     private void awaitPlaying(Message m) {
         await(() -> !toasts.isEmpty() || (playback.isCurrent(m) && playback.state() == AudioPlayback.State.PLAYING), m.id() + " plays");
         assertEquals(List.of(), toasts, m.id() + " didn't play");
+    }
+
+    /**
+     * A player let go lives until it's heard stopped (MediaPlayers.letGo), and its status still came: a PLAYING of the
+     * one let go said the next one, still loading, was playing (the review).
+     */
+    @Test
+    void aPlayerLetGoSaysNothingOfTheOneComingNext() throws Exception {
+        Path note = dir.resolve("nota.ogg");
+        CompletableFuture<Path> never = new CompletableFuture<>();
+        MediaSource source = (url, w, h) -> "mxc://s/b".equals(url) ? never : CompletableFuture.completedFuture(note);
+        AudioPlayback pb = fx(() -> {
+            AudioPlayback p = new AudioPlayback(source, toasts::add);
+            p.setVolume(0);
+            return p;
+        });
+        Message a = audio("$a", "mxc://s/a");
+        Message b = audio("$b", "mxc://s/b");
+        FxWait.onFx(() -> pb.toggle(a, null));
+        await(() -> !toasts.isEmpty() || pb.state() == AudioPlayback.State.PLAYING, "a plays");
+        javafx.scene.media.MediaPlayer first = fx(() -> Present.of(pb.player()));
+        java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        MediaPlayers.beforeDisposing(d -> { // kept until it's checked: a disposed player says nothing more
+            try {
+                held.await(); // let go in the finally below
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            FxWait.onFx(() -> pb.toggle(b, null));
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a let go");
+            FxWait.onFx(first::play); // a PLAYING of the one let go, heard after b began
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.PLAYING, "a heard playing");
+            FxWait.settled();
+            assertEquals(AudioPlayback.State.LOADING, fx(pb::state), "b is still on its way");
+            FxWait.onFx(first::stop);
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a stopped again");
+        } finally {
+            held.countDown();
+            MediaPlayers.beforeDisposing(d -> { });
+            FxWait.onFx(pb::stop);
+        }
     }
 
     @Test

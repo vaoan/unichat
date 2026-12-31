@@ -187,8 +187,8 @@ public final class MessageMedia {
         double dw = size.width();
         double dh = size.height();
         StackPane box = mediaBox(dw, dh, sticker);
-        if (isWebm(m)) showAnimated(box, m, dw, dh);
-        else box.getChildren().add(new InlineVideo(svc, m.mediaUrl(), dw, dh, () -> fileNode(m)));
+        if (m.playsAsFrames()) showAnimated(box, m, dw, dh);
+        else box.getChildren().add(inlinePlayer(m, dw, dh));
         // A link's GIF is on the web, not on the server: nothing the library could send again.
         String url = m.mediaUrl(); // there: it plays inline
         if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
@@ -196,15 +196,11 @@ public final class MessageMedia {
         return box;
     }
 
-    private static boolean isWebm(Message m) {
-        String mime = m.mimeType();
-        return mime != null && mime.startsWith("video/webm");
-    }
-
     /**
-     * Labelled WebM, which JavaFX can't play: its frames decoded as an animation ({@link AnimatedImage#decode}: ffmpeg
-     * straight into memory, or what the file really is, since bridges may deliver a GIF and still call it video/webm),
-     * and a file chip when it can't be.
+     * A moving picture or a WebM ({@link Message#playsAsFrames}): its frames decoded as an animation, looping
+     * ({@link AnimatedImage#decode}: ffmpeg straight into memory for an MP4 or WebM, or what the file really is, since
+     * bridges may deliver a GIF and still call it video/webm); when they can't be read (no ffmpeg, none to download,
+     * offline, a file ffmpeg turns down) an MP4 has the player it had, and a WebM, which JavaFX can't play, a file chip.
      */
     private void showAnimated(StackPane box, Message m, double width, double height) {
         ImageView view = new ImageView();
@@ -213,11 +209,21 @@ public final class MessageMedia {
         view.setPreserveRatio(true);
         box.getChildren().add(view);
         int px = (int) (Math.max(width, height) * 2);
+        long since = System.nanoTime();
         MediaLoading.track(box, progress -> playing(svc.media(m.mediaUrl(), 0, 0, arriving(progress)), view, px, px, progress)
                 .exceptionally(err -> {
-                    Platform.runLater(() -> box.getChildren().setAll(fileNode(m)));
+                    Throwable why = app.unichat.support.Errors.unwrap(err);
+                    boolean player = !app.unichat.model.MimeTypes.isWebm(m.mimeType());
+                    MediaLog.failed("timeline, moving picture", "frames not read (" + why.getClass().getSimpleName() + ")", null, since,
+                            player ? "the player" : "file chip");
+                    Platform.runLater(() -> box.getChildren().setAll(player ? inlinePlayer(m, width, height) : fileNode(m)));
                     return null;
                 }));
+    }
+
+    /** JavaFX's player, its file chip when it can't play. */
+    private InlineVideo inlinePlayer(Message m, double width, double height) {
+        return new InlineVideo(svc, m.mediaUrl(), width, height, () -> fileNode(m));
     }
 
     private static StackPane mediaBox(double w, double h, boolean sticker) {

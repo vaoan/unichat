@@ -26,16 +26,17 @@ final class Playing {
     private static final java.util.Set<Playing> HOLDING = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Frames of {@code file} at that size some view holds now, or null. FX thread. */
-    static @Nullable Frames held(Path file, int maxW, int maxH) {
+    static @Nullable Frames held(Path file, int maxW, int maxH, long maxBytes) {
         for (Playing p : HOLDING) {
             Frames f = p.frames;
             Source s = p.source;
-            if (f != null && s != null && s.is(file, maxW, maxH)) return f;
+            if (f != null && s != null && s.is(file, maxW, maxH, maxBytes)) return f;
         }
         return null;
     }
 
     private final ImageView view;
+    private final AnimationBudget budget;
     private final @Nullable Source source;
     private final long bytes;
     private final FxCoalescer recheck;
@@ -52,8 +53,9 @@ final class Playing {
     /** Whether it can be seen; cancelled when the view is handed another animation. */
     private Showing.@Nullable Watch watch;
 
-    private Playing(ImageView view, Frames frames) {
+    private Playing(ImageView view, Frames frames, AnimationBudget budget) {
         this.view = view;
+        this.budget = budget;
         this.frames = frames;
         this.source = frames.source();
         this.bytes = frames.bytes();
@@ -63,8 +65,8 @@ final class Playing {
     }
 
     /** {@code frames} in {@code view}, following it: only while it can be seen (a closed viewer keeps its scene, and its GIF ran on for good, holding the budget). */
-    static Playing start(ImageView view, Frames frames) {
-        Playing p = new Playing(view, frames);
+    static Playing start(ImageView view, Frames frames, AnimationBudget budget) {
+        Playing p = new Playing(view, frames, budget);
         p.watch = Showing.whileShowing(view, p::shown, p::hidden);
         // Not seen yet (built away from the screen, or never shown): it goes the way of one out of sight, or nothing
         // would ever let its frames go (49 stickers held 258 MB). Shown in time, it keeps them.
@@ -104,18 +106,18 @@ final class Playing {
             // sheet closing, the window back) read them and threw them away.
             Frames f = frames;
             if (f == null) {
-                if (!reserved && AnimationBudget.SHARED.take(bytes)) {
+                if (!reserved && budget.take(bytes)) {
                     reserved = true;
                     reload();
                 }
-            } else if (reserved || AnimationBudget.SHARED.take(bytes)) {
+            } else if (reserved || budget.take(bytes)) {
                 reserved = false;
                 timeline(f).play();
             } else {
                 letGo();
             }
         } else if (!wanted) {
-            if (running() || reserved) AnimationBudget.SHARED.release(bytes);
+            if (running() || reserved) budget.release(bytes);
             reserved = false;
             Timeline t = timeline;
             if (t != null) t.stop();
@@ -177,7 +179,7 @@ final class Playing {
             javafx.application.Platform.runLater(() -> {
                 loading = false;
                 if (read == null || !read.animated() || ended) {
-                    if (reserved) AnimationBudget.SHARED.release(bytes);
+                    if (reserved) budget.release(bytes);
                     reserved = false;
                     return;
                 }

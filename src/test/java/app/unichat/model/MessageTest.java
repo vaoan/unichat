@@ -160,6 +160,38 @@ class MessageTest {
         m.setMimeType("video/webm");
         assertTrue(m.playsInline());
     }
+    /**
+     * A GIF that came as an MP4 (WhatsApp's, Telegram's) and a video sticker are moving pictures, drawn frame by frame:
+     * JavaFX's player on Windows ended or failed about half the time on them. A short clip still plays as a video, and a
+     * WebM clip is drawn too (JavaFX can't play it), though it isn't a moving picture.
+     */
+    @Test
+    void aGifThatCameAsAVideoIsAMovingPictureDrawnFrameByFrame() throws Exception {
+        Message gif = message();
+        app.unichat.matrix.TestMessages.apply(gif, "m.video", "{\"body\":\"g\",\"url\":\"mxc://media-whatsapp.localhost/g\","
+                + "\"info\":{\"mimetype\":\"video/mp4\",\"fi.mau.gif\":true,\"w\":512,\"h\":512}}");
+        assertTrue(gif.isMovingPicture());
+        assertTrue(gif.playsAsFrames());
+
+        Message sticker = media(MessageType.STICKER, "video/mp4", null);
+        sticker.setMediaUrl("mxc://s/st");
+        assertTrue(sticker.isMovingPicture());
+        assertTrue(sticker.playsAsFrames());
+
+        Message clip = message();
+        app.unichat.matrix.TestMessages.apply(clip, "m.video", "{\"body\":\"c\",\"url\":\"mxc://s/c\","
+                + "\"info\":{\"mimetype\":\"video/mp4\",\"size\":1000,\"duration\":3000}}");
+        assertTrue(clip.playsInline());
+        assertFalse(clip.isMovingPicture());
+        assertFalse(clip.playsAsFrames());
+
+        Message webm = message();
+        app.unichat.matrix.TestMessages.apply(webm, "m.video", "{\"body\":\"w\",\"url\":\"mxc://s/w\","
+                + "\"info\":{\"mimetype\":\"video/webm\",\"size\":1000,\"duration\":3000}}");
+        assertFalse(webm.isMovingPicture());
+        assertTrue(webm.playsAsFrames());
+    }
+
     private static Message media(MessageType type, @org.jspecify.annotations.Nullable String mime, @org.jspecify.annotations.Nullable String name) {
         Message m = new Message("1", "!c", "@a", "a", false, Instant.now());
         m.setType(type);

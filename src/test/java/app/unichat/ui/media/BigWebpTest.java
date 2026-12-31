@@ -85,4 +85,14 @@ class BigWebpTest {
         assertFalse(AnimatedImage.isBigWebp(animated(512, 512, 120)), "a sticker");
         assertFalse(AnimatedImage.isBigWebp(animated(4000, 4000, 2)), "a big canvas with few frames still fits");
     }
+
+    /**
+     * Below a sticker's canvas the frames weren't counted: 135 KB could declare 3000 frames of 1x1 patches on 740x740,
+     * each written whole by anim_dump and held before any was dropped (the security review). A real long sticker still fits.
+     */
+    @Test
+    void aStickersCanvasWithThousandsOfFramesIsNeverDecodedHere() throws Exception {
+        assertTrue(AnimatedImage.isBigWebp(animated(740, 740, 3000)));
+        assertFalse(AnimatedImage.isBigWebp(animated(512, 512, 300)), "a long sticker");
+    }
 }

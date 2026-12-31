@@ -21,13 +21,18 @@ import java.time.ZoneId;
 public final class MediaStandIns {
     private MediaStandIns() {}
 
-    /** {@code i} as a chat's media: a sticker as one, a GIF or emoji as a picture (its info kept: its set, its emoji). */
+    /**
+     * {@code i} as a chat's media: a sticker as one, a GIF or emoji as a picture. A GIF says it is one
+     * ({@code fi.mau.gif}, as bridges mark it), so one saved as an MP4 opens as the moving picture it is
+     * ({@code Message.isMovingPicture}), not as a video with controls.
+     */
     public static Message library(MediaLibrary.Item i) {
         Message m = new Message("lib-" + i.url(), "", "", "", false, Instant.EPOCH);
         m.setType(i.kind() == MediaLibrary.Kind.STICKER ? MessageType.STICKER : MessageType.IMAGE);
         m.setMediaUrl(i.url());
         m.setMimeType(i.mime());
         m.setSize(i.width(), i.height());
+        if (i.kind() == MediaLibrary.Kind.GIF) m.setMediaInfo(JsonNodeFactory.instance.objectNode().put("fi.mau.gif", true));
         return m;
     }
 
