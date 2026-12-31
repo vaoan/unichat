@@ -87,6 +87,13 @@ public final class Person {
         FxWait.settled();
     }
 
+    /** The pointer onto {@code over} and the wheel turned {@code notches} (towards the end when positive, on most systems). */
+    public void wheel(Node over, int notches) throws InterruptedException {
+        hover(over);
+        act(() -> robot.mouseWheel(notches));
+        FxWait.settled();
+    }
+
     /**
      * The wheel turned over what scrolls {@code n} (each scroll pane it's in) until its middle is in that pane's view, as a
      * person brings a button cut off at a sheet's bottom into sight; fails when the wheel never does.
@@ -97,11 +104,8 @@ public final class Person {
             int way = FxWait.fx(() -> middle(n).getY() > middle(pane).getY()) ? 1 : -1;
             for (int turns = 0; !FxWait.fx(() -> inView(n, pane)); turns++) {
                 if (turns > 60) fail("the wheel never brings " + n + " into view");
-                hover(pane);
                 double before = FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY()));
-                int step = way;
-                act(() -> robot.mouseWheel(step));
-                FxWait.settled();
+                wheel(pane, way);
                 // Which way the wheel's turn scrolls depends on the system: the other way when this one took it further.
                 if (FxWait.fx(() -> Math.abs(middle(n).getY() - middle(pane).getY())) > before) way = -way;
             }
