@@ -2,7 +2,6 @@ package app.unichat.ui.media;
 
 import app.unichat.api.KeyAction;
 import app.unichat.api.KeyState;
-import app.unichat.ui.Icons;
 import app.unichat.ui.Shortcuts;
 import app.unichat.ui.Theme;
 import javafx.application.Platform;
@@ -110,22 +109,25 @@ final class VideoViewer {
      */
     private void play(Path file, boolean movingPicture) {
         WebmStickers.WORKER.execute(() -> {
-            boolean picture = movingPicture;
+            boolean image = false;
             try {
-                picture = picture || AnimatedImage.isGif(file) || AnimatedImage.isWebp(file);
+                image = AnimatedImage.isGif(file) || AnimatedImage.isWebp(file);
             } catch (IOException e) {
                 // read as a video, then
             }
-            if (picture) showPicture(file);
+            if (movingPicture || image) showPicture(file, !image);
             else Platform.runLater(() -> playVideo(file, true));
         });
     }
 
     /**
      * Its frames at their own size, looping, with nothing but the picture and its save button: a GIF has no time to move
-     * through. Without ffmpeg to read an MP4's frames (none found, none to download) it plays as a video instead.
+     * through. An MP4's frames that can't be read (no ffmpeg, none to download, offline, ffmpeg turned it down) play
+     * as a video instead; a GIF's or WebP's file, which JavaFX can't play, is a failure.
+     *
+     * @param playable whether JavaFX could play its file (it isn't a GIF's or a WebP's)
      */
-    private void showPicture(Path file) {
+    private void showPicture(Path file, boolean playable) {
         long since = System.nanoTime();
         try {
             AnimatedImage.Frames frames = AnimatedImage.decodeForViewer(file);
@@ -139,21 +141,19 @@ final class VideoViewer {
                 screen.getChildren().setAll(view);
                 Runnable save = onSave;
                 if (save != null) {
-                    javafx.scene.layout.HBox bar = new javafx.scene.layout.HBox(Icons.iconButton(Icons.DOWNLOAD, I18n.t("video.save"), save));
+                    javafx.scene.layout.HBox bar = new javafx.scene.layout.HBox(VideoControls.saveButton(save));
                     bar.getStyleClass().add("video-controls");
                     bar.setAlignment(Pos.CENTER_RIGHT);
                     ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
                 }
                 AnimatedImage.playInViewer(view, frames);
             });
-        } catch (WebmStickers.NoConverter e) {
-            MediaLog.failed(WHERE, "frames not read (no ffmpeg)", file, since, "the player");
-            Platform.runLater(() -> {
+        } catch (IOException e) {
+            MediaLog.failed(WHERE, "frames not read (" + e.getClass().getSimpleName() + ")", file, since, playable ? "the player" : "failure screen");
+            if (!playable) fail(I18n.t("video.openFailed"), file);
+            else Platform.runLater(() -> {
                 if (stage.isShowing()) playVideo(file, false);
             });
-        } catch (IOException e) {
-            MediaLog.failed(WHERE, "frames not read (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
-            fail(I18n.t("video.openFailed"), file);
         }
     }
 
@@ -184,7 +184,7 @@ final class VideoViewer {
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
-        bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early"))::seekedTo);
+        bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
         p.setAutoPlay(true);

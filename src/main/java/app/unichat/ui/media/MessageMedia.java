@@ -188,7 +188,7 @@ public final class MessageMedia {
         double dh = size.height();
         StackPane box = mediaBox(dw, dh, sticker);
         if (m.playsAsFrames()) showAnimated(box, m, dw, dh);
-        else box.getChildren().add(new InlineVideo(svc, m.mediaUrl(), dw, dh, () -> fileNode(m)));
+        else box.getChildren().add(inlinePlayer(m, dw, dh));
         // A link's GIF is on the web, not on the server: nothing the library could send again.
         String url = m.mediaUrl(); // there: it plays inline
         if (MessageActions.isStickerOrGif(m) && url != null && url.startsWith(Mxc.SCHEME)) seen.accept(MediaLibrary.of(m));
@@ -199,7 +199,8 @@ public final class MessageMedia {
     /**
      * A moving picture or a WebM ({@link Message#playsAsFrames}): its frames decoded as an animation, looping
      * ({@link AnimatedImage#decode}: ffmpeg straight into memory for an MP4 or WebM, or what the file really is, since
-     * bridges may deliver a GIF and still call it video/webm), never a native player; a file chip when it can't be.
+     * bridges may deliver a GIF and still call it video/webm); when they can't be read (no ffmpeg, none to download,
+     * offline, a file ffmpeg turns down) an MP4 has the player it had, and a WebM, which JavaFX can't play, a file chip.
      */
     private void showAnimated(StackPane box, Message m, double width, double height) {
         ImageView view = new ImageView();
@@ -212,14 +213,17 @@ public final class MessageMedia {
         MediaLoading.track(box, progress -> playing(svc.media(m.mediaUrl(), 0, 0, arriving(progress)), view, px, px, progress)
                 .exceptionally(err -> {
                     Throwable why = app.unichat.support.Errors.unwrap(err);
-                    // No ffmpeg (none found and none to download, offline): an MP4 still has the player it had.
-                    boolean player = why instanceof app.unichat.codec.WebmStickers.NoConverter && !m.isWebm();
+                    boolean player = !m.isWebm();
                     MediaLog.failed("timeline, moving picture", "frames not read (" + why.getClass().getSimpleName() + ")", null, since,
                             player ? "the player" : "file chip");
-                    Platform.runLater(() -> box.getChildren().setAll(player
-                            ? new InlineVideo(svc, m.mediaUrl(), width, height, () -> fileNode(m)) : fileNode(m)));
+                    Platform.runLater(() -> box.getChildren().setAll(player ? inlinePlayer(m, width, height) : fileNode(m)));
                     return null;
                 }));
+    }
+
+    /** JavaFX's player, its file chip when it can't play. */
+    private InlineVideo inlinePlayer(Message m, double width, double height) {
+        return new InlineVideo(svc, m.mediaUrl(), width, height, () -> fileNode(m));
     }
 
     private static StackPane mediaBox(double w, double h, boolean sticker) {

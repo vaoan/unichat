@@ -68,6 +68,8 @@ final class VideoControls extends VBox {
     private final javafx.beans.value.ChangeListener<Boolean> fullScreen = (o, a, on) -> fullScreenChanged(on);
     /** Who hears where the person moved it ({@link MediaPlayers.Reached#seekedTo}). */
     private java.util.function.Consumer<Duration> seeked = to -> { };
+    /** Who hears it start over ("watch again"): its time round begins again. */
+    private Runnable restarted = () -> { };
     private boolean ended;
     private boolean disposed;
 
@@ -103,7 +105,7 @@ final class VideoControls extends VBox {
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         HBox buttons = new HBox(4, toggle, back, forward, mute, volume, time, grow, speed, repeat, frame);
-        if (onSave != null) buttons.getChildren().add(Icons.iconButton(Icons.DOWNLOAD, I18n.t("video.save"), onSave));
+        if (onSave != null) buttons.getChildren().add(saveButton(onSave));
         buttons.getChildren().addAll(elsewhere, onTop, full);
         buttons.setAlignment(Pos.CENTER_LEFT);
         getChildren().addAll(position(time), buttons);
@@ -191,6 +193,7 @@ final class VideoControls extends VBox {
 
     void replay() {
         ended = false;
+        restarted.run();
         screen.getChildren().remove(replay);
         p.seek(Duration.ZERO);
         p.play();
@@ -217,14 +220,21 @@ final class VideoControls extends VBox {
         seekToSeconds(fraction * p.getTotalDuration().toSeconds());
     }
 
+    /** The viewer's save button, its bar's or a moving picture's. */
+    static Button saveButton(Runnable save) {
+        return Icons.iconButton(Icons.DOWNLOAD, I18n.t("video.save"), save);
+    }
+
     /** {@code heard} is told each place the person moves it to. */
-    void onSeek(java.util.function.Consumer<Duration> heard) {
-        seeked = heard;
+    void onSeek(MediaPlayers.Reached heard) {
+        seeked = heard::seekedTo;
+        restarted = heard::restarted;
     }
 
     /** It's no longer the window's bar (its player let go): it stops following the window. */
     void dispose() {
         stage.fullScreenProperty().removeListener(fullScreen);
+        screen.setOnMouseMoved(null);
         idle.stop();
         disposed = true;
     }

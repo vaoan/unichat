@@ -47,7 +47,7 @@ final class MediaPlayers {
         p.setCycleCount(1); // its end no longer starts it again
         p.setOnRepeat(null);
         p.setOnEndOfMedia(null);
-        p.setAutoPlay(false); // not ready yet: it won't start when it is (READY is stopped below)
+        p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
         if (stopped(p.getStatus())) {
             dispose(p);
             return;
@@ -143,9 +143,17 @@ final class MediaPlayers {
     static final class Reached {
         private double most;
 
-        /** The person moved it to {@code to}: an end right after a seek to it is no early end. */
+        /** The person moved it to {@code to}: an end right after a seek to it is no early end. Unknown (not ready): nothing. */
         void seekedTo(Duration to) {
-            most = Math.max(most, to.toMillis());
+            if (Double.isFinite(to.toMillis())) most = Math.max(most, to.toMillis());
+        }
+
+        /** The most heard this time round, in ms (tests). */
+        double most() { return most; }
+
+        /** It starts over from the beginning ("watch again"): a new time round. */
+        void restarted() {
+            most = 0;
         }
     }
 

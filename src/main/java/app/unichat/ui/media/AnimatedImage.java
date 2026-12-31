@@ -427,11 +427,16 @@ public final class AnimatedImage {
      * anim_dump and held before frames are dropped: the security review). Sizes come from the headers, nothing is decoded.
      */
     static boolean isBigWebp(Path file) throws IOException {
+        return isBigWebp(file, null);
+    }
+
+    /** The same, its frames counted in {@code known} when it was read already. */
+    private static boolean isBigWebp(Path file, @Nullable WebpLayout known) throws IOException {
         int[] wh = WebpLayout.size(file);
         if (wh == null) return false;
         long pixels = (long) wh[0] * wh[1];
         if (!WebpLayout.animated(file)) return pixels > MAX_WEBP_PIXELS;
-        long total = pixels * WebpLayout.parse(Files.readAllBytes(file)).frames().size();
+        long total = pixels * (known != null ? known : WebpLayout.parse(Files.readAllBytes(file))).frames().size();
         // A sticker's canvas may be longer: a 512x512 one of 300 frames is real.
         return total > (pixels > MAX_ANIMATION_PIXELS / MAX_FRAMES ? MAX_ANIMATION_PIXELS : 2 * MAX_ANIMATION_PIXELS);
     }
@@ -530,12 +535,12 @@ public final class AnimatedImage {
 
     private static RawFrames composeWithJava(Path file, int maxW, int maxH, WebpOpener decoder, DoubleConsumer progress)
             throws IOException {
-        if (isBigWebp(file)) { // a phone's photo, not a sticker: never decoded here (see BigPictures)
+        WebpLayout layout = WebpLayout.parse(Files.readAllBytes(file)); // read once: counted, then composed
+        if (isBigWebp(file, layout)) { // a phone's photo, not a sticker: never decoded here (see BigPictures)
             BufferedImage small = ImageIO.read(shrunk(file).toFile());
             if (small == null) throw new IOException(I18n.t("image.invalid"));
             return new RawFrames(List.of(Scaled.fit(small, maxW, maxH)), List.of(0));
         }
-        WebpLayout layout = WebpLayout.parse(Files.readAllBytes(file));
         int count = Math.max(1, layout.frames().size());
         int[] read = {0};
         java.util.function.UnaryOperator<BufferedImage> sized = f -> {

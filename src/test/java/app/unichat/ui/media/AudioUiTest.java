@@ -111,14 +111,28 @@ class AudioUiTest {
         FxWait.onFx(() -> pb.toggle(a, null));
         await(() -> !toasts.isEmpty() || pb.state() == AudioPlayback.State.PLAYING, "a plays");
         javafx.scene.media.MediaPlayer first = fx(() -> Present.of(pb.player()));
-        FxWait.onFx(() -> {
-            pb.toggle(b, null);
-            first.play(); // its PLAYING is heard after b began
-        });
-        await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.DISPOSED, "a let go");
-        FxWait.settled();
-        assertEquals(AudioPlayback.State.LOADING, fx(pb::state), "b is still on its way");
-        FxWait.onFx(pb::stop);
+        java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        MediaPlayers.disposing = d -> { // kept until it's checked: a disposed player says nothing more
+            try {
+                held.await(); // let go in the finally below
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        try {
+            FxWait.onFx(() -> pb.toggle(b, null));
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a let go");
+            FxWait.onFx(first::play); // a PLAYING of the one let go, heard after b began
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.PLAYING, "a heard playing");
+            FxWait.settled();
+            assertEquals(AudioPlayback.State.LOADING, fx(pb::state), "b is still on its way");
+            FxWait.onFx(first::stop);
+            await(() -> first.getStatus() == javafx.scene.media.MediaPlayer.Status.STOPPED, "a stopped again");
+        } finally {
+            held.countDown();
+            MediaPlayers.disposing = d -> { };
+            FxWait.onFx(pb::stop);
+        }
     }
 
     @Test
