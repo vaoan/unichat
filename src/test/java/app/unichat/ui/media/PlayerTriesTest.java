@@ -69,16 +69,27 @@ class PlayerTriesTest {
         open();
         failures.getFirst().accept("UNKNOWN");
         failures.get(1).accept("ended early");
-        assertEquals(List.of("p1", "p2"), made, "only as many as the rule allows: " + PlayerTries.TRIES);
-        assertEquals(List.of("p1", "p2"), letGo, "a let-go per failed one");
-        assertEquals(List.of(List.of("UNKNOWN", "ended early")), gaveUp);
+        failures.get(2).accept("ERROR_MEDIA_INVALID");
+        assertEquals(List.of("p1", "p2", "p3"), made, "only as many as the rule allows: " + PlayerTries.TRIES);
+        assertEquals(List.of("p1", "p2", "p3"), letGo, "a let-go per failed one");
+        assertEquals(List.of(List.of("UNKNOWN", "ended early", "ERROR_MEDIA_INVALID")), gaveUp);
+    }
+
+    /** Windows' player failed about half the time, now and then twice running: three tries, so a third may still play. */
+    @Test
+    void aThirdPlayerIsMadeAfterTwoFail() {
+        open();
+        failures.getFirst().accept("UNKNOWN");
+        failures.get(1).accept("ended early");
+        assertEquals(List.of("p1", "p2", "p3"), made);
+        assertEquals(List.of(), gaveUp, "the third may still play");
     }
 
     @Test
     void failingAtOnceEveryTimeGivesUpOnce() {
-        open("UNKNOWN", "never ready");
+        open("UNKNOWN", "never ready", "refused");
         assertEquals(List.of(), made);
-        assertEquals(List.of(List.of("UNKNOWN", "never ready")), gaveUp);
+        assertEquals(List.of(List.of("UNKNOWN", "never ready", "refused")), gaveUp);
     }
 
     @Test
@@ -127,9 +138,11 @@ class PlayerTriesTest {
         failures.getFirst().accept("UNKNOWN");
         app.unichat.Present.of(gone.get("p1")).run();
         failures.get(1).accept("ended early");
-        assertEquals(List.of(), gaveUp, "p2 still being let go");
         app.unichat.Present.of(gone.get("p2")).run();
-        assertEquals(List.of(List.of("UNKNOWN", "ended early")), gaveUp);
+        failures.get(2).accept("ended early");
+        assertEquals(List.of(), gaveUp, "p3 still being let go");
+        app.unichat.Present.of(gone.get("p3")).run();
+        assertEquals(List.of(List.of("UNKNOWN", "ended early", "ended early")), gaveUp);
     }
 
     @Test

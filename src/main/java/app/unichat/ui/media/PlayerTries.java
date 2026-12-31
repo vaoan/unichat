@@ -9,16 +9,16 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * A video's players: when one fails or ends far too early ({@link MediaPlayers#endsEarly}), it's let go and one more is
- * made before the fallback (a file chip, the failure screen), each failure logged ({@link MediaLog}). JavaFX's player
+ * A video's players: when one fails or ends far too early ({@link MediaPlayers#endsEarly}), it's let go and another is
+ * made, up to {@link #TRIES}, before the fallback (a file chip, the failure screen), each failure logged ({@link MediaLog}). JavaFX's player
  * on Windows failed about half the time on the same MP4 that played the next time: a race in it, not the file. The
  * viewer, the chat's videos and the tests all go through {@link #open}: the rule is written once. UI thread.
  *
  * @param <P> the player (JavaFX's {@code MediaPlayer}; a test's fake)
  */
 final class PlayerTries<P> {
-    /** Players made for one file before giving up. */
-    static final int TRIES = 2;
+    /** Players made for one file before giving up: three, as Windows' player at times failed twice running (CI) and then played. */
+    static final int TRIES = 3;
 
     /** How a player is made: it tells {@code failed} when it fails, at once (and gives null) or later. */
     @FunctionalInterface

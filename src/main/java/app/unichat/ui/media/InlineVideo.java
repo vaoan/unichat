@@ -80,8 +80,9 @@ final class InlineVideo extends StackPane {
     private void play(Path file) {
         PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, "file chip");
         tries = mine;
-        mine.open(() -> tries == mine, failed -> MediaPlayers.open(file, failed), this::show, (_, gone) -> {
-            release(gone);
+        mine.open(() -> tries == mine, failed -> MediaPlayers.open(file, failed), this::show, (p, gone) -> {
+            release();
+            MediaPlayers.letGo(p, gone); // the one given: the one shown, or one that failed as it was made
             tries = mine; // let go to make another: still this video's tries
         }, _ -> failed());
     }
@@ -113,11 +114,6 @@ final class InlineVideo extends StackPane {
     }
 
     private void release() {
-        release(() -> { });
-    }
-
-    /** {@code gone} once its player, if any, is gone ({@link MediaPlayers#letGoIfAny}). */
-    private void release(Runnable gone) {
         generation++;
         tries = null;
         start.stop();
@@ -126,6 +122,6 @@ final class InlineVideo extends StackPane {
         view.setMediaPlayer(null);
         MediaPlayer p = player;
         player = null;
-        MediaPlayers.letGoIfAny(p, gone);
+        if (p != null) MediaPlayers.letGo(p);
     }
 }

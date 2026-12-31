@@ -277,28 +277,64 @@ final class VideoControls extends VBox {
         if (dir > 0) stepping.from(from);
     }
 
-    /** A step forward until it's past where it began ({@link #frameStep}); its paused time is the player's own, read each pulse. */
+    /** What a step forward still on its way does at a pulse ({@link #step}). */
+    enum Step { DONE, WAIT, FURTHER }
+
+    /**
+     * Pulses a paused seek's time may stay the same before it's taken as landed: one snapped back to the same key frame
+     * reads just what the one before did.
+     */
+    static final int PATIENCE = 3;
+
+    /**
+     * A step forward's next move, from where it began ({@code from}), what it last asked ({@code to}), the time read now
+     * and at the pulse before, and how many pulses that read stayed the same. Done once past {@code from}, playing, or at
+     * the end; else further, but only once the last seek landed (the read changed, or stayed {@link #PATIENCE} pulses):
+     * one more frame each pulse piled up frames while a paused seek took longer than a pulse.
+     */
+    static Step step(double from, double to, double read, double lastRead, int unchanged, double total, boolean playing) {
+        if (playing || read > from || to >= total) return Step.DONE;
+        return Double.compare(read, lastRead) == 0 && unchanged < PATIENCE ? Step.WAIT : Step.FURTHER;
+    }
+
+    /**
+     * A step forward until it's past where it began ({@link #frameStep}); its paused time is the player's own, read each
+     * pulse. Each ask goes twice as far as the one before: one that snaps to the key frame before lands on the next key
+     * frame in a few asks, not one per frame.
+     */
     private final class Stepping extends javafx.animation.AnimationTimer {
         private double from;
+        private double by;
         private double to;
+        private double lastRead;
+        private int unchanged;
 
         void from(double start) {
             from = start;
-            to = start + FRAME;
+            by = FRAME;
+            to = start + by;
+            lastRead = start;
+            unchanged = 0;
             start();
         }
 
         @Override
         public void handle(long now) {
             double total = p.getTotalDuration().toSeconds();
-            if (p.getStatus() == MediaPlayer.Status.PLAYING || p.getCurrentTime().toSeconds() > from || to >= total) {
+            double read = p.getCurrentTime().toSeconds();
+            Step next = step(from, to, read, lastRead, unchanged, total, p.getStatus() == MediaPlayer.Status.PLAYING);
+            unchanged = Double.compare(read, lastRead) == 0 ? unchanged + 1 : 0;
+            lastRead = read;
+            if (next == Step.DONE) {
                 stop();
-                return;
+            } else if (next == Step.FURTHER) {
+                unchanged = 0;
+                by *= 2;
+                to = from + by;
+                Duration at = Duration.seconds(clamp(to, total));
+                seeked.accept(at);
+                p.seek(at);
             }
-            to += FRAME;
-            Duration at = Duration.seconds(clamp(to, total));
-            seeked.accept(at);
-            p.seek(at);
         }
     }
 

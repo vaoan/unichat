@@ -33,7 +33,7 @@ import java.util.function.Consumer;
 /**
  * Video window: opens at once with a spinner while the file downloads, and plays it with its controls
  * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails or ends far too early
- * gets one more ({@link PlayerTries}); what JavaFX still can't play goes through ffmpeg; failing that, it offers the
+ * gets more, up to {@link PlayerTries#TRIES}; what JavaFX still can't play goes through ffmpeg; failing that, it offers the
  * system's player. A moving picture (a GIF however it came, a video sticker) loops drawn frame by frame, with no video
  * controls and no native player.
  */
@@ -49,6 +49,8 @@ final class VideoViewer {
     private @Nullable Runnable onSave;
     /** The players being tried for what shows now: an older one's failures are nobody's. */
     private @Nullable PlayerTries<MediaPlayer> tries;
+    /** The failure screen's style class: a test waiting for the video to play stops at it. */
+    static final String FAILED = "video-failed";
     /** "Repeat" as chosen on this video's bar: a player made again (it failed, it ended far too early) keeps it. */
     private boolean repeating;
 
@@ -166,7 +168,11 @@ final class VideoViewer {
         PlayerTries<MediaPlayer> mine = new PlayerTries<>(WHERE, file, mayConvert ? "converting it" : "failure screen");
         tries = mine;
         mine.open(() -> stage.isShowing() && tries == mine, failed -> MediaPlayers.open(file, failed),
-                (p, failed) -> show(p, file, failed), (_, gone) -> release(gone), _ -> {
+                (p, failed) -> show(p, file, failed), (p, gone) -> {
+                    release();
+                    preparing(); // its controls and picture go with it: nothing of a player being let go can be pressed
+                    MediaPlayers.letGo(p, gone); // the one given: the one shown, or one that failed as it was made
+                }, _ -> {
                     if (mayConvert) convertAndPlay(file);
                     else fail(I18n.t("video.unsupported"), file);
                 });
@@ -190,7 +196,8 @@ final class VideoViewer {
         MediaPlayers.play(p); // not ready yet: JavaFX plays it at READY
     }
 
-    private void convertAndPlay(Path file) {
+    /** The spinner and "preparing…" instead of the video and its controls; returns its label, for what comes next. */
+    private Label preparing() {
         ProgressIndicator spin = new ProgressIndicator();
         spin.setMaxSize(40, 40);
         Label what = new Label(I18n.t("video.preparing"));
@@ -199,6 +206,11 @@ final class VideoViewer {
         box.setAlignment(Pos.CENTER);
         screen.getChildren().setAll(box);
         ((BorderPane) stage.getScene().getRoot()).setBottom(null);
+        return what;
+    }
+
+    private void convertAndPlay(Path file) {
+        Label what = preparing();
         long since = System.nanoTime();
         WebmStickers.WORKER.execute(() -> {
             try {
@@ -239,6 +251,7 @@ final class VideoViewer {
         l.setWrapText(true);
         VBox box = new VBox(12, l);
         box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add(FAILED); // what only the failure screen is: the conversion's box shares its label's class
         if (file != null) {
             Button elsewhere = new Button(I18n.t("video.openElsewhere"));
             elsewhere.getStyleClass().add("primary-button");
@@ -252,11 +265,6 @@ final class VideoViewer {
     }
 
     private void release() {
-        release(() -> { });
-    }
-
-    /** {@code gone} once its player, if any, is gone ({@link MediaPlayers#letGoIfAny}). */
-    private void release(Runnable gone) {
         VideoControls c = controls;
         if (c != null) {
             repeating = c.repeats(); // a player made again for this video keeps it
@@ -265,6 +273,6 @@ final class VideoViewer {
         controls = null;
         MediaPlayer p = player;
         player = null;
-        MediaPlayers.letGoIfAny(p, gone);
+        if (p != null) MediaPlayers.letGo(p);
     }
 }

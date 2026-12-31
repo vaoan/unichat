@@ -238,10 +238,10 @@ class VideoUiTest {
         key(viewer, javafx.scene.input.KeyCode.COMMA, "<", true); // < is Shift+, on a US keyboard
         assertEquals(rate, fx(player::getRate), 0.001, "< slows down");
         key(viewer, javafx.scene.input.KeyCode.END, "");
-        await(() -> viewer.getScene().getRoot().lookup(".video-replay") != null, "watch again shows at the end");
+        OwnPlayers.until(viewer, "watch again shows at the end", () -> viewer.getScene().getRoot().lookup(".video-replay") != null);
         key(viewer, javafx.scene.input.KeyCode.K, "k");
-        await(() -> viewer.getScene().getRoot().lookup(".video-replay") == null && player.getStatus() == MediaPlayer.Status.PLAYING,
-                "K plays it again");
+        OwnPlayers.until(viewer, "K plays it again", () -> viewer.getScene().getRoot().lookup(".video-replay") == null
+                && player.getStatus() == MediaPlayer.Status.PLAYING);
         assertTrue(fx(() -> viewer.getScene().getRoot().lookupAll(".icon-button").stream()
                 .anyMatch(n -> "Pantalla completa (F)".equals(n.getAccessibleText()))), "full screen button");
         FxWait.onFx(() -> {
@@ -256,8 +256,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
-        FxWait.until("the video plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                && p.getStatus() == MediaPlayer.Status.PLAYING);
+        OwnPlayers.playing(viewer, "the video plays");
         FxWait.settled();
         String where = fx(() -> {
             Node bar = viewer.getScene().getRoot().lookup(".video-controls");
@@ -281,8 +280,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
-        FxWait.until("the video plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
-                && p.getStatus() == MediaPlayer.Status.PLAYING);
+        OwnPlayers.playing(viewer, "the video plays");
         key(viewer, javafx.scene.input.KeyCode.F, "f"); // an owned window hung right here on macOS
         double screenWidth = fx(() -> javafx.stage.Screen.getScreensForRectangle(viewer.getX(), viewer.getY(), 1, 1).get(0).getBounds().getWidth());
         FxWait.until("the window fills the screen (" + screenWidth + " wide)",
@@ -316,21 +314,21 @@ class VideoUiTest {
         // goes: how long the clock takes to play 0.6 s of the clip. A speed is clip time over wall time.
         double[] from = new double[1];
         long[] t0 = new long[1];
-        await(() -> {
+        OwnPlayers.until(viewer, "it starts over", () -> {
             MediaPlayer player = OwnPlayers.current(viewer);
             double now = player.getCurrentTime().toSeconds();
             if (player.getCurrentCount() < 1 || now < 0.2 || now > 1) return false;
             from[0] = now;
             t0[0] = System.nanoTime();
             return true;
-        }, "it starts over");
+        });
         double[] played = new double[1];
         long[] t1 = new long[1];
-        await(() -> {
+        OwnPlayers.until(viewer, "0.6 s of the new round played", () -> {
             played[0] = OwnPlayers.current(viewer).getCurrentTime().toSeconds() - from[0];
             t1[0] = System.nanoTime();
             return played[0] >= 0.6;
-        }, "0.6 s of the new round played");
+        });
         double wall = (t1[0] - t0[0]) / 1e9;
         FxWait.onFx(() -> {
             viewer.close();
@@ -364,7 +362,7 @@ class VideoUiTest {
         FxWait.settled();
         assertFalse(fx(player::isMute), "M no longer mutes");
         key(viewer, javafx.scene.input.KeyCode.X, "x");
-        await(() -> fx(player::isMute), "the key the core names mutes");
+        OwnPlayers.until(viewer, "the key the core names mutes", () -> OwnPlayers.current(viewer).isMute());
         key(viewer, javafx.scene.input.KeyCode.ESCAPE, "");
         FxWait.settled();
         assertTrue(fx(viewer::isShowing), "Esc no longer closes");
@@ -380,10 +378,27 @@ class VideoUiTest {
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(bad), "roto", null, p -> { }));
         await(() -> viewer.getScene().getRoot().lookupAll(".primary-button").size() == 1, "offers another app");
+        assertTrue(fx(() -> OwnPlayers.gaveUp(viewer)), "its failure screen is what a play wait stops at");
         FxWait.onFx(() -> {
             viewer.close();
             owner.close();
         });
+    }
+
+    /**
+     * While the converter installs, the viewer's label says how far it got ("video.installingConverter"), with the
+     * failure's own label style: a play wait took that for the failure screen and gave up while it still converted.
+     */
+    @Test
+    void aViewerStillInstallingTheConverterHasNotGivenUp() throws Exception {
+        Stage converting = fx(() -> {
+            javafx.scene.control.Label what = new javafx.scene.control.Label(app.unichat.support.I18n.t("video.installingConverter", 40));
+            what.getStyleClass().add("video-message");
+            Stage s = new Stage();
+            s.setScene(new Scene(new StackPane(new javafx.scene.layout.VBox(12, new javafx.scene.control.ProgressIndicator(), what)), 320, 240));
+            return s;
+        });
+        assertFalse(fx(() -> OwnPlayers.gaveUp(converting)), "still converting");
     }
 
     @Test
@@ -497,7 +512,7 @@ class VideoUiTest {
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(webm), "video", null, p -> { }));
-        await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "plays converted");
+        OwnPlayers.playing(viewer, "plays converted");
         FxWait.onFx(() -> {
             viewer.close();
             owner.close();
