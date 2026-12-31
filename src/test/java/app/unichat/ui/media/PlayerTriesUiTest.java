@@ -293,7 +293,7 @@ class PlayerTriesUiTest {
         CountDownLatch chatsDone = new CountDownLatch(1);
         PlayableCopy.convertingWith((video, installing) -> {
             if (video.equals(chatClip)) {
-                chatsDone.await(); // never let finish: its clip let go stops it (JUnit's limit, if not)
+                chatsDone.await(); // never let finish: its clip let go stops it, or the test's end
                 throw new IOException("not to be made");
             }
             return Files.copy(video, copy, StandardCopyOption.REPLACE_EXISTING);

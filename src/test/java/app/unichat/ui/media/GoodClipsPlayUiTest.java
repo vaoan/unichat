@@ -127,9 +127,35 @@ class GoodClipsPlayUiTest {
         try {
             FxWait.until("heard failing, the wait going on", () -> !failed.isEmpty());
             FxWait.onFx(() -> new PlayerTries("test", clip).failed("MEDIA_UNSUPPORTED", "the file", () -> { }, () -> { }));
-            assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("never", () -> false), "given up, the wait ends at once");
+            AtomicInteger looks = new AtomicInteger();
+            assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("looked at twice", () -> looks.incrementAndGet() > 1),
+                    "given up, the wait ends at once"); // and without, at its second look, not JUnit's limit
         } finally {
             FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+    }
+
+    /** Before a run again: fresh players play a good clip, on a platform that plays them. */
+    @Test
+    void thePlatformPlayingAgainIsSeen() {
+        PlatformPlays.again(); // past its limit, it fails saying so
+    }
+
+    /** The fallback is told why, when it comes in place of a new player; not while new players are made. */
+    @Test
+    void theAppGivingUpIsTold() {
+        java.util.List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+        PlayerTries.whenFallingBack(told::add);
+        PlayerTries.waitingWith((wait, then) -> { });
+        try {
+            PlayerTries tries = new PlayerTries("test", Path.of("clip.mp4"));
+            tries.failed("ERROR_MEDIA_INVALID", "the file", () -> { }, () -> { });
+            assertEquals(java.util.List.of(), told, "a new player, no fallback");
+            new PlayerTries("test", Path.of("clip.mp4")).failed("MEDIA_UNSUPPORTED", "the file", () -> { }, () -> { });
+            assertEquals(java.util.List.of("MEDIA_UNSUPPORTED"), told);
+        } finally {
+            PlayerTries.whenFallingBack(w -> { });
+            PlayerTries.waitingWith(PlayerTries.PAUSE);
         }
     }
 

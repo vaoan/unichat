@@ -134,7 +134,7 @@ class StallsUiTest {
             MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
             GoodClipsPlay.Tries.holding();
             logged.clear(); // what the app got past before, and its players' checks
-            FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
+            checkOnce();
             stopped.clear();
             frozen.add(first); // and paused: its time stands still, and it's no stall
             FxWait.onFx(first::pause);
@@ -171,7 +171,7 @@ class StallsUiTest {
             assertEquals(1, checks.size(), "played again with its checks on: the same clock");
             FxWait.onFx(p::pause);
             FxWait.until("paused again", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
-            FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
+            checkOnce();
             assertEquals(0, checks.size(), "paused, its checks stopped");
             FxWait.onFx(() -> MediaPlayers.play(p));
             FxWait.until("its checks started again", () -> checks.size() == 1);
@@ -196,7 +196,12 @@ class StallsUiTest {
 
     /** As many checks as a stall takes, each of every player playing: one standing still is stalled. */
     private void standsStill() throws InterruptedException {
-        for (int i = 0; i <= Stall.CHECKS; i++) FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
+        for (int i = 0; i <= Stall.CHECKS; i++) checkOnce();
+    }
+
+    /** One check of every player whose checks go on; those that say no more stop. */
+    private void checkOnce() throws InterruptedException {
+        FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
     }
 
     private static @org.jspecify.annotations.Nullable MediaPlayer player(Stage viewer) {

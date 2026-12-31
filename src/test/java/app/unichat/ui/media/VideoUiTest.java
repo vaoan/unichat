@@ -58,6 +58,11 @@ class VideoUiTest {
         OwnPlayers.letGo(dir);
     }
 
+    /** An ffmpeg, or the test skipped: CI's Windows has none, and there it's the app's own pinned build, downloaded as the person's is ({@code -Dunichat.downloadTools}). */
+    private static Path ffmpeg() throws java.io.IOException, InterruptedException {
+        return Present.orSkip(Boolean.getBoolean("unichat.downloadTools") ? app.unichat.codec.Ffmpeg.install(p -> { }) : app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+    }
+
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {
         return FxWait.fx(c);
     }
@@ -288,6 +293,36 @@ class VideoUiTest {
         });
     }
 
+    /** A speed carries over to the next video; forgotten, the next plays at normal speed again. */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void theSpeedCarriesOverUntilForgotten() throws Exception {
+        Path clip = mp4();
+        Stage owner = window(fx(StackPane::new));
+        try {
+            Stage first = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+            await(() -> first.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "plays");
+            key(first, javafx.scene.input.KeyCode.PERIOD, ">");
+            FxWait.onFx(first::close);
+            assertEquals(VideoControls.nextRate(1, 1), rateOfANewViewer(owner, clip), 0.001, "carried over");
+            FxWait.onFx(VideoControls::forgetWhatCarriesOver);
+            assertEquals(1, rateOfANewViewer(owner, clip), 0.001, "forgotten");
+        } finally {
+            FxWait.onFx(owner::close);
+        }
+    }
+
+    /** The speed a viewer shown now plays {@code clip} at, once it plays. */
+    private static double rateOfANewViewer(Stage owner, Path clip) throws InterruptedException {
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+        try {
+            await(() -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p && p.getStatus() == MediaPlayer.Status.PLAYING, "plays");
+            return fx(() -> ((MediaPlayer) Present.of(viewer.getProperties().get(VideoViewer.PLAYER))).getRate());
+        } finally {
+            FxWait.onFx(viewer::close);
+        }
+    }
+
     @TestTemplate
     @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
     void repeatingKeepsTheSpeed() throws Exception {
@@ -386,7 +421,7 @@ class VideoUiTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aWebmStickerPlaysConverted() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        Path ffmpeg = ffmpeg();
         Path webm = dir.resolve("sticker.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi",
                 "-i", "testsrc=s=128x128:d=1:r=10,format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", webm.toString())
@@ -486,7 +521,7 @@ class VideoUiTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aVideoJavaFxCantReadIsConvertedAndPlays() throws Exception {
-        Path ffmpeg = Present.orSkip(app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+        Path ffmpeg = ffmpeg();
         Path webm = dir.resolve("video.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
                 "-c:v", "libvpx-vp9", webm.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();

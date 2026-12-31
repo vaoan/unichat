@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  * fails one now and then (ERROR_MEDIA_INVALID, or never ready; about 1 in 10 on CI's runner, whatever the FX thread's
  * COM apartment; the next player of the same file plays it, which {@link PlayerTries} counts on). A run in which it
  * failed one tells nothing of the test's own: its waits end there and then, and it runs again from its
- * {@code @BeforeEach}, {@link #TRIES} times at most. Anything else fails it as ever, and a run that passes passes.
+ * {@code @BeforeEach}, {@link #TRIES} times at most, once the platform plays again ({@link PlatformPlays}). Anything else fails it as ever, and a run that passes passes.
  * Each such test says {@code @TestTemplate} too, as JUnit's own: PMD knows a test by it, not through this.
  */
 @Target(ElementType.METHOD)
@@ -108,8 +108,9 @@ import java.util.stream.Stream;
         }
 
         @Override public void beforeTestExecution(ExtensionContext context) {
-            AtomicReference<@Nullable String> why = new AtomicReference<>();
             ExtensionContext.Store template = template(context);
+            if (template.getOrDefault("run", Integer.class, 0) > 0) PlatformPlays.again(); // a cluster of failures over first
+            AtomicReference<@Nullable String> why = new AtomicReference<>();
             template.put("spoiled", false);
             template.put("run", template.getOrDefault("run", Integer.class, 0) + 1);
             context.getStore(NS).put("why", why);
