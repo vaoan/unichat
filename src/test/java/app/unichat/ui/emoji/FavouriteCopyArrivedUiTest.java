@@ -120,7 +120,7 @@ class FavouriteCopyArrivedUiTest {
             return p;
         });
         try {
-            FxWait.until("one tile fails: its address is another computer's", () -> FxWait.fx(() -> failed(pane)));
+            FxWait.until("one tile fails: its address is another computer's", () -> failed(pane));
             int before = asked.get();
             FxWait.onFx(pane::refresh);
             FxWait.onFx(pane::refresh);
@@ -129,7 +129,7 @@ class FavouriteCopyArrivedUiTest {
             copy.set(png); // the cloud brought their copies
             svc.copiesArrived(java.util.Set.of("one.png", "two.png"));
             // the tiles still show their failure until the news of the copies reaches them: wait for the drawing itself
-            FxWait.until("both drawn from their copies", () -> FxWait.fx(() -> drawn(pane)));
+            FxWait.until("both drawn from their copies", () -> drawn(pane));
         } finally {
             FxWait.onFx(() -> pane.getScene().getWindow().hide());
         }
@@ -164,11 +164,11 @@ class FavouriteCopyArrivedUiTest {
             return (javafx.scene.Parent) p.getContent(); // its row of tiles, drawn or not yet shown
         });
         try {
-            FxWait.until("the favourite is suggested", () -> FxWait.fx(() -> !row.lookupAll(".sticker-tile").isEmpty()));
-            FxWait.until("the suggestion fails: its address is another computer's", () -> FxWait.fx(() -> failed(row)));
+            FxWait.until("the favourite is suggested", () -> !row.lookupAll(".sticker-tile").isEmpty());
+            FxWait.until("the suggestion fails: its address is another computer's", () -> failed(row));
             copy.set(png);
             svc.copiesArrived(java.util.Set.of("one.png"));
-            FxWait.until("drawn from its copy", () -> FxWait.fx(() -> drawnOne(row)));
+            FxWait.until("drawn from its copy", () -> drawnOne(row));
         } finally {
             FxWait.onFx(() -> row.getScene().getWindow().hide());
         }

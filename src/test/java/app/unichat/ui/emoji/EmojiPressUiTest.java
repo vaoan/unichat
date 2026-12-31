@@ -7,15 +7,14 @@ import app.unichat.service.MockChatService;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,8 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EmojiPressUiTest {
     @TempDir Path dir;
     private final List<String> picked = new CopyOnWriteArrayList<>();
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage shown;
     private @Nullable MediaLibrary library;
     private @Nullable Picks picks;
 
@@ -53,30 +51,16 @@ class EmojiPressUiTest {
     }
 
     private <T extends Parent> T shown(T root, double width, double height) throws InterruptedException {
-        FxWait.onFx(() -> {
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(root, width, height));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            stage = s;
-        });
-        FxWait.settled();
-        person = new Person();
+        shown = PersonStage.show(root, width, height);
         return root;
     }
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> { if (stage != null) stage.close(); });
-        }
+        if (shown != null) shown.close();
     }
 
-    private Person p() { return Present.of(person); }
+    private Person p() { return Present.of(shown).person; }
 
     private EmojiGrid grid() throws InterruptedException {
         EmojiGrid g = shown(FxWait.fx(() -> new EmojiGrid(Present.of(picks), Picks.EmojiMode.PLAIN, picked::add, t -> { })), 340, 500);
@@ -137,6 +121,20 @@ class EmojiPressUiTest {
         p().keys(KeyCode.RIGHT);
         p().keys(KeyCode.SPACE);
         assertEquals(List.of(start, right), picked, "and Space");
+    }
+
+    /** Enter or Space held on an emoji picks it once: the key's repeated presses while it's down pick nothing more. */
+    @Test
+    @Covers("key:CHOOSE")
+    void aChooseKeyHeldDownPicksOnce() throws Exception {
+        EmojiGrid g = grid();
+        p().press(g.searchField());
+        p().keys(KeyCode.DOWN);
+        String first = FxWait.fx(() -> emojiOf(focused(g)));
+        p().hold(KeyCode.ENTER, 3);
+        assertEquals(List.of(first), picked, "Enter held: once");
+        p().hold(KeyCode.SPACE, 3);
+        assertEquals(List.of(first, first), picked, "Space held: once, again after it was let go");
     }
 
     /** Typed in the search, Enter takes the first found. */

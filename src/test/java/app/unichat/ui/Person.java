@@ -223,6 +223,15 @@ public final class Person {
         FxWait.settled();
     }
 
+    /** {@code key} held down: pressed, its press repeated {@code repeats} times as a held key does, then let go. */
+    public void hold(KeyCode key, int repeats) throws InterruptedException {
+        act(() -> {
+            for (int i = 0; i <= repeats; i++) robot.keyPress(key);
+            robot.keyRelease(key);
+        });
+        FxWait.settled();
+    }
+
     /**
      * The shortcut key with {@code more}: ⌘ on a Mac, Ctrl elsewhere, the one key alone (with both, Linux's Ctrl+F has
      * a Meta it doesn't take). The headless robot's ⌘ is {@code COMMAND}: its {@code META} sets no modifier at all.

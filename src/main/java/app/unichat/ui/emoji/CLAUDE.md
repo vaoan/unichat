@@ -14,6 +14,7 @@ Emoji, reactions and the media library's palettes, drawn from the core's `api/Pi
 
 ## Lessons
 - The emoji list's buttons read only the core's moves: Enter, the core's CHOOSE in a list (`service/PartKeys`), did nothing on an emoji (a JavaFX button fires on Space alone). Every key a part's zone binds is handled there, CHOOSE too (`EmojiPressUiTest.theArrowsMoveThroughTheEmojiAndEnterPicks`, pressed with the robot).
+- That CHOOSE filter fired on every `KEY_PRESSED`, and a held key repeats its press: holding Enter put the emoji in again and again. A key picks at its first press until its `KEY_RELEASED` (or the button's focus changes, when it's let go elsewhere) (`EmojiPressUiTest.aChooseKeyHeldDownPicksOnce`, `Person.hold`).
 - `StickerSearchUiTest` drew its stickers from local files, which the core rightly stopped sending (`WindowPicks.kept`: a sticker only from the server), and went red unseen because the area's UI tests weren't run after that core change. A test's stickers are `mxc://` ones; after a change to what the core sends, run every UI test that sends it.
 - JavaFX 21 rendered emoji monochrome → JavaFX 23+, with emoji font families forced on emoji-only controls.
 - A set's name showed "otro_set" as "otroset": a Button parses `_` as its shortcut mark. Text that comes from a network (names, titles) goes in a control with `setMnemonicParsing(false)`.
