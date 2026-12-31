@@ -225,13 +225,14 @@ class WireDeadlineTest {
      * A core whose first call's connection dies unanswered (it closes, as one the core dropped while idle: "header parser
      * received no bytes"), and which answers the rest: its events are only "ready".
      */
-    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "a fake core on 127.0.0.1, plain HTTP as the link speaks")
     private static final class DeadFirst implements AutoCloseable {
         final AtomicInteger calls = new AtomicInteger();
-        private final ServerSocket socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        private final ServerSocket socket;
         private final List<Socket> open = new CopyOnWriteArrayList<>();
 
+        @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "a fake core on 127.0.0.1, plain HTTP as the link speaks")
         DeadFirst() throws IOException {
+            socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
             Thread accept = new Thread(() -> {
                 while (!socket.isClosed()) {
                     try {
