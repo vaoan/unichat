@@ -71,10 +71,11 @@ final class PartKeys {
         b.add(in(Zone.VIDEO, KeyAction.CLOSE, "Esc"));
         b.add(refuses(Zone.VIDEO, Flag.ON_BUTTON, KeyAction.PLAY_PAUSE, "Space")); // a focused button keeps Space
         b.add(in(Zone.VIDEO, KeyAction.PLAY_PAUSE, letter("K")));
-        b.add(refuses(Zone.VIDEO, Flag.ON_SLIDER, KeyAction.SEEK_BACK, "Left")); // a focused slider keeps the arrows
+        // A focused (horizontal) slider keeps ← and →; its ↑ and ↓ only move the focus, so they stay the player's.
+        b.add(refuses(Zone.VIDEO, Flag.ON_SLIDER, KeyAction.SEEK_BACK, "Left"));
         b.add(refuses(Zone.VIDEO, Flag.ON_SLIDER, KeyAction.SEEK_FORWARD, "Right"));
-        b.add(refuses(Zone.VIDEO, Flag.ON_SLIDER, KeyAction.LOUDER, "Up"));
-        b.add(refuses(Zone.VIDEO, Flag.ON_SLIDER, KeyAction.QUIETER, "Down"));
+        b.add(in(Zone.VIDEO, KeyAction.LOUDER, "Up"));
+        b.add(in(Zone.VIDEO, KeyAction.QUIETER, "Down"));
         b.add(in(Zone.VIDEO, KeyAction.SKIP_BACK, letter("J")));
         b.add(in(Zone.VIDEO, KeyAction.SKIP_FORWARD, letter("L")));
         b.add(in(Zone.VIDEO, KeyAction.MUTE, letter("M")));

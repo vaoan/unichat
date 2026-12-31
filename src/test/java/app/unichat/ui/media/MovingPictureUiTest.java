@@ -302,11 +302,14 @@ class MovingPictureUiTest {
                     && p.getStatus() == MediaPlayer.Status.PLAYING);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             VideoControls firstBar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
+            // What was said before is the players' own (on Windows one may fail at once and be made again): this end's comes after.
+            int before = logged.size();
             FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
             FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
                     && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
             assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
-            assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("ended early"), logged.toString());
+            String said = logged.get(before);
+            assertTrue(said.contains("video viewer") && said.contains("ended early"), logged.toString());
             assertTrue(FxWait.fx(() -> viewer.getScene().getRoot().lookup(".video-replay") == null), "no \"watch again\" for an early end");
             assertFalse(FxWait.fx(firstBar::listening), "the first player's bar no longer follows the window");
         } finally {

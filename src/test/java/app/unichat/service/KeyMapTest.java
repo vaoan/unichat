@@ -203,6 +203,8 @@ class KeyMapTest {
         assertEquals(KeyAction.PLAY_PAUSE, on("K", Zone.VIDEO, Flag.ON_BUTTON));
         assertEquals(KeyAction.SEEK_BACK, on("Left", Zone.VIDEO));
         assertEquals(KeyAction.NONE, on("Left", Zone.VIDEO, Flag.ON_SLIDER), "a focused slider keeps the arrows");
+        assertEquals(KeyAction.LOUDER, on("Up", Zone.VIDEO, Flag.ON_SLIDER), "a horizontal slider's ↑ only moves the focus: still louder");
+        assertEquals(KeyAction.QUIETER, on("Down", Zone.VIDEO, Flag.ON_SLIDER));
         assertEquals(KeyAction.SEEK_FORWARD, on("Right", Zone.VIDEO, Flag.ON_BUTTON));
         assertEquals(List.of(KeyAction.LOUDER, KeyAction.QUIETER, KeyAction.SKIP_BACK, KeyAction.SKIP_FORWARD, KeyAction.MUTE, KeyAction.FULL_SCREEN),
                 List.of("Up", "Down", "J", "L", "M", "F").stream().map(k -> on(k, Zone.VIDEO)).toList());
