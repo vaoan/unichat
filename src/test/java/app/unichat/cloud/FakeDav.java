@@ -60,7 +60,7 @@ final class FakeDav implements AutoCloseable {
     final Set<String> failAfterOnce = ConcurrentHashMap.newKeySet();
     private final HttpServer server;
     /** Requests that offered to move to HTTP/2 (refused): none, as WebDav builds them (support/Requests.to). */
-    final java.util.concurrent.atomic.AtomicInteger upgradesOffered = new java.util.concurrent.atomic.AtomicInteger();
+    final AtomicInteger upgradesOffered = new AtomicInteger();
     private final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "fake-dav");
         t.setDaemon(true);
