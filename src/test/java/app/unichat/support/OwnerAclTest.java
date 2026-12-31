@@ -62,6 +62,20 @@ class OwnerAclTest {
         assertEquals(List.of(p), dacl.protectedOnes, "its entry, but its folder's could come back: protected again");
     }
 
+    /** Something inside that couldn't be changed: no failure, the folder not taken as done, and not walked again this run. */
+    @Test
+    void aFolderPartlyRestrictedIsWalkedOnceARun() throws IOException {
+        UserPrincipal ana = () -> "PORTATIL\\ana";
+        MemoryAcl view = new MemoryAcl(List.of());
+        MemoryDacl dacl = new MemoryDacl(view, ana);
+        dacl.refused = 1;
+        Path p = dir.resolve("texts-" + System.nanoTime());
+        OwnerAcl.restrict(view, ana, dacl, p, true, true);
+        assertFalse(OwnerAcl.alone(view, ana, dacl, p, true), "not done: tried again next run");
+        OwnerAcl.restrict(view, ana, dacl, p, true, true);
+        assertEquals(1, dacl.walks, "once a run: every save would walk it");
+    }
+
     /** Asked of a path with no ACL (POSIX), it says so rather than leave it as it was without a word. */
     @Test
     void aPathWithoutAnAclIsAnError() throws IOException {
@@ -93,6 +107,8 @@ class OwnerAclTest {
     /** Windows' calls in memory: the entry set on {@code view}, and what was protected (forgotten when cleared). */
     private static final class MemoryDacl implements OwnerAcl.Dacl {
         final List<Path> protectedOnes = new java.util.ArrayList<>();
+        int refused;
+        int walks;
         private final MemoryAcl view;
         private final UserPrincipal who;
 
@@ -102,10 +118,13 @@ class OwnerAclTest {
         }
 
         @Override public boolean kept(Path p) { return protectedOnes.contains(p); }
+
         @Override
-        public void only(Path p, boolean folder, boolean passOn) {
-            view.setAcl(List.of(OwnerAcl.entry(who, folder)));
+        public int only(Path p, boolean folder, boolean passOn) {
+            view.setAcl(List.of(OwnerAcl.entry(who, refused == 0 && folder)));
             protectedOnes.add(p);
+            if (passOn) walks++;
+            return refused;
         }
     }
 

@@ -22,7 +22,6 @@ import java.util.ServiceLoader;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -46,12 +45,24 @@ class WindowsDaclTest {
         assertTrue(WindowsDacl.within("\\\\?\\d:\\x", "\\\\?\\d:\\"), "a drive's root");
     }
 
-    /** The folder OwnerAcl asked about is the one the handle is on: Windows' long and share forms, case aside. */
+    /** A drive letter that's another name for a folder (subst, a mapped share): restricted there as anywhere. */
     @Test
-    void aHandlesRealPathIsTheFoldersOwnOrAnothers() {
-        assertTrue(WindowsDacl.same("\\\\?\\d:\\a\\data", Path.of("D:\\a\\Data")));
-        assertTrue(WindowsDacl.same("\\\\?\\unc\\server\\share\\data", Path.of("\\\\server\\share\\data")));
-        assertFalse(WindowsDacl.same("\\\\?\\c:\\users\\ana", Path.of("D:\\a\\data")), "where a junction swapped in leads");
+    void aFolderOnASubstDriveIsRestricted() throws Exception {
+        assumeTrue(OwnerAcl.applies(dir), "ACLs without POSIX modes: Windows");
+        char letter = 'Z';
+        while (letter > 'H' && Files.exists(Path.of(letter + ":\\"))) letter--;
+        String drive = letter + ":";
+        run("subst", drive, dir.toString());
+        try {
+            Path folder = Files.createDirectories(Path.of(drive + "\\data"));
+            Files.writeString(folder.resolve("old.txt"), "");
+            OwnerAcl.restrict(folder, true);
+            OwnerOnly.folder(folder);
+            app.unichat.support.SafeFile.at(folder.resolve("secrets.properties")).ownerOnly().write("k=v".getBytes(StandardCharsets.UTF_8));
+            OwnerOnly.file(folder.resolve("secrets.properties"));
+        } finally {
+            run("subst", drive, "/D");
+        }
     }
 
     /** A junction in the folder (anyone may make one) is neither changed nor entered: what it leads to keeps its entries. */
@@ -71,7 +82,7 @@ class WindowsDaclTest {
         assertFalse(new WindowsDacl().kept(outside));
     }
 
-    /** Something the folder holds that this account can't change: said, and the folder tried again next time. */
+    /** Something the folder holds that this account can't change: said, and the folder tried again next run. */
     @Test
     void aFolderHoldingWhatItCantChangeIsTriedAgain() throws Exception {
         assumeTrue(OwnerAcl.applies(dir), "ACLs without POSIX modes: Windows");
@@ -81,22 +92,24 @@ class WindowsDaclTest {
         UserPrincipal ownerRights = dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName("OWNER RIGHTS");
         Objects.requireNonNull(Files.getFileAttributeView(stuck, AclFileAttributeView.class)).setAcl(List.of(AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW).setPrincipal(ownerRights).setPermissions(AclEntryPermission.READ_DATA).build()));
-        IOException said = assertThrows(IOException.class, () -> OwnerAcl.restrict(folder, true));
-        assertTrue(String.valueOf(said.getMessage()).startsWith("1 of what data holds"), said.getMessage());
+        OwnerAcl.restrict(folder, true); // said, never a save's failure
         assertTrue(OwnerAcl.keptFromFolder(folder), "the folder's own entries are its owner's alone already");
-        assertFalse(OwnerAcl.alone(folder, true), "but not taken as done");
+        assertFalse(OwnerAcl.alone(folder, true), "but not taken as done: tried again next run");
         Files.delete(stuck);
-        OwnerAcl.restrict(folder, true);
-        OwnerOnly.folder(folder);
+        OwnerOnly.tookItsFolders(folder);
     }
 
     private static List<AclEntry> acl(Path p) throws IOException {
         return Objects.requireNonNull(Files.getFileAttributeView(p, AclFileAttributeView.class)).getAcl();
     }
 
-    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "cmd's mklink on the test's own temp folders, as a list")
     private static void junction(Path link, Path target) throws IOException, InterruptedException {
-        Process p = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString()).redirectErrorStream(true).start();
+        run("cmd", "/c", "mklink", "/J", link.toString(), target.toString());
+    }
+
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "Windows' own tools on the test's own temp folders, as a list")
+    private static void run(String... command) throws IOException, InterruptedException {
+        Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
         p.getOutputStream().close();
         String said = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertEquals(0, p.waitFor(), said);

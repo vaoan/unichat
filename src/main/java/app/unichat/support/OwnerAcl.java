@@ -15,6 +15,8 @@ import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Owner-only where a file has an ACL and no POSIX mode (Windows): one entry, allowing everything to this account alone,
@@ -34,12 +36,15 @@ public final class OwnerAcl {
 
         /**
          * {@code p} with {@code OwnerAcl.entry} alone, protected, set on the thing itself (never through a link at its name); a
-         * folder's given first to everything it holds when {@code passOn}.
+         * folder's given first to everything it holds when {@code passOn}; how many of those couldn't be (the folder then
+         * isn't {@code alone}: tried again next run).
          */
-        void only(Path p, boolean folder, boolean passOn) throws IOException;
+        int only(Path p, boolean folder, boolean passOn) throws IOException;
     }
 
     private static volatile @Nullable UserPrincipal me;
+    /** Folders with something inside that couldn't be changed this run: not walked again until the next. */
+    private static final Set<Path> PARTLY = ConcurrentHashMap.newKeySet();
 
     private OwnerAcl() {}
 
@@ -68,8 +73,10 @@ public final class OwnerAcl {
     public static boolean keptFromFolder(Path p) throws IOException { return windows().kept(p); }
 
     static void restrict(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder, boolean passOn) throws IOException {
-        if (alone(view, who, dacl, p, folder)) return; // a folder's is passed on once, not at every write
-        dacl.only(p, folder, passOn); // not Java's setAcl: by name, unprotected (a folder above's entries would come back)
+        if (PARTLY.contains(p) || alone(view, who, dacl, p, folder)) return; // a folder's is passed on once, not at every write
+        int refused = dacl.only(p, folder, passOn); // not Java's setAcl: by name, unprotected (a folder above's would come back)
+        // what's inside only guards more: said once a run, never a save's failure (a file an old profile still owns)
+        if (refused > 0 && PARTLY.add(p)) System.err.println(refused + " of what " + p.getFileName() + " holds couldn't be kept to its owner alone");
     }
 
     static boolean alone(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder) throws IOException {

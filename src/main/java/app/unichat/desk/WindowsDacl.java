@@ -43,8 +43,7 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
     private static final int LINKS_OFFSET = 40;
     private static final int FILE_ATTRIBUTE_TAG_INFO = 9;
     private static final int ATTRIBUTE_TAG_BYTES = 8;
-    private static final int IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003;
-    private static final int IO_REPARSE_TAG_SYMLINK = 0xA000000C;
+    private static final int NAME_SURROGATE = 0x20000000; // IsReparseTagNameSurrogate
     private static final int ERROR_FILE_NOT_FOUND = 2;
     private static final int ERROR_PATH_NOT_FOUND = 3;
     private static final int PATH_CHARS = 32_768;
@@ -67,18 +66,20 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
      * folder's passes it on to what's made in it and, with {@code passOn}, is given first to everything it holds, so the
      * folder is last. Java's setAcl changed it by name (a junction swapped in led elsewhere) and passed nothing on to
      * what a folder held, neither did SetNamedSecurityInfoW nor TreeSetNamedSecurityInfoW (2026-12-31): each thing is
-     * given its entry itself, on a handle. A folder whose contents weren't all its owner's alone keeps the entry without
-     * passing it on (not taken as done: tried again next time), and says so.
+     * given its entry itself, on a handle. A folder whose contents weren't all made its owner's alone keeps the entry
+     * without passing it on (not taken as done: tried again next run); how many weren't is returned.
      */
     @Override
-    public void only(Path p, boolean folder, boolean passOn) throws IOException {
+    public int only(Path p, boolean folder, boolean passOn) throws IOException {
         try (Handle root = Handle.open(p); Sid me = Sid.mine(); Memory file = me.acl(0); Memory inherited = me.acl(INHERITED)) {
             if (root == null) throw new NoSuchFileException(p.toString());
-            // OwnerAcl passes its real path: one that's a link now, or leads elsewhere, was swapped since.
-            if (root.link() || !same(root.realPath(), p)) throw new IOException("not the folder it was a moment ago: " + p);
+            // OwnerAcl passes its real path: a link there now was swapped in since. The handle's own real path is the
+            // folder's, not compared with p's text (a mapped or subst drive's letter is another name for it); the path's
+            // folders above are the person's choice: whoever could swap one could have Unichat write anything there.
+            if (root.link()) throw new IOException("a link, not restricted: " + p);
             int failed = passOn ? passOn(p, root.realPath(), file, inherited) : 0;
             root.protect(folder && failed == 0 ? inherited : file);
-            if (failed > 0) throw new IOException(failed + " of what " + p.getFileName() + " holds couldn't be made its owner's alone");
+            return failed;
         }
     }
 
@@ -92,7 +93,7 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
 
             @Override
             public FileVisitResult visitFile(Path f, BasicFileAttributes a) {
-                var _ = restrict(f, inside, a.isDirectory() ? inherited : file, failed); // a junction is a directory to Java
+                var _ = restrict(f, inside, a.isDirectory() ? inherited : file, failed);
                 return FileVisitResult.CONTINUE;
             }
 
@@ -124,13 +125,6 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
     static boolean within(String real, String inside) {
         String folder = inside.endsWith("\\") ? inside : inside + "\\";
         return real.length() > folder.length() && real.regionMatches(true, 0, folder, 0, folder.length());
-    }
-
-    /** Whether Windows' real path of a handle ({@code \\?\C:\...}, {@code \\?\UNC\server\...}) is {@code p}'s. */
-    static boolean same(String real, Path p) {
-        String plain = real.regionMatches(true, 0, "\\\\?\\unc\\", 0, 8) ? "\\\\" + real.substring(8)
-                : real.startsWith("\\\\?\\") ? real.substring(4) : real;
-        return plain.equalsIgnoreCase(p.toString());
     }
 
     /** This program's account's SID, from its token; freed when closed. */
@@ -184,15 +178,14 @@ public final class WindowsDacl implements OwnerAcl.Dacl {
             return new Handle(h, p);
         }
 
-        /** A symbolic link or a junction (a OneDrive placeholder is a reparse point too, but the thing itself). */
+        /** A link of any kind: symlink, junction (a OneDrive placeholder is a reparse point too, but the thing itself). */
         boolean link() throws IOException {
             if ((information().getInt(0) & FILE_ATTRIBUTE_REPARSE_POINT) == 0) return false;
             try (Memory tag = new Memory(ATTRIBUTE_TAG_BYTES)) {
                 if (!Kernel32.LIB.GetFileInformationByHandleEx(h, FILE_ATTRIBUTE_TAG_INFO, tag, ATTRIBUTE_TAG_BYTES)) {
                     throw new IOException("GetFileInformationByHandleEx " + Native.getLastError() + " on " + p);
                 }
-                int kind = tag.getInt(4);
-                return kind == IO_REPARSE_TAG_SYMLINK || kind == IO_REPARSE_TAG_MOUNT_POINT;
+                return (tag.getInt(4) & NAME_SURROGATE) != 0; // a name for something elsewhere: symlink, junction, WSL's
             }
         }
 
