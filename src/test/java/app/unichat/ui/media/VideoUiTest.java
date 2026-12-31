@@ -115,7 +115,8 @@ class VideoUiTest {
 
         fx(() -> root.getChildren().remove(video[0]));
         await(() -> video[0].player() == null, "released");
-        assertEquals(MediaPlayer.Status.DISPOSED, player.getStatus());
+        // Disposed once it's heard stopped, on a thread of its own: waited for, not looked at (Linux, CI: still STOPPED).
+        await(() -> player.getStatus() == MediaPlayer.Status.DISPOSED, "disposed");
         FxWait.onFx(stage::close);
     }
 
