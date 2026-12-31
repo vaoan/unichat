@@ -94,7 +94,7 @@ class HoverBarPressUiTest {
         Person.accessible(reply);
         w().person.press(reply);
         assertEquals(Rows.replying(m), Rows.banner(w()));
-        assertTrue(FxWait.fx(() -> Rows.box(w()).isFocused()), "the box has the keyboard to write the answer");
+        assertTrue(FxWait.fx(Rows.box(w())::isFocused), "the box has the keyboard to write the answer");
     }
 
     @Test
@@ -137,7 +137,7 @@ class HoverBarPressUiTest {
     @Covers("timeline/MessageActionsUi.java:b")
     void aReactionsPillTakesMineAwayOrPutsItOn() throws Exception {
         Message photo = Rows.newest(w(), CHAT, x -> !x.reactions().isEmpty());
-        Node pill = FxWait.fx(() -> Present.of(Rows.show(w(), photo).lookup(".reaction-pill")));
+        Node pill = Rows.in(w(), photo, ".reaction-pill");
         Person.accessible(pill);
         String emoji = photo.reactions().keySet().iterator().next();
         w().person.press(pill);
