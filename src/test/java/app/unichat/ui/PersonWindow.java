@@ -43,6 +43,11 @@ public final class PersonWindow {
 
     /** The window over {@code svc} (a test's own, to see what the core is told) with {@code chatId} open ("" for none). */
     public static PersonWindow open(MockChatService svc, String chatId) throws InterruptedException {
+        return open(svc, chatId, () -> { });
+    }
+
+    /** The same, {@code onLogout} hearing the window's "Log out". */
+    public static PersonWindow open(MockChatService svc, String chatId, Runnable onLogout) throws InterruptedException {
         toolkit();
         svc.noAutoReplies();
         CountDownLatch open = new CountDownLatch(1);
@@ -50,7 +55,7 @@ public final class PersonWindow {
         Object[] made = FxWait.fx(() -> {
             Stage st = new Stage();
             st.setOpacity(0);
-            MainView v = new MainView(svc, st, () -> { }, links::add);
+            MainView v = new MainView(svc, st, onLogout, links::add);
             st.setScene(new Scene(v, 1000, 700));
             st.setX(0);
             st.setY(100);

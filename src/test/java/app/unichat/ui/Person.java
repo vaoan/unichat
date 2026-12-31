@@ -71,6 +71,14 @@ public final class Person {
         FxWait.settled();
     }
 
+    /** The main button pressed and let go wherever the pointer is (a spot beside what's there, as on a dimmed screen). */
+    public void pressHere() throws InterruptedException {
+        act(() -> robot.mousePress(MouseButton.PRIMARY));
+        FxWait.settled();
+        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
     /** {@code n} pressed twice in a row, as a double click. */
     public void doublePress(Node n) throws InterruptedException {
         hover(n);
@@ -234,8 +242,44 @@ public final class Person {
     }
 
     private Opened opened(Node owner, List<Window> before) throws InterruptedException {
-        FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
-        return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner))), before);
+        FxWait.until("something opens from " + owner, () -> openedBy(owner, before) != null);
+        return new Opened(owner, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
+    }
+
+    /**
+     * What {@code owner} opened: a popup it owns, else the one popup that wasn't showing {@code before} (a row's menu is
+     * anchored to its list, which outlives the row: it's still what pressing the row opened).
+     */
+    private static @Nullable PopupWindow openedBy(Node owner, List<Window> before) {
+        PopupWindow own = popupOf(owner);
+        if (own != null) return own;
+        for (Window w : Window.getWindows()) {
+            if (w instanceof PopupWindow p && !(w instanceof Tooltip) && p.isShowing() && !before.contains(w)) return p;
+        }
+        return null;
+    }
+
+    /**
+     * The menu key, as the system delivers it: a context menu asked for from the keyboard, to what has the keyboard. The
+     * headless platform's robot sends none for any key (Windows sends it for the menu key, macOS and Linux for Shift+F10),
+     * so it's delivered here as the platform would, to the scene's focus owner.
+     */
+    public void menuKey(Node inScene) throws InterruptedException {
+        act(() -> {
+            javafx.scene.Scene scene = inScene.getScene();
+            Node target = scene.getFocusOwner() != null ? scene.getFocusOwner() : scene.getRoot();
+            Bounds b = target.localToScreen(target.getBoundsInLocal());
+            javafx.event.Event.fireEvent(target, new javafx.scene.input.ContextMenuEvent(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
+                    b.getWidth() / 2, b.getHeight() / 2, b.getCenterX(), b.getCenterY(), true, null));
+        });
+        FxWait.settled();
+    }
+
+    /** The menu key on {@code focused}, and what it opens. */
+    public Opened opensByMenuKey(Node focused) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        menuKey(focused);
+        return opened(focused, before);
     }
 
     /**
@@ -302,6 +346,11 @@ public final class Person {
 
         /** Its item {@code text} (a menu's), pressed with the pointer: the menu closes as a click closes it. */
         public void choose(String text) throws InterruptedException {
+            press(item(text));
+        }
+
+        /** Its item {@code text}'s node, as drawn. */
+        public Node item(String text) throws InterruptedException {
             @Nullable Node item = FxWait.<@Nullable Node, RuntimeException>fx(() -> {
                 for (Node n : popup.getScene().getRoot().lookupAll(".menu-item")) {
                     if (n.getProperties().get(MenuItem.class) instanceof MenuItem mi && text.equals(mi.getText())) return n;
@@ -309,7 +358,16 @@ public final class Person {
                 return null;
             });
             if (item == null) throw new AssertionError("no item \"" + text + "\" in " + FxWait.fx(this::texts));
-            press(item);
+            return item;
+        }
+
+        /** Its submenu {@code text}, opened as a person does, the pointer resting on it: closed with it. */
+        public Opened submenu(String text) throws InterruptedException {
+            Node item = item(text);
+            List<Window> open = FxWait.fx(Person::showing);
+            hover(item);
+            FxWait.until("the submenu " + text + " opens", () -> openedBy(item, open) != null);
+            return new Opened(item, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(item, open))), before);
         }
 
         /** The texts of its items, if it's a menu. */

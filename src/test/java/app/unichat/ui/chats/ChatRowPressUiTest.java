@@ -1,0 +1,89 @@
+package app.unichat.ui.chats;
+
+import app.unichat.Present;
+import app.unichat.service.MockChatService;
+import app.unichat.support.I18n;
+import app.unichat.ui.Covers;
+import app.unichat.ui.FxWait;
+import app.unichat.ui.Person;
+import app.unichat.ui.PersonWindow;
+import javafx.scene.Node;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A row of the chat list, pressed as a person does: it opens its chat; the other button, or the menu key, its menu. */
+@EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
+class ChatRowPressUiTest {
+    static final String ANDRES = "!andres:demo";
+
+    private @Nullable PersonWindow w;
+
+    @AfterEach
+    void close() throws Exception {
+        if (w != null) w.close();
+    }
+
+    private PersonWindow open(MockChatService svc, String chat) throws InterruptedException {
+        w = PersonWindow.open(svc, chat);
+        return w;
+    }
+
+    @Test
+    @Covers("chats/ChatRowCell.java:setOnMouseClicked")
+    void aRowPressedOpensItsChat() throws Exception {
+        PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
+        Node andres = ChatsPress.row(pw, ".chat-list", ANDRES);
+        Person.accessible(andres);
+        pw.person.press(andres);
+        FxWait.until("Andrés's chat opens", () -> ANDRES.equals(pw.view.currentChatId()));
+        assertTrue(FxWait.fx(() -> andres.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("current"))),
+                "its row is the current one");
+    }
+
+    @Test
+    @Covers({"chats/ChatRowCell.java:setOnContextMenuRequested", "chats/ChatMenus.java:m"})
+    void aRowsMenuStaysWhileThePointerGoesToItAndItsItemDoesWhatItSays() throws Exception {
+        MockChatService svc = new MockChatService();
+        PersonWindow pw = open(svc, PersonWindow.FAMILY);
+        Node andres = ChatsPress.row(pw, ".chat-list", ANDRES);
+        pw.person.opensByRightPress(andres).staysWhilePointerLeaves().dismiss();
+        boolean was = Present.of(svc.chat(ANDRES)).pinned();
+        Person.Opened menu = pw.person.opensByRightPress(ChatsPress.row(pw, ".chat-list", ANDRES));
+        menu.staysWhilePointerLeaves();
+        menu.choose(I18n.t(was ? "chatMenu.unpin" : "chatMenu.pin"));
+        menu.closed();
+        FxWait.until("the core pinned it", () -> Present.of(svc.chat(ANDRES)).pinned() != was);
+    }
+
+    @Test
+    @Covers("chats/ChatMenus.java:tick")
+    void aFoldersTickInARowsMenuPutsTheChatInIt() throws Exception {
+        MockChatService svc = new MockChatService();
+        String work = svc.createFolder("Trabajo");
+        PersonWindow pw = open(svc, PersonWindow.FAMILY);
+        Person.Opened menu = pw.person.opensByRightPress(ChatsPress.row(pw, ".chat-list", ANDRES));
+        Person.Opened folders = menu.submenu(I18n.t("chatMenu.folders"));
+        folders.choose("Trabajo");
+        menu.closed();
+        FxWait.until("the chat is in the folder", () -> svc.folders().stream().filter(f -> f.id().equals(work)).findFirst().orElseThrow()
+                .chatKeys().contains(Present.of(svc.chat(ANDRES)).prefKey()));
+    }
+
+    @Test
+    @Covers("chats/ChatMenus.java:list.setOnContextMenuRequested")
+    void theMenuKeyOnTheListOpensTheSelectedRowsMenu() throws Exception {
+        PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
+        Node list = pw.find(".chat-list");
+        pw.person.shortcut(javafx.scene.input.KeyCode.F); // the search, then Down: the keyboard on the list's first row
+        pw.person.keys(javafx.scene.input.KeyCode.DOWN);
+        FxWait.until("the list has the keyboard", list::isFocused);
+        Person.Opened menu = pw.person.opensByMenuKey(list);
+        assertTrue(FxWait.fx(menu::texts).contains(I18n.t("chatMenu.archive")) || FxWait.fx(menu::texts).contains(I18n.t("chatMenu.unarchive")),
+                "the row's own menu: " + FxWait.fx(menu::texts));
+        menu.staysWhilePointerLeaves().dismiss();
+    }
+}
