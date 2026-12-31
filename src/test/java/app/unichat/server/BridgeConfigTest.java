@@ -57,6 +57,7 @@ class BridgeConfigTest {
     }
 
     @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void megabridgeGetsSqliteBackfillAndDoublePuppet() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(V2), settings("signal"));
         assertEquals("http://127.0.0.1:8008", c.at("/homeserver/address").asText());
@@ -69,7 +70,7 @@ class BridgeConfigTest {
         assertEquals("signal_{{.}}", c.at("/appservice/username_template").asText());
         assertEquals("!signal", c.at("/bridge/command_prefix").asText());
         assertEquals("sqlite3-fk-wal", c.at("/database/type").asText());
-        assertEquals("file:/data/signal/signal.db?_txlock=immediate", c.at("/database/uri").asText());
+        assertEquals(sqlite("/data/signal/signal.db"), c.at("/database/uri").asText());
         assertEquals("admin", c.at("/bridge/permissions").get("@yo:localhost").asText());
         assertEquals("user", c.at("/bridge/permissions/localhost").asText());
         assertEquals("relay", c.at("/bridge/permissions").get("*").asText());
@@ -223,10 +224,11 @@ class BridgeConfigTest {
     }
 
     @Test
+    @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void legacyLayoutForDiscord() throws Exception {
         ObjectNode c = BridgeConfig.apply(BridgeConfig.read(LEGACY), settings("discord"));
         assertEquals("sqlite3-fk-wal", c.at("/appservice/database/type").asText());
-        assertEquals("file:/data/discord/discord.db?_txlock=immediate", c.at("/appservice/database/uri").asText());
+        assertEquals(sqlite("/data/discord/discord.db"), c.at("/appservice/database/uri").asText());
         assertEquals("discord_{{.}}", c.at("/bridge/username_template").asText());
         assertEquals("as_token:dp-token", c.at("/bridge/login_shared_secret_map/localhost").asText());
         assertEquals(50, c.at("/bridge/backfill/forward_limits/initial/dm").asInt());
@@ -248,14 +250,36 @@ class BridgeConfigTest {
     @Test
     @SuppressFBWarnings(value = "DMI_HARDCODED_ABSOLUTE_FILENAME", justification = "a fixed path the test passes in as input; nothing is read or written there")
     void homeserverConfigIsLocalOnlyWithTokenRegistration() {
-        String toml = HomeserverConfig.toml(Path.of("/srv/u"), 8008, "localhost", "tok\"en");
+        String toml = HomeserverConfig.toml(Path.of("/srv/u"), 8008, "localhost", "tok\"en\\x");
         assertTrue(toml.contains("server_name = \"localhost\""));
         assertTrue(toml.contains("address = [\"127.0.0.1\"]"));
         assertTrue(toml.contains("allow_federation = false"));
         assertTrue(toml.contains("dns_servers = [\"1.1.1.1\", \"9.9.9.9\"]"), "never reads /etc/resolv.conf");
-        assertTrue(toml.contains("registration_token = \"tok\\\"en\""), toml);
-        assertTrue(toml.contains("appservice_dir = \"/srv/u/appservices\""));
-        assertTrue(toml.contains("database_path = \"/srv/u/tuwunel/db\""));
+        assertTrue(toml.contains("registration_token = \"tok\\\"en\\\\x\""), "a quote and a backslash (Windows' paths) escaped: " + toml);
+        assertEquals(Path.of("/srv/u", "appservices"), Path.of(tomlString(toml, "appservice_dir")));
+        assertEquals(Path.of("/srv/u", "tuwunel", "db"), Path.of(tomlString(toml, "database_path")));
+    }
+
+    /**
+     * The SQLite URI of the database at {@code path}, as this system writes the path: on Windows its separators are
+     * backslashes ({@code file:\data\signal\signal.db}), which SQLite's URIs take as they are.
+     */
+    private static String sqlite(String path) {
+        return "file:" + Path.of(path) + "?_txlock=immediate";
+    }
+
+    /** The value of {@code key}, a TOML basic string, as tuwunel reads it (its backslashes and quotes unescaped). */
+    private static String tomlString(String toml, String key) {
+        String line = toml.lines().filter(l -> l.startsWith(key + " = \"")).findFirst().orElseThrow(() -> new AssertionError(key + ": " + toml));
+        String quoted = line.substring(key.length() + 4, line.length() - 1);
+        StringBuilder value = new StringBuilder();
+        int i = 0;
+        while (i < quoted.length()) {
+            int from = quoted.charAt(i) == '\\' ? i + 1 : i; // an escape: the character after it
+            value.append(quoted.charAt(from));
+            i = from + 1;
+        }
+        return value.toString();
     }
 
     private static final String TELEGRAM = V2.replace("    some_network_key: 1\n", """

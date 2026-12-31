@@ -21,7 +21,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,6 +47,8 @@ class WorkflowRulesTest {
     /** The jobs that may write, and what: the ones that publish a release, and CodeQL's upload of its results. */
     private static final Set<String> WRITERS = Set.of("build.yml release contents", "natives.yml publish contents",
             "codeql.yml analyze security-events");
+    /** The test classes a run names, comma-separated in single quotes. */
+    private static final Pattern NAMED_TESTS = Pattern.compile("-Dtest='([^']+)'");
     /** What names the one dependency a suppression is for. */
     private static final Set<String> DEPENDENCY = Set.of("packageUrl", "gav", "sha1", "filePath");
 
@@ -118,6 +122,35 @@ class WorkflowRulesTest {
             for (String name : envNames(read(file))) {
                 assertFalse(name.startsWith("MAVEN_"), file + ": " + name + " would add options to every build (MAVEN_ARGS, MAVEN_OPTS)");
             }
+        }
+    }
+
+    /**
+     * The Windows job's tests are named one by one, and a name that matches no class runs nothing there, unseen. The classes
+     * a run on the person's Windows PC found failing (2026-12-30: config paths, the fake yt-dlp, owner-only files) are among
+     * them: CI had never run them on Windows.
+     */
+    @Test
+    void everyTestTheWindowsJobNamesIsThereAndThoseWindowsBrokeRunThere() throws IOException {
+        Set<String> classes;
+        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+            classes = files.map(f -> String.valueOf(f.getFileName())).filter(n -> n.endsWith("Test.java"))
+                    .map(n -> n.substring(0, n.length() - ".java".length())).collect(Collectors.toSet());
+        }
+        List<String> named = new ArrayList<>();
+        for (String run : mvnw(read(WORKFLOWS.resolve("build.yml")).path("jobs").path("windows"))) {
+            Matcher m = NAMED_TESTS.matcher(run);
+            boolean names = m.find();
+            assertTrue(names || !run.contains("-Dtest"), "its tests named as -Dtest='A,B*', which this reads: " + run);
+            if (names) named.addAll(List.of(m.group(1).split(",")));
+            assertFalse(run.contains("failIfNoSpecifiedTests=false"), "a run that matches nothing fails: " + run);
+        }
+        for (String name : named) {
+            Pattern glob = Pattern.compile(Pattern.quote(name).replace("*", "\\E.*\\Q"));
+            assertTrue(classes.stream().anyMatch(c -> glob.matcher(c).matches()), "windows: -Dtest names " + name + ", no such test class");
+        }
+        for (String broke : List.of("BridgeConfigTest", "HomeserverConfigTest", "LinkSaverTest", "LinkCookiesTest", "LinkVideoTest", "SafeFileTest")) {
+            assertTrue(named.contains(broke), "windows runs " + broke + ": " + named);
         }
     }
 

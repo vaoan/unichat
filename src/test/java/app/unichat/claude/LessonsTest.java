@@ -24,6 +24,7 @@ class LessonsTest {
 
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
+            Map.entry("fake-tool-skipped-on-windows", new String[] {"src/test/java/app/unichat/autosave/XTest.java", "    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script"}), // lesson-ok: fake-tool-skipped-on-windows
             Map.entry("doubled-apostrophe", new String[] {"src/main/resources/app/unichat/i18n/messages_x.properties", "a.b=It can''t travel"}), // lesson-ok: doubled-apostrophe
             Map.entry("vault-state-of-a-round", new String[] {"src/test/java/app/unichat/cloud/XTest.java", "        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());"}), // lesson-ok: vault-state-of-a-round
             Map.entry("cut-by-code-point", new String[] {"src/main/java/app/unichat/service/X.java", "        return s.substring(0, s.offsetByCodePoints(0, MAX)) + \"…\";"}), // lesson-ok: cut-by-code-point
