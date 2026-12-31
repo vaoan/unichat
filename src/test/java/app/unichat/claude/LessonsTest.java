@@ -26,6 +26,7 @@ class LessonsTest {
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("fake-tool-skipped-on-windows", new String[] {"src/test/java/app/unichat/autosave/XTest.java", "    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script"}), // lesson-ok: fake-tool-skipped-on-windows
             Map.entry("weak-listener-never-removed", new String[] {"src/main/java/app/unichat/ui/X.java", "        Icons.SCALE.addListener(new javafx.beans.WeakInvalidationListener(fit));"}), // lesson-ok: weak-listener-never-removed
+            Map.entry("focus-within-wait", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        FxWait.until(\"the list has the keyboard\", list::isFocusWithin);"}), // lesson-ok: focus-within-wait
             Map.entry("press-test-fire", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        button.fire();"}), // lesson-ok: press-test-fire
             Map.entry("doubled-apostrophe", new String[] {"src/main/resources/app/unichat/i18n/messages_x.properties", "a.b=It can''t travel"}), // lesson-ok: doubled-apostrophe
             Map.entry("vault-state-of-a-round", new String[] {"src/test/java/app/unichat/cloud/XTest.java", "        assertEquals(CloudSync.VaultState.OPEN, desk.round().vault());"}), // lesson-ok: vault-state-of-a-round
