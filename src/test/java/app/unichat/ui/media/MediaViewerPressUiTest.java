@@ -167,7 +167,8 @@ class MediaViewerPressUiTest {
     }
 
     @Test
-    @Covers({"media/PhotoPane.java:PhotoPane.setOnMousePressed", "media/PhotoPane.java:PhotoPane.setOnMouseClicked"})
+    @Covers({"media/PhotoPane.java:PhotoPane.setOnMousePressed", "media/PhotoPane.java:PhotoPane.setOnMouseDragged",
+            "media/PhotoPane.java:PhotoPane.setOnMouseClicked"})
     void thePictureDragsDoubleClicksAndAClickBesideItCloses() throws Exception {
         Stage v = viewer(1, 0);
         Person p = person();
@@ -178,11 +179,39 @@ class MediaViewerPressUiTest {
         double left = FxWait.fx(() -> pane.view().getLayoutX());
         p.drag(picture, -50, 0);
         assertEquals(left - 50, FxWait.fx(() -> pane.view().getLayoutX()), 1.5, "dragged with the pointer");
+        double top = FxWait.fx(() -> pane.view().getLayoutY());
+        p.drag(picture, 0, -40);
+        assertEquals(top - 40, FxWait.fx(() -> pane.view().getLayoutY()), 1.5, "and up");
+        assertEquals(left - 50, FxWait.fx(() -> pane.view().getLayoutX()), 1.5, "not sideways");
         assertTrue(FxWait.fx(v::isShowing), "the end of a drag is no click beside it");
         p.doublePress(picture);
         assertTrue(FxWait.fx(() -> pane.zoom().isFitted()), "and back");
         p.pressAt(pane, 2, 2); // the pane's corner: beside the fitted picture, which is wider than it's tall
         FxWait.until("a click beside the picture closes the viewer", () -> !v.isShowing());
+    }
+
+    @Test
+    @Covers("media/PhotoPane.java:PhotoPane.setOnScroll")
+    void theWheelZoomsInAndOutWhereThePointerIs() throws Exception {
+        viewer(1, 0);
+        Person p = person();
+        PhotoPane pane = FxWait.fx(MediaViewerPressUiTest::photo);
+        Node picture = FxWait.fx(pane::view);
+        int fitted = FxWait.fx(() -> pane.zoom().percent());
+        javafx.geometry.Point2D middle = FxWait.fx(() -> middleOf(picture));
+        p.wheel(picture, -3); // the pointer on the picture's middle
+        int bigger = FxWait.fx(() -> pane.zoom().percent());
+        assertTrue(bigger > fitted, "the wheel towards the start zooms in: " + fitted + " → " + bigger);
+        javafx.geometry.Point2D after = FxWait.fx(() -> middleOf(picture));
+        assertEquals(middle.getX(), after.getX(), 2.0, "around the pointer: what was under it still is");
+        assertEquals(middle.getY(), after.getY(), 2.0);
+        p.wheel(picture, 3);
+        assertEquals(fitted, (int) FxWait.fx(() -> pane.zoom().percent()), 1.0, "and back out by as much");
+    }
+
+    private static javafx.geometry.Point2D middleOf(Node n) {
+        javafx.geometry.Bounds b = n.localToScreen(n.getBoundsInLocal());
+        return new javafx.geometry.Point2D(b.getCenterX(), b.getCenterY());
     }
 
     @Test
