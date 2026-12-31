@@ -257,9 +257,12 @@ public final class Person {
      * card), then off the window altogether, to a corner of the screen the window doesn't cover.
      */
     public void leave(Node n) throws InterruptedException {
+        leave(FxWait.fx(() -> n.getScene().getWindow()), FxWait.fx(() -> middle(n)));
+    }
+
+    /** The pointer away from {@code at} in {@code w}: its farthest corner, then off it, as {@link #leave(Node)} goes. */
+    private void leave(Window w, Point2D at) throws InterruptedException {
         Point2D far = FxWait.fx(() -> {
-            Point2D at = middle(n);
-            Window w = n.getScene().getWindow();
             Point2D best = at;
             for (double x : new double[] {w.getX() + 2, w.getX() + w.getWidth() - 3}) {
                 for (double y : new double[] {w.getY() + 2, w.getY() + w.getHeight() - 3}) {
@@ -269,7 +272,7 @@ public final class Person {
             return best;
         });
         moveTo(far.getX(), far.getY());
-        Point2D off = FxWait.fx(() -> offWindow(n.getScene().getWindow()));
+        Point2D off = FxWait.fx(() -> offWindow(w));
         if (off != null) moveTo(off.getX(), off.getY());
     }
 
@@ -477,11 +480,21 @@ public final class Person {
          * a person needs it to use it (the hover bar's "⋯" closed at once on Windows).
          */
         public Opened staysWhilePointerLeaves() throws InterruptedException {
-            leave(owner);
+            // What opened it may be drawn again meanwhile (a row the list redrew): then the pointer leaves from the
+            // window it was in, which the popup still belongs to.
+            if (FxWait.fx(() -> owner.getScene() == null)) leave(FxWait.fx(this::window), FxWait.fx(() -> new Point2D(popup.getX(), popup.getY())));
+            else leave(owner);
             assertTrue(FxWait.fx(popup::isShowing), "it closed as the pointer left " + owner);
             onto(popup);
             assertTrue(FxWait.fx(popup::isShowing), "it closed as the pointer went onto it");
             return this;
+        }
+
+        /** The window (not a popup) it belongs to. */
+        private Window window() {
+            Window w = popup;
+            while (w instanceof PopupWindow p && p.getOwnerWindow() != null) w = p.getOwnerWindow();
+            return w;
         }
 
         /** Esc closes it, and the window is back as it was: the same windows showing as before it opened. */

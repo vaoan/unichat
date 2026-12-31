@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link Person} does what a hand does, and its checks catch what broke for real: a popup closing as the pointer leaves. */
@@ -120,6 +121,22 @@ class PersonUiTest {
         assertEquals(List.of("anchored one", "anchored two"), FxWait.fx(menu::texts));
         menu.dismiss();
         assertFalse(FxWait.fx(menu.popup::isShowing));
+    }
+
+    /** What opened a menu drawn again meanwhile, as a row the list redrew: the pointer leaves from the window it was in. */
+    @Test
+    void aPopupWhoseOpenerWasDrawnAgainIsLeftFromItsWindow() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> {
+            javafx.geometry.Bounds b = a.localToScreen(a.getBoundsInLocal());
+            menu("redrawn").show(a.getScene().getWindow(), b.getMinX(), b.getMaxY()); // on the window, as MessageRowView's
+            ((javafx.scene.layout.Pane) a.getParent()).getChildren().remove(a);
+        }));
+        Person.Opened menu = p().opens(a);
+        assertNull(FxWait.fx(a::getScene), "its opener is gone");
+        menu.staysWhilePointerLeaves();
+        assertEquals(List.of("redrawn one", "redrawn two"), FxWait.fx(menu::texts));
+        menu.dismiss();
     }
 
     /** The pointer onto the menu opened its submenu (a row's "Carpetas"): Esc closes that, then the menu, as a person goes on pressing. */
