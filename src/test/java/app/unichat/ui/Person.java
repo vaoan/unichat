@@ -25,10 +25,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 /**
  * A person at the window: one pointer and one keyboard (JavaFX's robot on the headless platform, never the person's
  * screen), moved, pressed and let go as a hand does, with what happens waited for ({@link FxWait#settled}) after each step.
- * A test makes one and closes it: each robot has a pointer of its own (a second one's press lands outside the window), and
- * whatever was thrown on the UI thread while it acted fails the test.
+ * A test makes one and closes it in its clean-up ({@link #close}; no AutoCloseable, whose close javac's lint wants
+ * without an InterruptedException): each robot has a pointer of its own (a second one's press lands outside the window),
+ * and whatever was thrown on the UI thread while it acted fails the test.
  */
-public final class Person implements AutoCloseable {
+public final class Person {
     private final Robot robot;
     private final List<Throwable> failures = new CopyOnWriteArrayList<>();
     private final Thread.@Nullable UncaughtExceptionHandler was;
@@ -315,7 +316,6 @@ public final class Person implements AutoCloseable {
     }
 
     /** Gives the UI thread its handler back, and fails on what was thrown while this person acted. */
-    @Override
     public void close() throws InterruptedException {
         FxWait.settled();
         FxWait.onFx(() -> Thread.currentThread().setUncaughtExceptionHandler(was));

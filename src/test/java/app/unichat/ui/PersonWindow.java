@@ -18,7 +18,7 @@ import java.util.function.Predicate;
  * 100 px down so the screen's top strip is off the window (where {@link Person#leave} takes the pointer), nobody in the
  * demo answering on their own. Closed after the test, with its view let go.
  */
-public final class PersonWindow implements AutoCloseable {
+public final class PersonWindow {
     public static final String FAMILY = "!family:demo";
 
     public final MockChatService svc;
@@ -102,7 +102,6 @@ public final class PersonWindow implements AutoCloseable {
                 && (text.equals(c.getAccessibleText()) || n instanceof javafx.scene.control.Labeled l && text.equals(l.getText())));
     }
 
-    @Override
     public void close() throws InterruptedException {
         try {
             person.close();
