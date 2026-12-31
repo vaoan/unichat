@@ -45,8 +45,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PlayerTriesUiTest {
-    /** The most failures in a row of one good clip CI's Windows saw: a clip is still played after them. */
+    /** The most failures in a row of one good clip CI's Windows saw: a new player still comes after them. */
     private static final int IN_A_ROW = 3;
+    /**
+     * The failures the end-to-end test makes before the real players: one fewer than {@link #IN_A_ROW}, so the platform
+     * failing the first real one too still plays (its failures come in runs; one real chance failed five runs in one).
+     */
+    private static final int MADE_TO_FAIL = IN_A_ROW - 1;
     private static final String INVALID = "ERROR_MEDIA_INVALID";
 
     @TempDir Path dir;
@@ -81,19 +86,31 @@ class PlayerTriesUiTest {
         OwnPlayers.letGo(dir);
     }
 
+    /** As many failures in a row as Windows' made, a new player comes after each, and no fallback. */
+    @Test
+    void afterAsManyFailuresAsWindowsMadeANewPlayerStillComes() {
+        AtomicInteger again = new AtomicInteger();
+        AtomicInteger fellBack = new AtomicInteger();
+        PlayerTries.waitingWith((wait, then) -> then.run());
+        PlayerTries tries = new PlayerTries("test", Path.of("clip.mp4"));
+        for (int i = 0; i < IN_A_ROW; i++) tries.failed(INVALID, "the file", again::incrementAndGet, fellBack::incrementAndGet);
+        assertEquals(IN_A_ROW, again.get(), "a new player after each");
+        assertEquals(0, fellBack.get());
+    }
+
     @Test
     void eachWaitIsTwiceTheOneBefore() {
         assertEquals(List.of(150L, 300L, 600L), java.util.stream.IntStream.rangeClosed(1, PlayerTries.TRIES - 1)
                 .mapToObj(i -> Math.round(PlayerTries.waitAfter(i).toMillis())).toList());
     }
 
-    /** Its first players failing as many times in a row as Windows' did, the clip plays: no copy made. */
+    /** Its first players failing, the clip plays with the first that doesn't: no copy made. */
     @TestTemplate
     @GoodClipsPlay(appTriesAgain = true)
     void aClipWhosePlayersFailPlaysWithTheFirstOneThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
+        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < MADE_TO_FAIL ? INVALID : null);
         convertTo(null);
         PlayerTries.waitingWith(PlayerTries.PAUSE); // its real player a moment after the last, as the app makes it
         Stage stage = window();
@@ -101,7 +118,7 @@ class PlayerTriesUiTest {
         try {
             FxWait.until("plays", () -> playing(video.player(), clip));
             // and nothing else (the platform's failures of the real one, if it gave up, would have ended the run)
-            assertTrue(logged.size() >= IN_A_ROW, logged.toString());
+            assertTrue(logged.size() >= MADE_TO_FAIL, logged.toString());
             for (int i = 0; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
             assertEquals(List.of(), converted, "no copy for a clip that played");
         } finally {

@@ -137,8 +137,7 @@ class StallsUiTest {
             checkOnce();
             stopped.clear();
             frozen.add(first); // and paused: its time stands still, and it's no stall
-            FxWait.onFx(first::pause);
-            FxWait.until("paused", () -> first.getStatus() == MediaPlayer.Status.PAUSED);
+            TestClips.pause(first);
             standsStill();
             assertEquals(List.of(first), stopped, "its checks stopped");
             assertSame(first, FxWait.fx(() -> player(viewer)));
@@ -164,13 +163,11 @@ class StallsUiTest {
         try {
             FxWait.onFx(() -> MediaPlayers.play(p));
             FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
-            FxWait.onFx(p::pause);
-            FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+            TestClips.pause(p);
             FxWait.onFx(() -> MediaPlayers.play(p));
             FxWait.until("plays again", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
             assertEquals(1, checks.size(), "played again with its checks on: the same clock");
-            FxWait.onFx(p::pause);
-            FxWait.until("paused again", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+            TestClips.pause(p);
             checkOnce();
             assertEquals(0, checks.size(), "paused, its checks stopped");
             FxWait.onFx(() -> MediaPlayers.play(p));

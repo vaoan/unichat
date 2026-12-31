@@ -57,6 +57,17 @@ final class TestClips {
         });
     }
 
+    /**
+     * {@code p} paused: asked again while it still plays (Windows' player let a pause right after its PLAYING go
+     * unheard now and then, and the test waited out JUnit's limit). Not the FX thread (the check runs on it).
+     */
+    static void pause(MediaPlayer p) {
+        FxWait.until("paused", () -> {
+            if (p.getStatus() == MediaPlayer.Status.PLAYING) p.pause();
+            return p.getStatus() == MediaPlayer.Status.PAUSED;
+        });
+    }
+
     /** Whether {@code p} plays {@code file}. FX thread. */
     static boolean playing(@Nullable MediaPlayer p, Path file) {
         return p != null && p.getStatus() == MediaPlayer.Status.PLAYING && Path.of(URI.create(p.getMedia().getSource())).equals(file);

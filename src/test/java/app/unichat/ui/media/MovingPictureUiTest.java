@@ -454,8 +454,7 @@ class MovingPictureUiTest {
         MediaPlayer p = ready();
         FxWait.onFx(() -> MediaPlayers.play(p));
         FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
-        FxWait.onFx(p::pause);
-        FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+        TestClips.pause(p);
         return p;
     }
 
