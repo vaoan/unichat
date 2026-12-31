@@ -79,10 +79,10 @@ class ChatRowPressUiTest {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
         Node list = pw.find(".chat-list");
         FxWait.settled(); // the chat the window opens with may take the keyboard as it's drawn: reached after that, as a person does
-        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocusWithin); zone++) {
+        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) {
             pw.person.keys(javafx.scene.input.KeyCode.F6); // F6 goes zone by zone (rail, list, chat, box, panel), as a person reaches the list
         }
-        FxWait.until("the list has the keyboard", list::isFocusWithin);
+        FxWait.until("the list has the keyboard", list::isFocused); // focusWithin stayed true with the box focused (a stale count)
         Person.Opened menu = pw.person.opensByMenuKey(list);
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("chatMenu.archive")) || FxWait.fx(menu::texts).contains(I18n.t("chatMenu.unarchive")),
                 "the row's own menu: " + FxWait.fx(menu::texts));
