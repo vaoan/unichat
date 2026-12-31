@@ -62,7 +62,7 @@ class ChatRowDrawingUiTest {
         memory.setCompactList(compact);
         return (Preferences) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {Preferences.class},
                 (p, m, a) -> {
-                    asked.add(m.getName());
+                    if (app.unichat.support.Drawing.now()) asked.add(m.getName()); // the stage showing may ask: not drawing
                     return m.invoke(memory, a);
                 });
     }
