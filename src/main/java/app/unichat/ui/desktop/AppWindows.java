@@ -39,13 +39,23 @@ public final class AppWindows {
 
     private AppWindows() {}
 
-    /** Watches every window from now on; {@code main} is the one that doesn't count for the Dock icon. */
-    public static void install(Stage main) {
-        for (Window w : Window.getWindows()) watch(w);
-        Window.getWindows().addListener((ListChangeListener<Window>) c -> {
-            while (c.next()) for (Window w : c.getAddedSubList()) watch(w);
+    /**
+     * Watches every window from now on, until the returned stop runs (a test's window leaves it as it found it); {@code main}
+     * is the one that doesn't count for the Dock icon.
+     */
+    public static Runnable install(Stage main) {
+        List<Runnable> undo = new java.util.ArrayList<>();
+        for (Window w : Window.getWindows()) undo.add(watch(w));
+        ListChangeListener<Window> list = c -> {
+            while (c.next()) for (Window w : c.getAddedSubList()) undo.add(watch(w));
             DockIcon.setOtherWindows(Window.getWindows().stream().anyMatch(w -> w != main && counts(w)));
-        });
+        };
+        Window.getWindows().addListener(list);
+        return () -> {
+            Window.getWindows().removeListener(list);
+            undo.forEach(Runnable::run);
+            undo.clear();
+        };
     }
 
     /**
@@ -80,14 +90,20 @@ public final class AppWindows {
         }
     }
 
-    private static void watch(Window w) {
+    /** Watches {@code w}: its menu handed to {@link MenuDismiss}, its keys taken; what stops watching it. */
+    private static Runnable watch(Window w) {
         if (w instanceof javafx.scene.control.ContextMenu menu) MenuDismiss.watch(menu);
-        if (!(w instanceof Stage)) return;
+        if (!(w instanceof Stage)) return () -> { };
         if (w.getScene() != null) attach(w.getScene());
-        w.sceneProperty().addListener((o, a, s) -> {
+        javafx.beans.value.ChangeListener<Scene> scenes = (o, a, s) -> {
             if (a != null) a.removeEventFilter(KeyEvent.KEY_PRESSED, KEYS);
             if (s != null) attach(s);
-        });
+        };
+        w.sceneProperty().addListener(scenes);
+        return () -> {
+            w.sceneProperty().removeListener(scenes);
+            if (w.getScene() != null) w.getScene().removeEventFilter(KeyEvent.KEY_PRESSED, KEYS);
+        };
     }
 
     private static void attach(Scene s) {
