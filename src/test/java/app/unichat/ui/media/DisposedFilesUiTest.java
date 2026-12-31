@@ -13,8 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -45,40 +43,26 @@ class DisposedFilesUiTest {
     }
 
     /**
-     * What the test made before its players is collected: making the clips left a heap about to be collected, and that
-     * collection, by chance, closed what the players held (CI: the test passed without {@link FileRelease}).
+     * Clips played and let go one after another, each a copy of one made first (as CI's diagnosis did, where every
+     * file stayed open three seconds and more): each file can be deleted then.
      */
-    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_GC", justification = "before any player is made: it can't close their files, only keep chance from doing it (as its NOPMD says)")
-    private static void startClean() {
-        System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, before the players: chance collections would close their files
-    }
-
-    /** Three clips played and let go together: each file can be deleted then. */
     @GoodClipsPlay
     void theFilesOfPlayersLetGoAreReleased() throws Exception {
-        List<Path> folders = new ArrayList<>();
-        List<Path> clips = new ArrayList<>();
+        Path made = TestClips.mp4(Files.createDirectory(dir.resolve("made")).resolve("clip.mp4"), 160, 120, 50);
         for (int i = 0; i < 3; i++) {
             Path folder = Files.createDirectory(dir.resolve("clip" + i));
-            folders.add(folder);
-            clips.add(TestClips.mp4(folder.resolve("clip.mp4"), 160, 120, 50));
-        }
-        startClean();
-        List<MediaPlayer> players = new ArrayList<>();
-        for (Path clip : clips) {
-            players.add(Present.of(FxWait.fx(() -> {
-                MediaPlayer p = MediaPlayers.open(clip, why -> { });
-                if (p != null) {
-                    p.setMute(true);
-                    MediaPlayers.play(p);
+            Path clip = Files.copy(made, folder.resolve("clip.mp4"));
+            MediaPlayer p = Present.of(FxWait.fx(() -> {
+                MediaPlayer m = MediaPlayers.open(clip, why -> { });
+                if (m != null) {
+                    m.setMute(true);
+                    MediaPlayers.play(m);
                 }
-                return p;
-            })));
-        }
-        for (MediaPlayer p : players) FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
-        FxWait.onFx(() -> players.forEach(MediaPlayers::letGo));
-        for (Path folder : folders) {
-            FxWait.until("every player of " + folder.getFileName() + " disposed", () -> MediaPlayers.holding(folder) == 0);
+                return m;
+            }));
+            FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
+            FxWait.onFx(() -> MediaPlayers.letGo(p));
+            FxWait.until("its player disposed", () -> MediaPlayers.holding(folder) == 0);
             FxWait.until(folder.getFileName() + "'s file released", () -> OwnPlayers.released(folder));
         }
     }
