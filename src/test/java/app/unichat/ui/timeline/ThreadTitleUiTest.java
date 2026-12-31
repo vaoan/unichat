@@ -66,15 +66,75 @@ class ThreadTitleUiTest {
     @Test
     void theServerIsTheCoresAnswerNotAWalkOverEveryChat() throws InterruptedException {
         OneServer svc = new OneServer();
-        String link = FxWait.fx(() -> {
-            ThreadTitle title = new ThreadTitle(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("title"));
-            HBox row = title.row(new HBox(), () -> { }, id -> { });
-            int before = svc.everyChat.get();
+        ThreadTitle title = FxWait.fx(() -> new ThreadTitle(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("title")));
+        HBox row = FxWait.fx(() -> title.row(new HBox(), () -> { }, id -> { }));
+        int before = svc.everyChat.get();
+        FxWait.onFx(() -> {
             title.show(svc.channel);
             title.show(svc.channel);
-            assertEquals(before, svc.everyChat.get(), "the header asks for its server, never for every chat");
-            return ((Hyperlink) row.lookup(".thread-server")).getText();
         });
-        assertEquals("Servidor de prueba ›", link);
+        FxWait.settled();
+        assertEquals(before, svc.everyChat.get(), "the header asks for its server, never for every chat");
+        assertEquals("Servidor de prueba ›", FxWait.fx(() -> ((Hyperlink) row.lookup(".thread-server")).getText()));
+    }
+
+    /**
+     * The header the core is slow to give never holds the window: it froze for a minute on Windows waiting on it
+     * (2026-12-30). The chat's own name shows at once, the core's header once it answers.
+     */
+    @Test
+    void aHeaderTheCoreIsSlowToGiveNeverHoldsTheWindow() throws InterruptedException {
+        OneServer svc = new OneServer();
+        CountDownLatch answer = new CountDownLatch(1);
+        app.unichat.api.Timeline real = app.unichat.service.WindowViews.ofItsOwn(svc).timeline("slow-title");
+        app.unichat.api.Timeline slow = app.unichat.ui.RolesWith.around(app.unichat.api.Timeline.class, real, (m, args, core) -> {
+            if (!m.getName().equals("header")) return core.call();
+            answer.await(); // the core stuck, as on the person's computer
+            return new app.unichat.api.Timeline.Header("Del núcleo", "lo que dice el núcleo", "", null, "", "");
+        });
+        ThreadTitle title = FxWait.fx(() -> new ThreadTitle(svc, slow));
+        HBox row = FxWait.fx(() -> title.row(new HBox(), () -> { }, id -> { }));
+        try {
+            FxWait.onFx(() -> title.show(svc.channel)); // returns: the window isn't held
+            assertEquals("general", FxWait.fx(() -> ((javafx.scene.control.Label) row.lookup(".thread-title")).getText()),
+                    "the chat's own name meanwhile");
+        } finally {
+            answer.countDown();
+        }
+        FxWait.settled();
+        assertEquals("Del núcleo", FxWait.fx(() -> ((javafx.scene.control.Label) row.lookup(".thread-title")).getText()));
+        assertEquals("lo que dice el núcleo", FxWait.fx(() -> ((javafx.scene.control.Label) row.lookup(".thread-subtitle")).getText()));
+    }
+
+    /** Whether the picture carries its network's badge is the core's look, held by the window: drawing asks the core nothing. */
+    @Test
+    void theBadgeIsTheLookTheWindowHoldsNeverAskedWhileDrawing() throws InterruptedException {
+        OneServer svc = new OneServer();
+        app.unichat.api.MemoryPreferences memory = new app.unichat.api.MemoryPreferences();
+        memory.set("ui.networkBadges", "true");
+        AtomicInteger asked = new AtomicInteger();
+        app.unichat.api.Preferences counting = (app.unichat.api.Preferences) java.lang.reflect.Proxy.newProxyInstance(
+                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Preferences.class}, (p, m, a) -> {
+                    if (m.getName().equals("showNetworkBadges")) asked.incrementAndGet();
+                    return m.invoke(memory, a);
+                });
+        app.unichat.api.Preferences before = app.unichat.api.Core.preferences();
+        app.unichat.api.Core.use(counting);
+        try {
+            FxWait.onFx(() -> app.unichat.ui.Theme.applyAll(app.unichat.ui.TestLooks.plain(false)));
+            ThreadTitle title = FxWait.fx(() -> new ThreadTitle(svc, app.unichat.service.WindowViews.ofItsOwn(svc).timeline("badge")));
+            HBox row = FxWait.fx(() -> title.row(new HBox(), () -> { }, id -> { }));
+            FxWait.onFx(() -> title.show(svc.channel));
+            FxWait.settled();
+            assertEquals(false, FxWait.fx(() -> row.lookup(".network-badge").isVisible()), "off, as the look says (the preference says on)");
+            FxWait.onFx(() -> app.unichat.ui.Theme.applyAll(app.unichat.ui.TestLooks.plain(true)));
+            FxWait.onFx(() -> title.show(svc.channel));
+            FxWait.settled();
+            assertEquals(true, FxWait.fx(() -> row.lookup(".network-badge").isVisible()), "on once the look says so");
+            assertEquals(0, asked.get(), "drawing never asked the core");
+        } finally {
+            app.unichat.api.Core.use(before);
+            app.unichat.ui.Theme.forget();
+        }
     }
 }

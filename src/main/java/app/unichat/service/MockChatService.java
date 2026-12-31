@@ -451,11 +451,25 @@ public class MockChatService implements ChatService, FolderForwarding {
     @Override
     public void markRead(String chatId) {
         Chat c = chats.get(chatId);
-        if (c == null || (!c.isUnread() && c.mentionCount() == 0)) return;
+        if (c == null) return;
+        listeners.forEach(l -> l.readHere(chatId)); // as the real one: each time the person reads it
+        if (!c.isUnread() && c.mentionCount() == 0) return;
         c.setUnreadCount(0);
         c.setMentionCount(0);
         c.setMarkedUnread(false);
         fireChats();
+    }
+
+    @Override
+    public CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
+        Chat c = chats.get(chatId);
+        Message newest = SyncedMessage.newestIncoming(messages(chatId));
+        if (c == null || newest == null || !newest.id().equals(messageId)) return CompletableFuture.completedFuture(false);
+        c.setUnreadCount(0);
+        c.setMentionCount(0);
+        c.setMarkedUnread(false);
+        fireChats();
+        return CompletableFuture.completedFuture(true);
     }
 
     @Override public CompletableFuture<Void> setMarkedUnread(String id, boolean v) { return update(id, c -> c.setMarkedUnread(v)); }

@@ -184,6 +184,11 @@ public final class KeptPlace {
         tell(s -> s.shown(shown));
     }
 
+    /** Where opening {@code chatId} starts ({@link WindowState#openedAt}): a message's id, or "" for its newest. */
+    public String openedAt(String chatId) {
+        return state.openedAt(chatId);
+    }
+
     /** {@code chatId} was left reading {@code messageId} at the top ("" at its newest). */
     public void scrolledTo(String chatId, String messageId) {
         tell(s -> s.scrolledTo(chatId, messageId));

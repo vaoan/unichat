@@ -29,7 +29,7 @@ class StyleHistoryTest {
     private WritingStyle learnedOnce(String before, String after) {
         WritingStyle s = new WritingStyle(dir, FIXED);
         s.save(before);
-        assertTrue(s.commit(before, after, 0, "!c", "$1"));
+        assertTrue(s.commit(before, after, List.of(), "!c", "$1"));
         return s;
     }
 
@@ -58,7 +58,7 @@ class StyleHistoryTest {
     @Test
     void theNewest20AreKept() {
         WritingStyle s = new WritingStyle(dir, FIXED); // one instant for all: each still gets its own file, in order
-        for (int i = 0; i < 25; i++) assertTrue(s.commit(s.text(), "- v" + (i + 1), 0, "!c", "$" + i));
+        for (int i = 0; i < 25; i++) assertTrue(s.commit(s.text(), "- v" + (i + 1), List.of(), "!c", "$" + i));
         List<StyleHistory.Version> kept = kept();
         assertEquals(StyleHistory.KEEP, kept.size());
         assertEquals("- v5", kept.get(0).text(), "the oldest went");
@@ -68,7 +68,7 @@ class StyleHistoryTest {
     @Test
     void undoRestoresThePreviousAndKeepsTheUndone() {
         WritingStyle s = learnedOnce("- uno", "- uno\n- dos");
-        assertTrue(s.commit(s.text(), "- tres", 0, "!c", "$2"));
+        assertTrue(s.commit(s.text(), "- tres", List.of(), "!c", "$2"));
         assertTrue(s.undoLast());
         assertEquals("- uno\n- dos", s.text());
         assertTrue(kept().stream().anyMatch(v -> v.undone() && v.text().equals("- tres")), "the undone one is kept: " + kept());

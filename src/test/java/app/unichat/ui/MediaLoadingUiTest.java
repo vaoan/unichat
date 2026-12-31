@@ -123,6 +123,9 @@ class MediaLoadingUiTest {
 
     @Test
     void aStickerSetsTilesShowTheirLoadAndCanTryAgain() throws Exception {
+        // The run's media library, read again from nothing: favourites another test left drew a tab of other tiles.
+        Files.deleteIfExists(Settings.dataDir().resolve("media-library.json"));
+        app.unichat.service.picks.Libraries.forget();
         w = TimelineWindow.open(5);
         ScriptedChatService.Gate downloads = w.svc.holdDownloads();
         FxWait.onFx(() -> w.view.showPanel(SidePanel.Tab.STICKERS));

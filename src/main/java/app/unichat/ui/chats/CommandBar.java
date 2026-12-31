@@ -48,6 +48,10 @@ public final class CommandBar extends VBox {
             @Override
             protected void updateItem(Offer it, boolean empty) {
                 super.updateItem(it, empty);
+                app.unichat.support.Drawing.run(() -> draw(it, empty));
+            }
+
+            private void draw(@Nullable Offer it, boolean empty) {
                 if (empty || it == null) {
                     setGraphic(null);
                     return;

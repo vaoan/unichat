@@ -70,6 +70,10 @@ public final class OverTheWire implements BeforeEachCallback, AfterEachCallback 
             app.unichat.service.UploadQueue.forget(h.real());
         }
         HELD.clear();
+        List<String> drawn = app.unichat.support.Drawing.takeCalls();
+        if (!drawn.isEmpty()) {
+            throw new AssertionError("The window waited on the core while drawing (ui/CLAUDE.md): " + String.join("\n", drawn));
+        }
     }
 
     /** Window {@code window}'s roles in the core serving {@code svc}, through a link of its own named after it. */

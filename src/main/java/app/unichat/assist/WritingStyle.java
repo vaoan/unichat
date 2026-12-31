@@ -10,8 +10,6 @@ import app.unichat.api.StyleCorrection;
 
 import app.unichat.settings.Settings;
 import app.unichat.support.SafeFile;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,44 +17,43 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
  * What's known of how the person writes ({@code writing-style.md}, which travels with them) and the corrections to
- * drafts not learned from yet ({@code writing-style-corrections.json}, this computer's; the last {@link #MAX_PENDING}),
- * with the versions learning replaced ({@link StyleHistory}, this computer's too).
+ * drafts not learned from yet ({@code writing-style-corrections.json}; the last {@link #MAX_PENDING}, which travel too:
+ * whichever computer learns from one first uses it up on all of them) and those learned from ({@code
+ * writing-style-learned.json}, the last {@link #MAX_LEARNED}, travelling too), with the versions learning replaced
+ * ({@link StyleHistory}).
  */
 public final class WritingStyle implements StyleStore {
     static final int MAX_PENDING = 20;
-    /** Corrections once learned from, kept as examples for drafts ({@code writing-style-learned.json}, this computer's). */
+    /** Corrections once learned from, kept as examples for drafts. */
     static final int MAX_LEARNED = 40;
     private static final int MAX_AI_TEXTS = 200;
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static @Nullable WritingStyle instance;
 
     private final Path styleFile;
-    private final Path correctionsFile;
-    private final List<StyleCorrection> pending;
-    private final Path learnedFile;
-    private final List<StyleCorrection> learned;
+    private final Corrections pending;
+    private final Corrections learned;
     private final StyleHistory history;
     /** Per chat, the newest message of mine already learned from; kept in memory, so a restart learns once again. */
     private final Map<String, String> learnedUpTo = new ConcurrentHashMap<>();
     /** What was sent from drafts lately; in memory. */
-    private final java.util.Set<String> aiTexts = new java.util.LinkedHashSet<>();
+    private final Set<String> aiTexts = new LinkedHashSet<>();
 
     WritingStyle(Path dir) { this(dir, Clock.systemUTC()); }
 
     WritingStyle(Path dir, Clock clock) {
         history = new StyleHistory(dir.resolve(StyleHistory.FOLDER), clock);
         styleFile = dir.resolve("writing-style.md");
-        correctionsFile = dir.resolve("writing-style-corrections.json");
-        pending = new ArrayList<>(load(correctionsFile));
-        learnedFile = dir.resolve("writing-style-learned.json");
-        learned = new ArrayList<>(load(learnedFile));
+        pending = new Corrections(dir.resolve("writing-style-corrections.json"), MAX_PENDING, clock);
+        learned = new Corrections(dir.resolve("writing-style-learned.json"), MAX_LEARNED, clock);
     }
 
     /** The style kept in {@code dir} (tests of another package: a computer of their own). */
@@ -94,23 +91,23 @@ public final class WritingStyle implements StyleStore {
         String sent = c.sent();
         if (draft == null || sent == null || draft.strip().equals(sent.strip())) return;
         pending.add(new StyleCorrection(draft.strip(), sent.strip(), c.context(), c.chatId()));
-        while (pending.size() > MAX_PENDING) pending.remove(0);
-        savePending();
     }
 
     /** Oldest first. A copy. */
     public synchronized List<StyleCorrection> pending() {
-        return List.copyOf(pending);
+        return pending.all();
     }
 
-    /** The oldest {@code n} were learned from: kept as examples for drafts, no longer pending. */
-    public synchronized void used(int n) {
-        List<StyleCorrection> done = pending.subList(0, Math.min(n, pending.size()));
-        learned.addAll(done);
-        while (learned.size() > MAX_LEARNED) learned.remove(0);
-        done.clear();
-        savePending();
-        saveLearned();
+    /**
+     * {@code done} were learned from: kept as examples for drafts (once: one learned on another computer meanwhile is
+     * there already), no longer pending (by what they say, as another computer's round may have changed the list).
+     */
+    public synchronized void used(List<StyleCorrection> done) {
+        for (StyleCorrection c : done) {
+            String k = key(c);
+            pending.remove(k);
+            if (!learned.has(k)) learned.add(c);
+        }
     }
 
     /**
@@ -119,8 +116,8 @@ public final class WritingStyle implements StyleStore {
      */
     @Override
     public synchronized List<StyleCorrection> examples(String chatId, int max) {
-        List<StyleCorrection> all = new ArrayList<>(learned);
-        all.addAll(pending);
+        List<StyleCorrection> all = new ArrayList<>(learned.all());
+        all.addAll(pending.all());
         java.util.Collections.reverse(all);
         List<StyleCorrection> out = new ArrayList<>();
         for (StyleCorrection c : all) if (out.size() < max && chatId != null && chatId.equals(c.chatId())) out.add(c);
@@ -130,34 +127,50 @@ public final class WritingStyle implements StyleStore {
 
     /**
      * The corrections learned from, as the cloud carries them to the person's other computers (each known by what was
-     * drafted and what was sent). The pending ones stay here: this computer learns from them, and another learning them
-     * too would teach the style twice.
+     * drafted and what was sent, with when it was learned).
      */
     public synchronized Map<String, com.fasterxml.jackson.databind.JsonNode> learnedEntries() {
-        Map<String, com.fasterxml.jackson.databind.JsonNode> out = new java.util.TreeMap<>();
-        for (StyleCorrection c : learned) out.put(key(c), JSON.valueToTree(c));
-        return out;
+        return learned.entries();
     }
 
-    /** Another computer's learned corrections taken in (a null value takes one away), the newest {@link #MAX_LEARNED} kept. */
+    /**
+     * Another computer's learned corrections taken in (a null value takes one away), the newest {@link #MAX_LEARNED} by
+     * when they were learned kept; one waiting here goes, never learned here again.
+     */
     public synchronized boolean adoptLearned(Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
-        boolean any = false;
+        boolean waited = false;
         for (var e : changes.entrySet()) {
-            any |= learned.removeIf(c -> key(c).equals(e.getKey()));
-            if (e.getValue() == null) continue;
-            try {
-                StyleCorrection c = JSON.treeToValue(e.getValue(), StyleCorrection.class);
-                if (c != null && c.draft() != null && c.sent() != null && key(c).equals(e.getKey())) {
-                    learned.add(c);
-                    any = true;
-                }
-            } catch (IOException | IllegalArgumentException bad) {
-                // not a correction: left out
-            }
+            var v = e.getValue();
+            if (v != null && learned.isOne(v, e.getKey())) waited |= pending.remove(e.getKey()); // never for one that isn't
         }
-        while (learned.size() > MAX_LEARNED) learned.remove(0);
-        if (any) saveLearned();
-        return any;
+        return learned.adopt(changes, k -> false) || waited;
+    }
+
+    /** Whether a learned correction missing here was taken away here ({@link Corrections#knows}). */
+    public synchronized boolean learnedKnows(String key) {
+        return learned.knows(key);
+    }
+
+    /**
+     * The corrections not learned from yet, as the cloud carries them (each known by what was drafted and what was sent,
+     * with when it was made): any computer may learn from them, the first to do so uses them up everywhere ({@link
+     * #used}, a removal).
+     */
+    public synchronized Map<String, com.fasterxml.jackson.databind.JsonNode> pendingEntries() {
+        return pending.entries();
+    }
+
+    /**
+     * Another computer's pending corrections taken in (a null value: learned or forgotten there, so no longer pending
+     * here), never one already learned here; the newest {@link #MAX_PENDING} by when they were made kept. Whether any changed.
+     */
+    public synchronized boolean adoptPending(Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
+        return pending.adopt(changes, learned::has);
+    }
+
+    /** Whether a pending correction missing here was taken away here ({@link Corrections#knows}). */
+    public synchronized boolean pendingKnows(String key) {
+        return pending.knows(key);
     }
 
     /** The versions learning replaced, as the cloud carries them ({@link StyleHistory#entries}). */
@@ -170,7 +183,7 @@ public final class WritingStyle implements StyleStore {
     }
 
     private static String key(StyleCorrection c) {
-        return app.unichat.support.Hashes.sha256(c.draft() + '\0' + c.sent());
+        return Corrections.key(c);
     }
 
     /** Everything learned and pending goes. */
@@ -180,10 +193,8 @@ public final class WritingStyle implements StyleStore {
         history.clear();
         pending.clear();
         learned.clear();
-        saveLearned();
         learnedUpTo.clear();
         aiTexts.clear();
-        savePending();
     }
 
     /** Sent from a draft: the AI's words, not the person's, so they're never learned from as their writing. */
@@ -202,7 +213,7 @@ public final class WritingStyle implements StyleStore {
      * Saves what was learned, uses up the corrections it came from and marks the chat as learned, but only if the
      * file is still {@code readAs}: the person may have changed it by hand meanwhile (Ajustes), and that wins.
      */
-    synchronized boolean commit(String readAs, String style, int correctionsUsed, String chatId, @Nullable String newest) {
+    synchronized boolean commit(String readAs, String style, List<StyleCorrection> correctionsUsed, String chatId, @Nullable String newest) {
         if (!text().equals(readAs)) return false;
         history.replaced(readAs);
         save(style);
@@ -241,30 +252,6 @@ public final class WritingStyle implements StyleStore {
         if (messageId != null) learnedUpTo.put(chatId, messageId);
     }
 
-    private void savePending() {
-        try {
-            write(correctionsFile, JSON.writeValueAsString(pending));
-        } catch (IOException e) {
-            System.err.println("Could not save the draft corrections: " + e.getClass().getSimpleName());
-        }
-    }
-
-    private void saveLearned() {
-        try {
-            write(learnedFile, JSON.writeValueAsString(learned));
-        } catch (IOException e) {
-            System.err.println("Could not save the learned corrections: " + e.getClass().getSimpleName());
-        }
-    }
-
-    private static List<StyleCorrection> load(Path f) {
-        try {
-            return Files.exists(f) ? JSON.readValue(f.toFile(), new TypeReference<List<StyleCorrection>>() { }) : List.of();
-        } catch (IOException e) {
-            return List.of(); // damaged: start over, it's only what wasn't learned yet
-        }
-    }
-
     /** Through a .part file, so a crash never leaves half a file. */
     private static void write(Path f, String text) {
         try {
@@ -274,7 +261,7 @@ public final class WritingStyle implements StyleStore {
         }
     }
 
-    @Override public synchronized int pendingCount() { return pending().size(); }
+    @Override public synchronized int pendingCount() { return pending.all().size(); }
 
     /** The window's style: whichever {@link #get} is, asked each time. */
     public static final StyleStore ROLE = new StyleStore() {

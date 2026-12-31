@@ -23,8 +23,11 @@ public interface Forwards {
     record ForwardSheet(String title, String search, String sayLabel, List<Option> says, @Nullable Option gifs, String send,
                         String cancel) {}
 
-    /** A chat one can send to: its id, name and network, and what a screen reader says of it chosen and not. */
-    record Target(String chatId, String title, String network, String chosenA11y, String notChosenA11y) {}
+    /**
+     * A chat one can send to: its id, name and network, what a screen reader says of it chosen and not, and its picture
+     * (drawn with it, never asked of the core).
+     */
+    record Target(String chatId, String title, String network, String chosenA11y, String notChosenA11y, ChatList.Picture picture) {}
 
     /** A question asked before deleting: its title, what it says, and its two answers (the safe one focused). */
     record Question(String title, String text, String go, String cancel) {}

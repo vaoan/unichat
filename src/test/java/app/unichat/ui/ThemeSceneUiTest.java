@@ -47,4 +47,52 @@ class ThemeSceneUiTest {
         FxWait.settled();
         FxWait.until("the closed window's scene is collected", () -> app.unichat.Collected.gone(scene));
     }
+
+    /**
+     * A root put in a scene is styled as the core's look the window holds, the core asked nothing: the main view, once
+     * made, was styled from the preferences, undoing the look it had just applied and waiting on the core there.
+     */
+    @Test
+    void aSceneStyledAgainIsTheLookHeldAndAsksTheCoreNothing() throws Exception {
+        TimelineWindow.toolkit();
+        app.unichat.api.Preferences before = app.unichat.api.Core.preferences();
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        app.unichat.api.MemoryPreferences memory = new app.unichat.api.MemoryPreferences();
+        memory.setTheme(app.unichat.api.Preferences.Theme.LIGHT); // the preferences say light; the core's look, dark
+        app.unichat.api.Appearance.Look plain = TestLooks.plain(true);
+        app.unichat.api.Appearance.Look dark = new app.unichat.api.Appearance.Look(plain.language(), app.unichat.api.Preferences.Theme.DARK,
+                plain.accent(), plain.textScale(), plain.highContrast(), plain.systemHighContrast(), plain.readableFont(), plain.wideSpacing(),
+                plain.reduceMotion(), plain.systemReducedMotion(), plain.strongFocus(), plain.compactList(), plain.networkBadges(),
+                plain.alwaysShowActions(), plain.aiButtons(), plain.showInDock());
+        Stage[] shown = new Stage[1];
+        try {
+            StackPane root = FxWait.fx(() -> {
+                Theme.applyAll(dark);
+                Stage s = new Stage();
+                shown[0] = s;
+                s.setOpacity(0);
+                Scene sc = new Scene(new StackPane(), 200, 100);
+                Theme.register(sc);
+                s.setScene(sc);
+                s.show();
+                StackPane next = new StackPane();
+                sc.setRoot(next); // a new view, as the app puts one
+                return next;
+            });
+            app.unichat.api.Core.use((app.unichat.api.Preferences) java.lang.reflect.Proxy.newProxyInstance(
+                    Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Preferences.class}, (p, m, a) -> {
+                        asked.incrementAndGet();
+                        return m.invoke(memory, a);
+                    }));
+            FxWait.onFx(Theme::restyle);
+            org.junit.jupiter.api.Assertions.assertTrue(FxWait.fx(() -> root.getStyleClass().contains("dark")), "the look held: dark");
+            assertEquals(0, asked.get(), "the core asked nothing");
+        } finally {
+            app.unichat.api.Core.use(before);
+            FxWait.onFx(() -> {
+                Theme.forget();
+                if (shown[0] != null) shown[0].close();
+            });
+        }
+    }
 }

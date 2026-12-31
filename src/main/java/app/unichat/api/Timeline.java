@@ -46,11 +46,33 @@ public interface Timeline {
      * What's drawn around a message, decided by the core: its sender's name over it ({@code showSender}, in
      * {@code senderColor}), whether its row keeps a column for the sender's picture ({@code avatarColumn}: someone else's in
      * a group) and shows it there ({@code avatar}: the group's last), the quote of what it answers ({@code reply}, null for
-     * none), "edited" ({@code edited}, "" for none) and its time, and a WhatsApp Business message's buttons in words
-     * ({@code buttons}).
+     * none), "edited" ({@code edited}, "" for none) and its time, a WhatsApp Business message's buttons in words
+     * ({@code buttons}), the buttons over it as the pointer passes ({@code hover}) and its reactions' pills
+     * ({@code reactions}): all a window needs to draw it, so drawing never asks the core.
      */
     record Look(boolean showSender, String senderColor, boolean avatarColumn, boolean avatar, @Nullable Reply reply,
-                String edited, String time, List<String> buttons) {}
+                String edited, String time, List<String> buttons, HoverBar hover, List<Pill> reactions) {
+        /** Without the buttons over it nor pills: what the rows' rules alone say. */
+        public Look(boolean showSender, String senderColor, boolean avatarColumn, boolean avatar, @Nullable Reply reply,
+                    String edited, String time, List<String> buttons) {
+            this(showSender, senderColor, avatarColumn, avatar, reply, edited, time, buttons, HoverBar.NONE, List.of());
+        }
+
+        /** This look with {@code bar}'s buttons and {@code pills}. */
+        public Look with(HoverBar bar, List<Pill> pills) {
+            return new Look(showSender, senderColor, avatarColumn, avatar, reply, edited, time, buttons, bar, List.copyOf(pills));
+        }
+    }
+
+    /**
+     * The buttons over a message as the pointer passes, sent with its row: whether it can be reacted to ({@code react};
+     * which quick reactions are asked when the button is pressed, {@link #hover}) and answered ({@code reply}). Its "⋯"
+     * (the menu) is always there.
+     */
+    record HoverBar(boolean react, boolean reply) {
+        /** Only the menu. */
+        public static final HoverBar NONE = new HoverBar(false, false);
+    }
 
     /** How much is known of the message a reply answers: loaded in the chat (a click goes to it), fetched on its own, still coming, or not had. */
     enum Quoted { LOADED, FETCHED, LOADING, NOT_LOADED }
@@ -171,15 +193,18 @@ public interface Timeline {
     record Hover(boolean react, List<String> quick, boolean more, boolean reply) {}
 
     /** Message {@code messageId}'s menu in chat {@code chatId}, in its order; none for a message the chat doesn't have. */
+    @Reads
     List<MessageItem> menu(String chatId, String messageId, Asking asking);
 
     /** The buttons over message {@code messageId} of chat {@code chatId}; none of them for a message it doesn't have. */
+    @Reads
     Hover hover(String chatId, String messageId);
 
     /**
      * What message {@code messageId} of chat {@code chatId} allows, as its menu and the keys do (R replies, E edits, T
      * transcribes; forwarding and deleting pick what allows them): none for a message the chat doesn't have.
      */
+    @Reads
     Set<Act> offers(String chatId, String messageId);
 
     /**
@@ -202,9 +227,11 @@ public interface Timeline {
      * kept ({@link KeptRow}) once the chat has nothing older to load here. Those come later: {@link #onChanged} tells when
      * they arrive, or the vault changes what may show.
      */
+    @Reads
     List<Row> rows(String chatId);
 
     /** The rows of only messages {@code messageIds} of chat {@code chatId}, grouped among themselves: a capture's. */
+    @Reads
     List<Row> rowsOf(String chatId, List<String> messageIds);
 
     /**
@@ -223,6 +250,7 @@ public interface Timeline {
     record Header(String title, String subtitle, String shared, @Nullable String serverId, String serverLink, String serverA11y) {}
 
     /** Chat {@code chatId}'s header; null for a chat this window can't have open. */
+    @Reads
     @Nullable Header header(String chatId);
 
     /**
@@ -233,6 +261,7 @@ public interface Timeline {
     record Pill(String reaction, int count, String countText, boolean mine, String who, String a11y) {}
 
     /** The reactions under message {@code messageId} of chat {@code chatId}, in the order they came. */
+    @Reads
     List<Pill> reactions(String chatId, String messageId);
 
     /**
@@ -259,12 +288,14 @@ public interface Timeline {
     record SharedView(List<Shelf> shelves) {}
 
     /** What was shared in chat {@code chatId} (the profile's "Media"), at most 60 of each kind. */
+    @Reads
     SharedView shared(String chatId);
 
     /**
      * The pictures a photo viewer opened on message {@code messageId} of chat {@code chatId} steps through, oldest first:
      * the chat's photos and pictures sent as documents; that message alone when it's none of them.
      */
+    @Reads
     List<String> gallery(String chatId, String messageId);
 
     /**
@@ -295,6 +326,7 @@ public interface Timeline {
     }
 
     /** What's being picked in chat {@code chatId} in this window now; {@link Picking#OFF} for nothing. */
+    @Reads
     Picking picking(String chatId);
 
     /** Starts picking in chat {@code chatId} for {@code purpose}, with message {@code messageId} picked. */
@@ -327,6 +359,7 @@ public interface Timeline {
     void unpin(String chatId);
 
     /** Chat {@code chatId}'s "Load older messages" now. */
+    @Reads
     OlderView older(String chatId);
 
     /**

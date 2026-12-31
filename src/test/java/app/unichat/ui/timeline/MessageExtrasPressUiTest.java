@@ -115,6 +115,12 @@ class MessageExtrasPressUiTest {
             fake.states.put(NOTE, new Transcript.Done("hola, ya llegué"));
             fake.listeners.forEach(Runnable::run);
         });
+        // Its row is drawn again with the transcript under it: the menu is asked for on that drawing, not the one before.
+        FxWait.until("the transcript shows under it", () -> {
+            javafx.scene.control.ListCell<?> c = Rows.cell(w, note);
+            return c != null && c.lookupAll("*").stream().anyMatch(n -> (n instanceof javafx.scene.text.Text t && "hola, ya llegué".equals(t.getText()))
+                    || (n instanceof javafx.scene.control.Labeled l && "hola, ya llegué".equals(l.getText())));
+        });
         Rows.choose(w, note, I18n.t("message.copyTranscript"));
         assertEquals("hola, ya llegué", Rows.clipboard());
     }

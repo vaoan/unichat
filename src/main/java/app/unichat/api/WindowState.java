@@ -103,6 +103,12 @@ public interface WindowState {
     /** Where {@code chatId} was being read: a message's id, or "" for its newest. */
     String scrolled(String chatId);
 
+    /**
+     * Where a window opening {@code chatId} starts: the message (its id) the person left it read at on another of their
+     * computers, given once (to the first window opening it; reading it here first lets it go), else "" for its newest.
+     */
+    String openedAt(String chatId);
+
     /** The window has the focus, or lost it: notices go to the one that had it last, and none for a chat it shows focused. */
     void focus(boolean focused);
 

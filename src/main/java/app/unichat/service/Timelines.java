@@ -25,6 +25,12 @@ final class Timelines implements Timeline {
     private final MessageMenus menus;
     /** Its rows, built again at each change: each message's content kept while it stays the same. */
     private final ThreadRows threadRows = new ThreadRows();
+    /**
+     * The stickers and GIFs already seen here, each chat's messages' ids: each kept among the recents once. A chat's
+     * set holds only messages it has loaded (a count bound would let a long chat's first ones be seen again at each
+     * build); the chats are bounded instead, one opened again after many others seeing its stickers again once.
+     */
+    private final Map<String, Set<String>> seenOnce = app.unichat.support.BoundedMap.byUse(64);
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
     /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}). */
@@ -101,6 +107,7 @@ final class Timelines implements Timeline {
         Map<String, Message> byId = new java.util.HashMap<>();
         for (Message m : messages) byId.put(m.id(), m);
         built = new Built(chatId, Map.copyOf(byId));
+        seen(chatId, messages, true);
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
@@ -115,17 +122,52 @@ final class Timelines implements Timeline {
     public List<Row> rowsOf(String chatId, List<String> messageIds) {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
+        seen(chatId, picked, false);
         return threadRows.build(picked, around(chatId));
     }
 
     /**
+     * The stickers and GIFs a window is given rows of are seen: kept among the recents here, where the rows are built.
+     * The window telling it from drawing each row waited on the core there (2026-12-30).
+     */
+    private void seen(String chatId, List<Message> messages, boolean all) {
+        Set<String> before;
+        synchronized (seenOnce) {
+            before = seenOnce.computeIfAbsent(chatId, k -> new java.util.HashSet<>());
+            // All its loaded messages given: what's no longer loaded is let go (it can't be drawn without being loaded).
+            if (all) before.retainAll(messages.stream().map(Message::id).collect(java.util.stream.Collectors.toSet()));
+        }
+        Picks p = null;
+        for (Message m : messages) {
+            String url = m.mediaUrl();
+            // A link's GIF is on the web, not on the server: nothing the library could send again.
+            if (!MessageActions.isStickerOrGif(m) || url == null || !url.startsWith(app.unichat.model.Mxc.SCHEME)) continue;
+            // Each message once, as when its row was first drawn: the library telling a change redraws the rows,
+            // and telling it again at each build would never end.
+            synchronized (seenOnce) {
+                if (!before.add(m.id())) continue;
+            }
+            if (p == null) p = picks();
+            p.seen(MediaLibrary.of(m));
+        }
+    }
+
+    /**
      * What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now,
-     * and the spoilers revealed in this window.
+     * each message's buttons and pills, and the spoilers revealed in this window.
      */
     private ThreadRows.Around around(String chatId) {
-        Chat c = views.service().chat(chatId);
-        return new ThreadRows.Around(c != null && c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
-                id -> revealed.getOrDefault(key(chatId, id), Set.of()));
+        ChatService svc = views.service();
+        Chat c = svc.chat(chatId);
+        java.util.function.Function<String, Set<Integer>> shown = id -> revealed.getOrDefault(key(chatId, id), Set.of());
+        if (c == null) {
+            return new ThreadRows.Around(false, id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
+                    m -> ThreadRows.Actions.NONE, shown);
+        }
+        String me = svc.myUserId();
+        java.util.function.Function<Message, HoverBar> bars = menus.hoverBars(c);
+        return new ThreadRows.Around(c.group(), id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
+                m -> new ThreadRows.Actions(bars.apply(m), ReactionPills.of(m, c, me)), shown);
     }
 
     private static String key(String chatId, String messageId) { return chatId + "\n" + messageId; }

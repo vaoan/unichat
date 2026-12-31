@@ -183,6 +183,10 @@ public final class NewChatPane extends VBox {
         @Override
         protected void updateItem(NewChat.@Nullable ContactRow r, boolean empty) {
             super.updateItem(r, empty);
+            app.unichat.support.Drawing.run(() -> draw(r, empty));
+        }
+
+        private void draw(NewChat.@Nullable ContactRow r, boolean empty) {
             if (empty || r == null) {
                 setGraphic(null);
                 setAccessibleText(null);
