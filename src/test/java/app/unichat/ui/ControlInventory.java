@@ -33,12 +33,14 @@ final class ControlInventory {
 
     private static final Pattern SITE = Pattern.compile(
             "\\b(?:Icons\\.)?iconButton\\("
-            + "|\\bnew (?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem|Menu|Slider)\\b(?!\\[)"
+            + "|\\bRichText\\.link\\(|\\bEmojiPicker\\.button\\(|\\bsaveButton\\((?!Runnable )"
+            + "|\\bnew (?:javafx\\.scene\\.control\\.)?(?:Button|ToggleButton|MenuButton|SplitMenuButton|CheckBox|RadioButton|Hyperlink|MenuItem|CheckMenuItem|RadioMenuItem|Menu|Slider)\\b(?!\\[)"
             + "|\\bChatMenus\\.item\\(|\\bChips\\.sticky\\("
             + "|\\bsetOn(?:MouseClicked|MousePressed|MouseReleased|ContextMenuRequested)\\("
             + "|addEvent(?:Handler|Filter)\\(MouseEvent\\.MOUSE_(?:CLICKED|PRESSED|RELEASED)");
     private static final Pattern TEXT_KEY = Pattern.compile("I18n\\.t\\(\"([^\"]+)\"");
-    private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*(?:new \\w+|(?:Icons\\.)?iconButton|ChatMenus\\.item|Chips\\.sticky)\\b");
+    private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*=\\s*(?:new [\\w.]+|(?:Icons\\.)?iconButton|ChatMenus\\.item|Chips\\.sticky"
+            + "|RichText\\.link|EmojiPicker\\.button|(?:VideoControls\\.)?saveButton)\\b");
     /**
      * A method or constructor's declaration (a class's own, or a nested class's at the next indent): what a control's key
      * is named under, so a control added elsewhere in the file never takes another's key. A statement isn't one: no
@@ -57,6 +59,10 @@ final class ControlInventory {
      */
     static final Map<String, String> NOT_CONTROLS = Map.of(
             "Icons.java:iconButton.site", "Icons.iconButton itself: each call is a control of its own",
+            "Icons.java:iconButton.b", "Icons.iconButton's own button: each call is a control of its own",
+            "emoji/EmojiPicker.java:button.b", "EmojiPicker.button itself: each call is a control of its own",
+            "media/VideoControls.java:saveButton.video.save", "VideoControls.saveButton itself: each call is a control of its own",
+            "timeline/RichText.java:link.h", "RichText.link itself: each call (a message's, a preview's, a profile's) is a control of its own",
             "Chips.java:sticky.b", "Chips.sticky itself: each call is a control of its own",
             "chats/ChatMenus.java:item.i", "ChatMenus.item itself: each call is a control of its own",
             "emoji/EmojiGrid.java:probe", "never shown: it measures how big an emoji's button is",
