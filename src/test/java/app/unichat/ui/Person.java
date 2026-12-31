@@ -104,9 +104,13 @@ public final class Person {
         hover(n);
         assertTrue(FxWait.fx(() -> !n.isDisabled() && PersonWindow.shown(n)), "pressed while it can't be: " + n);
         // What the press reaches is what's on top at the pointer: n, or what's inside it, never what covers it.
-        // Looked at as the press arrives: what it reached may be swapped right after (a play button's icon, a row's cell).
-        List<String> reached = new CopyOnWriteArrayList<>();
-        javafx.event.EventHandler<MouseEvent> heard = e -> reached.add(e.getTarget() instanceof Node r && inside(r, n) ? "it" : String.valueOf(e.getTarget()));
+        // Asked as it's heard: the press may change what n draws (a button's picture turning busy takes the old one out).
+        List<Object> reached = new CopyOnWriteArrayList<>();
+        List<Boolean> inN = new CopyOnWriteArrayList<>();
+        javafx.event.EventHandler<MouseEvent> heard = e -> {
+            reached.add(e.getTarget());
+            inN.add(e.getTarget() instanceof Node r && inside(r, n));
+        };
         javafx.scene.Scene scene = FxWait.fx(n::getScene);
         FxWait.onFx(() -> scene.addEventFilter(MouseEvent.MOUSE_PRESSED, heard));
         try {
@@ -114,7 +118,7 @@ public final class Person {
         } finally {
             FxWait.onFx(() -> scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, heard));
         }
-        assertTrue(reached.contains("it"), "the press reached " + reached + ", not " + n);
+        assertTrue(inN.contains(true), "the press reached " + reached + ", not " + n);
     }
 
     /** Whether {@code r} is {@code n} or inside it. */
@@ -414,6 +418,38 @@ public final class Person {
         List<Window> before = FxWait.fx(Person::showing);
         rightPress(control);
         return opened(owner, control, before);
+    }
+
+    /**
+     * The same through a right-click on {@code control}, for a menu shown on its window at the pointer with no node under
+     * it (a message's: its row may be drawn again while the menu is open): the one that window shows that wasn't before.
+     */
+    public Opened opensByRightPressOnItsWindow(Node control) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        Window window = FxWait.fx(() -> control.getScene().getWindow());
+        rightPress(control);
+        return openedOn(window, control, before);
+    }
+
+    /** The same through keys, for a menu shown on {@code inWindow}'s window with no node under it. */
+    public Opened opensByKeysOnItsWindow(Node inWindow, KeyCode... chord) throws InterruptedException {
+        List<Window> before = FxWait.fx(Person::showing);
+        Window window = FxWait.fx(() -> inWindow.getScene().getWindow());
+        keys(chord);
+        return openedOn(window, inWindow, before);
+    }
+
+    private Opened openedOn(Window window, Node from, List<Window> before) throws InterruptedException {
+        FxWait.until("a menu opens on the window of " + from, () -> shownOn(window, before) != null);
+        return new Opened(from, Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> shownOn(window, before))), before);
+    }
+
+    private static @Nullable PopupWindow shownOn(Window window, List<Window> before) {
+        for (Window w : Window.getWindows()) {
+            if (w instanceof PopupWindow p && !(w instanceof Tooltip) && p.isShowing() && !before.contains(p) && p.getOwnerNode() == null
+                    && p.getOwnerWindow() == window) return p;
+        }
+        return null;
     }
 
     /** The same through keys, with the keyboard on {@code owner} (the menu key, Enter on a row). */

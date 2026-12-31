@@ -25,6 +25,7 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("fake-tool-skipped-on-windows", new String[] {"src/test/java/app/unichat/autosave/XTest.java", "    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script"}), // lesson-ok: fake-tool-skipped-on-windows
+            Map.entry("row-menu-on-node", new String[] {"src/main/java/app/unichat/ui/timeline/ThreadPane.java", "                messageActions.messageMenu(m).show(cell, Side.BOTTOM, 40, -10);"}), // lesson-ok: row-menu-on-node
             Map.entry("weak-listener-never-removed", new String[] {"src/main/java/app/unichat/ui/X.java", "        Icons.SCALE.addListener(new javafx.beans.WeakInvalidationListener(fit));"}), // lesson-ok: weak-listener-never-removed
             Map.entry("focus-within-wait", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        FxWait.until(\"the list has the keyboard\", list::isFocusWithin);"}), // lesson-ok: focus-within-wait
             Map.entry("press-test-fire", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        button.fire();"}), // lesson-ok: press-test-fire

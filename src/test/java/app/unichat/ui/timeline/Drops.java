@@ -42,13 +42,40 @@ final class Drops {
         });
     }
 
+    /**
+     * The event delivered as the platform does: to the node on top at {@code target}'s middle, from where it bubbles up.
+     * A drop meant for the box that lands on something over it (a banner, a popup's node) fails here, not passes.
+     */
     private static DragEvent deliver(Node target, EventType<DragEvent> type, Dragboard board) {
         Bounds b = target.getLayoutBounds();
         Point2D scene = target.localToScene(b.getCenterX(), b.getCenterY());
         Point2D screen = target.localToScreen(b.getCenterX(), b.getCenterY());
+        Node top = pick(target.getScene().getRoot(), scene);
+        if (top == null || !within(top, target)) throw new AssertionError("a drop at the middle of " + target + " lands on " + top);
         DragEvent e = new DragEvent(type, board, scene.getX(), scene.getY(), screen.getX(), screen.getY(), TransferMode.COPY, null, null, null);
-        Event.fireEvent(target, e);
+        Event.fireEvent(top, e);
         return e;
+    }
+
+    /** The node on top at {@code at} (scene coordinates) under {@code n}: the last child drawn that holds it, deepest first. */
+    private static @org.jspecify.annotations.Nullable Node pick(Node n, Point2D at) {
+        if (!n.isVisible() || n.isMouseTransparent() || n.isDisabled()) return null;
+        Point2D local = n.sceneToLocal(at);
+        if (n instanceof javafx.scene.Parent p) {
+            List<Node> kids = p.getChildrenUnmodifiable();
+            for (int i = kids.size() - 1; i >= 0; i--) {
+                Node hit = pick(kids.get(i), at);
+                if (hit != null) return hit;
+            }
+            // A pane picks itself only where it draws (a background) or when asked to pick its bounds.
+            if (!(p instanceof javafx.scene.layout.Region r) || (r.getBackground() == null && !r.isPickOnBounds())) return null;
+        }
+        return n.contains(local) ? n : null;
+    }
+
+    private static boolean within(Node n, Node ancestor) {
+        for (Node x = n; x != null; x = x.getParent()) if (x == ancestor) return true;
+        return false;
     }
 
     /**

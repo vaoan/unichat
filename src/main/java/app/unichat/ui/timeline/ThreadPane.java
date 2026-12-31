@@ -760,7 +760,7 @@ public final class ThreadPane extends BorderPane {
             case MESSAGE_MENU -> { // a deleted one's too: what it said
                 var cell = list.lookupAll(".row-cell").stream()
                         .filter(n -> n instanceof RowCell rc && rc.isSelected()).findFirst().orElse(list);
-                messageActions.messageMenu(m).show(cell, Side.BOTTOM, 40, -10);
+                MessageActionsUi.showUnder(messageActions.messageMenu(m), cell, 40, -10);
             }
             default -> {
                 return false;

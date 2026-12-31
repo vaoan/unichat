@@ -98,9 +98,10 @@ final class Rows {
     }
 
     /**
-     * What {@code selector} finds in {@code m}'s row once it stays put with its middle inside the list, turning the wheel
-     * towards it while it's cut off: a row's middle in view can leave a part of it under the box, and rows above it still
-     * take their real height a pulse later (a link's preview arriving), moving it.
+     * What {@code selector} finds in {@code m}'s row once it stays put ({@link Person#still}) with its middle inside the
+     * list, turning the wheel towards it while it's cut off: a row's middle in view can leave a part of it under the box.
+     * A row drawn again meanwhile (a transcript or a link's preview arriving) is found anew, as a person aims at what's
+     * there now.
      */
     private static Node steady(PersonWindow w, Message m, String selector) throws InterruptedException {
         Node list = w.find(".timeline");
@@ -113,14 +114,23 @@ final class Rows {
                 show(w, m);
                 continue;
             }
-            double y = FxWait.fx(() -> middle(n));
-            FxWait.settled();
-            if (Double.compare(FxWait.fx(() -> middle(n)), y) != 0) continue; // still moving
+            if (!stays(n)) continue;
             double off = FxWait.fx(() -> offView(list, n));
             if (off == 0) return n;
             w.person.wheel(list, off > 0 ? 1 : -1); // below the view: towards the newer ones
         }
         throw new AssertionError(selector + " of " + m.id() + " never stays in the list's view");
+    }
+
+    /** Whether {@code n} stayed put, false if it was drawn again first (it left the scene). */
+    private static boolean stays(Node n) throws InterruptedException {
+        try {
+            Person.still(n);
+            return true;
+        } catch (AssertionError drawnAgain) {
+            if (FxWait.fx(() -> n.getScene() == null)) return false;
+            throw drawnAgain;
+        }
     }
 
     private static double middle(Node n) {
@@ -135,10 +145,9 @@ final class Rows {
         return y > view.getMaxY() ? y - view.getMaxY() : y < view.getMinY() ? y - view.getMinY() : 0;
     }
 
-    /** {@code m}'s bubble, its row shown. */
+    /** {@code m}'s bubble, its row shown and staying put. */
     static Node bubble(PersonWindow w, Message m) throws InterruptedException {
-        ListCell<?> c = show(w, m);
-        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> c.lookup(".bubble")));
+        return in(w, m, ".bubble");
     }
 
     /** {@code m}'s hover bar, revealed as a person does: the pointer onto its bubble. */
@@ -161,8 +170,8 @@ final class Rows {
 
     /** {@code m}'s menu, opened with a right-click on its bubble. */
     static Person.Opened menu(PersonWindow w, Message m) throws InterruptedException {
-        // Over the list: a row drawn again meanwhile (a new bubble for the same message) shows the same menu.
-        return w.person.opensByRightPress(bubble(w, m), w.find(".timeline"));
+        // On the window: a row drawn again meanwhile (a new bubble for the same message) leaves it open.
+        return w.person.opensByRightPressOnItsWindow(bubble(w, m));
     }
 
     /** {@code m}'s menu item {@code label} chosen with the pointer: the menu opened with a right-click, the item pressed. */

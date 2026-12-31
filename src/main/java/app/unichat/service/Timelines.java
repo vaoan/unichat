@@ -33,8 +33,16 @@ final class Timelines implements Timeline {
     private final Map<String, Set<String>> seenOnce = app.unichat.support.BoundedMap.byUse(64);
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
-    /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}). */
-    private final Map<String, Set<Integer>> revealed = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}), with the words they're in. */
+    private final Map<String, Shown> revealed = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Spoilers revealed in a message's {@code words} (their hash): an edit is other words, whose spoilers weren't the ones
+     * revealed, while a reaction or a status leaves them as they were.
+     */
+    private record Shown(int words, Set<Integer> places) {
+        Set<Integer> of(int now) { return words == now ? places : Set.of(); }
+    }
 
     Timelines(WindowViews views, String window) {
         this.views = views;
@@ -111,7 +119,7 @@ final class Timelines implements Timeline {
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
-        List<Row> rows = threadRows.build(messages, around(chatId));
+        List<Row> rows = threadRows.build(messages, around(chatId, m -> shown(chatId, m)));
         if (kept.isEmpty()) return rows;
         List<Row> all = new java.util.ArrayList<>(kept);
         all.addAll(rows);
@@ -123,7 +131,8 @@ final class Timelines implements Timeline {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
         seen(chatId, picked, false);
-        return threadRows.build(picked, around(chatId));
+        // A capture is shown to others: what this window revealed stays hidden in it.
+        return threadRows.build(picked, around(chatId, m -> Set.of()));
     }
 
     /**
@@ -156,10 +165,9 @@ final class Timelines implements Timeline {
      * What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now,
      * each message's buttons and pills, and the spoilers revealed in this window.
      */
-    private ThreadRows.Around around(String chatId) {
+    private ThreadRows.Around around(String chatId, java.util.function.Function<Message, Set<Integer>> shown) {
         ChatService svc = views.service();
         Chat c = svc.chat(chatId);
-        java.util.function.Function<String, Set<Integer>> shown = id -> revealed.getOrDefault(key(chatId, id), Set.of());
         if (c == null) {
             return new ThreadRows.Around(false, id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
                     m -> ThreadRows.Actions.NONE, shown);
@@ -172,18 +180,33 @@ final class Timelines implements Timeline {
 
     private static String key(String chatId, String messageId) { return chatId + "\n" + messageId; }
 
+    /** The places of {@code m}'s spoilers revealed in this window, while its words are the ones they were revealed in. */
+    private Set<Integer> shown(String chatId, Message m) {
+        Shown s = revealed.get(key(chatId, m.id()));
+        return s == null ? Set.of() : s.of(words(m));
+    }
+
+    private static int words(Message m) { return MessageContents.of(m).words().hashCode(); }
+
     @Override
     public void reveal(String chatId, String messageId, int veil) {
         Message m = loaded(chatId, messageId);
         if (m == null) return;
         String key = key(chatId, messageId);
-        Set<Integer> shown = revealed.getOrDefault(key, Set.of());
-        int place = Spoilers.at(MessageContents.of(m).words(), shown, veil);
-        if (place < 0) return;
-        Set<Integer> now = new java.util.HashSet<>(shown);
-        now.add(place);
-        revealed.put(key, Set.copyOf(now));
-        views.openChats().rowsChanged(window, chatId);
+        List<app.unichat.api.MessageTree.Part> parts = MessageContents.of(m).words();
+        int words = parts.hashCode();
+        boolean[] changed = {false};
+        // In one step: two veils pressed at once each count from what the other revealed, and neither is lost.
+        revealed.compute(key, (k, was) -> {
+            Set<Integer> shown = was == null ? Set.of() : was.of(words);
+            int place = Spoilers.at(parts, shown, veil);
+            if (place < 0) return was;
+            Set<Integer> now = new java.util.HashSet<>(shown);
+            now.add(place);
+            changed[0] = true;
+            return new Shown(words, Set.copyOf(now));
+        });
+        if (changed[0]) views.openChats().rowsChanged(window, chatId);
     }
 
     @Override

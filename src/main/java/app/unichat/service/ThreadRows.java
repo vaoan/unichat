@@ -51,13 +51,13 @@ public final class ThreadRows {
      * What a chat's rows are drawn in: whether it's a group (others' names and pictures show), what's known of the
      * messages replies answer that aren't loaded ({@code far}, by id), the person's time zone and now, each message's
      * buttons over it and reactions' pills ({@code actions}), sent with its row so drawing it never asks the core, and the
-     * places of each message's spoilers the person revealed ({@code revealed}, by id: {@link Spoilers}).
+     * places of each message's spoilers the person revealed ({@code revealed}: {@link Spoilers}).
      */
     public record Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now, Function<Message, Actions> actions,
-                         Function<String, Set<Integer>> revealed) {
+                         Function<Message, Set<Integer>> revealed) {
         /** With no buttons over a message nor pills under it, and no spoiler revealed. */
         public Around(boolean group, Function<String, Far> far, ZoneId zone, Instant now) {
-            this(group, far, zone, now, m -> Actions.NONE, id -> Set.of());
+            this(group, far, zone, now, m -> Actions.NONE, m -> Set.of());
         }
     }
 
@@ -91,7 +91,7 @@ public final class ThreadRows {
             boolean last = !sameGroup(m, next, zone);
             Actions acts = around.actions().apply(m);
             Look look = RowLooks.of(m, first, last, around.group(), reply(m, byId, around), zone).with(acts.hover(), acts.pills());
-            Set<Integer> shown = around.revealed().apply(m.id());
+            Set<Integer> shown = around.revealed().apply(m);
             // A reply's original changing redraws it too, and so does a spoiler revealed: they're only ever added, so
             // their count tells (a set's hash doesn't: the first spoiler's place, 0, hashes to 0).
             int revision = 31 * m.revision() + look.hashCode() + 37 * shown.size();
