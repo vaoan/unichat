@@ -185,7 +185,8 @@ public final class Person {
 
     /** {@code text} typed key by key (letters, digits and spaces). */
     public void type(String text) throws InterruptedException {
-        for (char c : text.toCharArray()) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
             KeyCode k = c == ' ' ? KeyCode.SPACE : KeyCode.getKeyCode(String.valueOf(Character.toUpperCase(c)));
             if (k == null) throw new IllegalArgumentException("no key for " + c);
             if (Character.isUpperCase(c)) keys(KeyCode.SHIFT, k);
