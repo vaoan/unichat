@@ -105,4 +105,37 @@ class TimelinesRevealTest {
         m.setHtml("<span data-mx-spoiler>otro secreto</span>");
         assertTrue(veiled(row(w)), "an edit is another text: its spoiler wasn't the one revealed");
     }
+
+    /**
+     * Veils lifted at the same moment (the window's thread and the wire's) each lift the first one still veiled: none is
+     * lost. A read of the places then a put of them, apart, let two count from the same places and one reveal undo the
+     * other; many threads let go together, many rounds, show it.
+     */
+    @Test
+    void veilsLiftedAtTheSameTimeAllStayLifted() throws Exception {
+        int hands = 8;
+        StringBuilder html = new StringBuilder();
+        for (int i = 0; i < hands; i++) html.append("<span data-mx-spoiler>secreto ").append(i).append("</span> ");
+        m.setBody("secretos");
+        m.setHtml(html.toString());
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(hands);
+        try {
+            for (int round = 0; round < 200; round++) {
+                Timeline w = views.timeline("w" + round); // a window of its own: nothing revealed yet
+                java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+                List<java.util.concurrent.Future<?>> lifts = new ArrayList<>();
+                for (int i = 0; i < hands; i++) lifts.add(pool.submit(() -> {
+                    go.await();
+                    w.reveal("!c", "$s", 0); // the first veil this window still shows
+                    return null;
+                }));
+                go.countDown();
+                for (java.util.concurrent.Future<?> f : lifts) f.get();
+                Timeline.MessageRow r = row(w);
+                assertFalse(veiled(r), "round " + round + ": every veil lifted, none lost: " + r.content().words());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }
