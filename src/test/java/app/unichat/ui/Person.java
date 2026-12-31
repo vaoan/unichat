@@ -59,6 +59,17 @@ public final class Person {
         press(n, MouseButton.SECONDARY);
     }
 
+    /** {@code n} pressed, the pointer moved {@code dy} down (up when negative) with the button held, a step at a time, and let go. */
+    public void drag(Node n, double dy) throws InterruptedException {
+        Point2D from = FxWait.fx(() -> middle(n));
+        hover(n);
+        act(() -> robot.mousePress(MouseButton.PRIMARY));
+        FxWait.settled();
+        for (int i = 1; i <= 4; i++) moveTo(from.getX(), from.getY() + dy * i / 4);
+        act(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        FxWait.settled();
+    }
+
     /** {@code n} pressed twice in a row, as a double click. */
     public void doublePress(Node n) throws InterruptedException {
         hover(n);
