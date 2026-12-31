@@ -115,7 +115,9 @@ public final class Person {
     private static boolean inView(Node n, javafx.scene.control.ScrollPane pane) {
         Bounds view = pane.localToScreen(pane.getLayoutBounds());
         Bounds b = n.localToScreen(n.getBoundsInLocal());
-        return view != null && b != null && view.contains(b.getCenterX(), b.getCenterY());
+        Bounds window = n.getScene() == null ? null : n.getScene().getRoot().localToScreen(n.getScene().getRoot().getLayoutBounds());
+        return view != null && b != null && window != null && view.contains(b.getCenterX(), b.getCenterY())
+                && window.contains(b.getCenterX(), b.getCenterY());
     }
 
     /** The main button pressed and let go at {@code x, y} of {@code n} (its own coordinates): a spot beside what's in it. */
