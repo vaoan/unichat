@@ -91,7 +91,7 @@ public final class Person {
     /** The pointer onto {@code over} and the wheel turned {@code notches} (towards the end when positive, on most systems). */
     public void wheel(Node over, int notches) throws InterruptedException {
         hover(over);
-        act(() -> robot.mouseWheel(notches));
+        act(() -> turned(notches));
         FxWait.settled();
     }
 
@@ -175,6 +175,30 @@ public final class Person {
                     (int) x - w.getX(), (int) y - w.getY(), (int) x, (int) y, com.sun.glass.events.KeyEvent.MODIFIER_BUTTON_PRIMARY, false, false);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("the headless platform changed: a drag with the button held can't be sent", e);
+        }
+    }
+
+    /**
+     * The wheel turned {@code notches} where the pointer is, as the robot turns it (a notch towards the start is +1, 40
+     * px), but at the right spot: the headless robot sends its wheel at the pointer's screen coordinates as if they were
+     * the window's own (JavaFX 27's {@code HeadlessRobot.mouseWheel}), so it scrolled what lay a window's offset below
+     * the pointer, and a scroll pane under it never moved.
+     */
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // the platform's own view: nothing public sends a wheel there
+    private void turned(int notches) {
+        try {
+            Object glass = field(robot, Robot.class, "peer");
+            com.sun.glass.ui.Window w = (com.sun.glass.ui.Window) field(glass, glass.getClass(), "activeWindow");
+            int x = (int) robot.getMouseX();
+            int y = (int) robot.getMouseY();
+            java.lang.reflect.Method notify = com.sun.glass.ui.View.class.getDeclaredMethod("notifyScroll", int.class, int.class, int.class,
+                    int.class, double.class, double.class, int.class, int.class, int.class, int.class, int.class, double.class, double.class);
+            notify.setAccessible(true);
+            for (int i = 0; i < Math.abs(notches); i++) {
+                notify.invoke(w.getView(), x - w.getX(), y - w.getY(), x, y, 0.0, notches > 0 ? -1.0 : 1.0, 0, 0, 0, 0, 0, 40.0, 40.0);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the headless platform changed: a wheel can't be turned where the pointer is", e);
         }
     }
 
