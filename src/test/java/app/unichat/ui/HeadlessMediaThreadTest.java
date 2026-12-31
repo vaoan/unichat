@@ -22,6 +22,6 @@ class HeadlessMediaThreadTest {
         assertDoesNotThrow(() -> HeadlessMediaThread.check(0));
         assertDoesNotThrow(() -> HeadlessMediaThread.check(1), "already initialized on that thread");
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> HeadlessMediaThread.check(0x80010106));
-        assertTrue(e.getMessage().contains("80010106"), e.getMessage());
+        assertTrue(String.valueOf(e.getMessage()).contains("80010106"), e.getMessage());
     }
 }
