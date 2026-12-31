@@ -25,6 +25,8 @@ final class Timelines implements Timeline {
     private final MessageMenus menus;
     /** Its rows, built again at each change: each message's content kept while it stays the same. */
     private final ThreadRows threadRows = new ThreadRows();
+    /** The stickers and GIFs already seen here, by chat and message: each kept among the recents once. */
+    private final Map<String, Boolean> seenOnce = app.unichat.support.BoundedMap.byUse(4096);
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
 
@@ -128,6 +130,11 @@ final class Timelines implements Timeline {
             String url = m.mediaUrl();
             // A link's GIF is on the web, not on the server: nothing the library could send again.
             if (!MessageActions.isStickerOrGif(m) || url == null || !url.startsWith(app.unichat.model.Mxc.SCHEME)) continue;
+            // Each message once, as when its row was first drawn: the library telling a change redraws the rows,
+            // and telling it again at each build would never end.
+            synchronized (seenOnce) {
+                if (seenOnce.put(m.chatId() + "\n" + m.id(), Boolean.TRUE) != null) continue;
+            }
             if (p == null) p = picks();
             p.seen(MediaLibrary.of(m));
         }

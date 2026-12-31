@@ -226,10 +226,11 @@ class MessageMenusTest {
 
     /**
      * A sticker a window is given rows of is seen, kept among the recents by the core building them: the window told
-     * it from drawing each row, a call to the core that waited there (2026-12-30). A link's GIF, on the web, isn't kept.
+     * it from drawing each row, a call to the core that waited there (2026-12-30). A link's GIF, on the web, isn't kept,
+     * and each message is seen once: the library's change redraws the rows, and seeing it at each build never ended.
      */
     @Test
-    void theStickersOfTheRowsGivenAreKeptAmongTheRecents() {
+    void theStickersOfTheRowsGivenAreKeptAmongTheRecentsEachOnce() throws Exception {
         Message sticker = text("$s", false, "");
         sticker.setType(MessageType.STICKER);
         sticker.setMediaUrl("mxc://s/sticker");
@@ -241,8 +242,10 @@ class MessageMenusTest {
         assertEquals(List.of(), picks.recents(MediaLibrary.Kind.STICKER), "nothing seen yet");
         var _ = timeline.rows("!c");
         assertEquals(List.of("mxc://s/sticker"), picks.recents(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList());
+        picks.act(MediaLibrary.of(sticker), app.unichat.api.Picks.Act.REMOVE_RECENT).get(); // the person took it out of the recents
         var _ = timeline.rowsOf("!c", List.of("$s"));
-        assertEquals(1, picks.recents(MediaLibrary.Kind.STICKER).size(), "seen again: kept once");
+        var _ = timeline.rows("!c");
+        assertEquals(List.of(), picks.recents(MediaLibrary.Kind.STICKER), "each message seen once: a build never puts it back");
     }
 
     @Test
