@@ -176,8 +176,10 @@ class PersonUiTest {
     void aDragMovesTheSliderAndPressesLandWhereThePointerIs() throws Exception {
         javafx.scene.control.Slider sl = java.util.Objects.requireNonNull(slider);
         javafx.scene.Node thumb = app.unichat.Present.of(FxWait.<javafx.scene.@Nullable Node, RuntimeException>fx(() -> sl.lookup(".thumb")));
+        double before = FxWait.fx(() -> thumb.localToScreen(thumb.getBoundsInLocal()).getCenterX());
         p().drag(thumb, 120, 0);
-        assertTrue(FxWait.fx(sl::getValue) > 20, "dragged right: " + FxWait.fx(sl::getValue));
+        // The thumb went all the way with the pointer, not only its first step (the headless robot's drags held no button).
+        assertEquals(before + 120, FxWait.fx(() -> thumb.localToScreen(thumb.getBoundsInLocal()).getCenterX()), 2, "value " + FxWait.fx(sl::getValue));
         javafx.scene.layout.Pane pd = java.util.Objects.requireNonNull(pad);
         p().pressAt(pd, 10, 20);
         p().pressHere();

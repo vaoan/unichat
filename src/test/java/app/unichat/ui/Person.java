@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import app.unichat.Present;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
@@ -143,9 +144,49 @@ public final class Person {
         moveTo(from.getX(), from.getY());
         act(() -> robot.mousePress(MouseButton.PRIMARY));
         FxWait.settled();
-        for (int i = 1; i <= 4; i++) moveTo(from.getX() + dx * i / 4, from.getY() + dy * i / 4);
+        for (int i = 1; i <= 4; i++) {
+            double x = from.getX() + dx * i / 4;
+            double y = from.getY() + dy * i / 4;
+            act(() -> held(x, y));
+            FxWait.settled();
+        }
         act(() -> robot.mouseRelease(MouseButton.PRIMARY));
         FxWait.settled();
+    }
+
+    /**
+     * The pointer to {@code (x, y)} with the main button held, as Glass's own platforms send it. The headless robot sends
+     * its drags with no button down (JavaFX 27's {@code HeadlessRobot.mouseMove}: modifiers 0), so the scene let go of
+     * what was pressed after the first step and a slider's thumb stopped there (a settings slider dragged half way told
+     * 1.14 of 10). This is that drag with the button's mask, to the window the robot is over, the robot's pointer moved
+     * along; nothing else of the platform's is skipped.
+     */
+    private void held(double x, double y) {
+        try {
+            Object glass = field(robot, javafx.scene.robot.Robot.class, "peer");
+            set(glass, "mouseX", x);
+            set(glass, "mouseY", y);
+            com.sun.glass.ui.Window w = (com.sun.glass.ui.Window) field(glass, glass.getClass(), "activeWindow");
+            java.lang.reflect.Method notify = com.sun.glass.ui.View.class.getDeclaredMethod("notifyMouse",
+                    int.class, int.class, int.class, int.class, int.class, int.class, int.class, boolean.class, boolean.class);
+            notify.setAccessible(true);
+            notify.invoke(w.getView(), com.sun.glass.events.MouseEvent.DRAG, com.sun.glass.events.MouseEvent.BUTTON_LEFT,
+                    (int) x - w.getX(), (int) y - w.getY(), (int) x, (int) y, com.sun.glass.events.KeyEvent.MODIFIER_BUTTON_PRIMARY, false, false);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("the headless platform changed: a drag with the button held can't be sent", e);
+        }
+    }
+
+    private static Object field(Object of, Class<?> in, String name) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = in.getDeclaredField(name);
+        f.setAccessible(true);
+        return Present.of(f.get(of));
+    }
+
+    private static void set(Object of, String name, double value) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = of.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        f.setDouble(of, value);
     }
 
     /**
