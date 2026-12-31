@@ -41,21 +41,14 @@ public final class Downloads {
     }
 
     /** No byte for this long and a download gives up: a stalled one held the local server's lock for good. */
-    static final Duration STALL = Duration.ofSeconds(60);
-
-    private static final java.util.concurrent.ScheduledExecutorService GUARD =
-            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "download-stall-guard");
-                t.setDaemon(true);
-                return t;
-            });
+    static final Duration STALL = StalledBody.QUIET;
 
     @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "the downloaded file's SHA-256 against the one pinned in the app: both public, nothing secret to find by timing")
     static void fetch(String url, long size, String sha256, Path target, String what, DoubleConsumer progress,
                       Consumer<Path> beforeMove, Duration stall) throws IOException, InterruptedException {
-        // The request's timeout bounds the wait for the headers; the guard below, each wait for the body.
+        // The request's timeout bounds the wait for the headers; StalledBody, each wait for the body.
         HttpResponse<InputStream> res = HttpClients.Kind.WEB.client().send(HttpRequest.newBuilder(URI.create(url)).timeout(STALL).build(),
-                HttpResponse.BodyHandlers.ofInputStream());
+                StalledBody.of(HttpResponse.BodyHandlers.ofInputStream(), stall));
         if (res.statusCode() != 200) {
             res.body().close(); // left open, the connection stayed busy with a body nobody reads
             throw new IOException(I18n.t("download.http", res.statusCode(), what));
@@ -65,58 +58,30 @@ public final class Downloads {
             SafeFile.at(target, ".part").beforeMove(part -> {
                 if (!HexFormat.of().formatHex(md.digest()).equals(sha256)) throw new IOException(I18n.t("download.corrupt", what));
                 beforeMove.accept(part);
-            }).write(out -> copy(in, out, size, stall, what, done -> {
+            }).write(out -> copy(in, out, size, what, done -> {
                 if (size > 0) progress.accept(Math.min(1, (double) done / size));
             }));
         }
     }
 
-    /**
-     * Copies {@code in} to {@code out}, at most {@code size} bytes when known, giving up when no byte arrives for {@code stall}: the guard interrupts the read
-     * (the HTTP body's read waits interruptibly; closing it doesn't wake that wait).
-     */
-    @SuppressWarnings("Finally") // a stall ends the copy with whatever the interrupt threw: the stall is what to say
-    private static void copy(InputStream in, java.io.OutputStream out, long size, Duration stall, String what,
-                             java.util.function.LongConsumer done) throws IOException {
-        Thread reader = Thread.currentThread();
-        java.util.concurrent.atomic.AtomicLong last = new java.util.concurrent.atomic.AtomicLong(System.nanoTime());
-        Object lock = new Object();
-        boolean[] state = {false, false}; // stalled, finished
-        long every = Math.clamp(stall.toMillis() / 4, 1, 1000);
-        java.util.concurrent.ScheduledFuture<?> guard = GUARD.scheduleWithFixedDelay(() -> {
-            synchronized (lock) {
-                if (state[1] || System.nanoTime() - last.get() < stall.toNanos()) return;
-                state[0] = true;
-                reader.interrupt();
-            }
-        }, every, every, java.util.concurrent.TimeUnit.MILLISECONDS);
+    /** Copies {@code in} to {@code out}, at most {@code size} bytes when known; a body that stopped arriving says so. */
+    private static void copy(InputStream in, java.io.OutputStream out, long size, String what, java.util.function.LongConsumer done)
+            throws IOException {
         try {
             byte[] buf = new byte[1 << 16];
             long total = 0;
             int n;
             while ((n = in.read(buf)) > 0) {
-                last.set(System.nanoTime());
                 out.write(buf, 0, n);
                 total += n;
                 // A pinned file's size is exact: a server sending more fills the disk before the hash could say so.
                 if (size > 0 && total > size) throw new IOException(I18n.t("download.corrupt", what));
                 done.accept(total);
             }
-        } catch (IOException e) { // NOPMD: ExceptionAsFlowControl, one failure path for a stall and a read error
-            if (!stalledAndDone(lock, state, guard)) throw e;
-        } finally { // NOPMD: DoNotThrowExceptionInFinally, a stall replaces whatever the interrupt threw (as Error Prone's Finally)
-            if (stalledAndDone(lock, state, guard)) throw new IOException(I18n.t("download.stalled", what));
+        } catch (IOException e) {
+            if (StalledBody.stalled(e)) throw new IOException(I18n.t("download.stalled", what), e);
+            throw e;
         }
-    }
-
-    /** Stops the guard; whether it found the download stalled (its interrupt cleared: the caller isn't left with it). */
-    private static boolean stalledAndDone(Object lock, boolean[] state, java.util.concurrent.ScheduledFuture<?> guard) {
-        synchronized (lock) {
-            state[1] = true;
-        }
-        guard.cancel(false);
-        if (state[0]) Thread.interrupted();
-        return state[0];
     }
 
     private static MessageDigest sha256() {

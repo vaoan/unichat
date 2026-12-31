@@ -99,7 +99,7 @@ class ExpiredAvatarAskedOnceTest {
             });
             java.util.concurrent.CompletableFuture<java.nio.file.Path> first = media.media(url, 0, 0);
             java.util.concurrent.CompletableFuture<java.util.concurrent.CompletableFuture<java.nio.file.Path>> then = new java.util.concurrent.CompletableFuture<>();
-            first.whenComplete((p, e) -> then.complete(media.media(url, 0, 0))); // on the io thread, the moment it fails
+            var _ = first.whenComplete((p, e) -> then.complete(media.media(url, 0, 0))); // on the io thread, the moment it fails
             go.countDown();
             assertThrows(ExecutionException.class, first::get);
             java.util.concurrent.CompletableFuture<java.nio.file.Path> again = then.get();

@@ -50,6 +50,38 @@ class HttpTest {
         assertEquals(WebDav.ANSWER.plus(Http.UNKNOWN_SIZE), Http.bounded(streamed).timeout().orElseThrow(), "a size not known: long, never forever");
     }
 
+    /** A file whose answer began and then stopped coming down is a server gone quiet, read whole or saved as it comes. */
+    @Test
+    void aFileThatStopsComingDownIsAServerGoneQuiet(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.util.concurrent.CountDownLatch never = new java.util.concurrent.CountDownLatch(1);
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", ex -> {
+            ex.sendResponseHeaders(200, 10);
+            ex.getResponseBody().write('x'); // the headers leave with a byte
+            ex.getResponseBody().flush();
+            try {
+                never.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            ex.close();
+        });
+        server.start();
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/a.jpg")).build();
+            IOException whole = assertThrows(IOException.class, () -> Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofByteArray(), Duration.ZERO));
+            assertEquals(I18n.t("cloud.error.noAnswer"), whole.getMessage());
+            HttpResponse<java.io.InputStream> r = Http.send(CLIENT, request, HttpResponse.BodyHandlers.ofInputStream(), Duration.ZERO);
+            IOException saved = assertThrows(IOException.class, () -> Storage.save(r.body(), dir.resolve("a.jpg")));
+            assertEquals(I18n.t("cloud.error.noAnswer"), saved.getMessage());
+            assertTrue(java.nio.file.Files.notExists(dir.resolve("a.jpg")), "nothing half there");
+        } finally {
+            never.countDown();
+            server.stop(0);
+        }
+    }
+
     @Test
     @SuppressFBWarnings(value = "UNENCRYPTED_SERVER_SOCKET", justification = "a fake on 127.0.0.1, inside the test")
     void anInterruptedWaitFailsAndKeepsTheInterrupt() throws Exception {

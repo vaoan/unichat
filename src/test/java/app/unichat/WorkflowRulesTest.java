@@ -226,6 +226,15 @@ class WorkflowRulesTest {
         assertEquals(List.of("false"), rust.findValuesAsText("persist-credentials"), "rust: the checkout keeps no token");
     }
 
+    /** The jobs that run the repo's tests keep no token in their checkout's {@code .git/config} while that code runs. */
+    @Test
+    void theJobsThatRunTheTestsKeepNoTokenInTheirCheckout() {
+        JsonNode jobs = read(WORKFLOWS.resolve("build.yml")).path("jobs");
+        for (String job : List.of("test", "ui-headless", "windows", "macos")) {
+            assertEquals(List.of("false"), jobs.path(job).findValuesAsText("persist-credentials"), job + ": the checkout keeps no token");
+        }
+    }
+
     /**
      * tuwunel is built from the commit versions.env pins (a tag moved upstream fails the plan), with no Rust cache (code
      * of the bridges' jobs, running beside it, could save one under its key), with only the features Unichat uses on
