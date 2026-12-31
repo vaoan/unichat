@@ -93,6 +93,17 @@ class FavouriteCopyArrivedUiTest {
         }) && pane.lookupAll(".sticker-tile").size() == 2;
     }
 
+    /** {@code pane}'s tiles now. FX thread. */
+    private static java.util.List<javafx.scene.Node> tiles(javafx.scene.Parent pane) throws InterruptedException {
+        return FxWait.fx(() -> java.util.List.copyOf(pane.lookupAll(".sticker-tile")));
+    }
+
+    /** Whether {@code pane} has tiles and none of them is one of {@code before}: drawn again. FX thread. */
+    private static boolean anew(javafx.scene.Parent pane, java.util.List<javafx.scene.Node> before) {
+        var now = pane.lookupAll(".sticker-tile");
+        return !now.isEmpty() && now.stream().noneMatch(before::contains);
+    }
+
     private static boolean failed(javafx.scene.Parent pane) {
         return pane.lookupAll(".sticker-tile").stream().anyMatch(t -> t.lookup(".media-retry") != null);
     }
@@ -126,8 +137,12 @@ class FavouriteCopyArrivedUiTest {
             FxWait.onFx(pane::refresh);
             assertEquals(before, asked.get(), "a redraw with no copy come never asks the foreign address again");
 
+            java.util.List<javafx.scene.Node> before = tiles(pane);
             copy.set(png); // the cloud brought their copies
             svc.copiesArrived(java.util.Set.of("one.png", "two.png"));
+            // The tiles drawn again first: the core's news reaches the tab two turns of the UI thread later, and the
+            // failed tile still there passed for "failed again" (now and then on CI).
+            FxWait.until("the tiles drawn again", () -> FxWait.fx(() -> anew(pane, before)));
             FxWait.until("drawn from the copies, or failed again", () -> FxWait.fx(() -> drawn(pane) || failed(pane)));
             assertTrue(FxWait.fx(() -> drawn(pane)), "both drawn from their copies");
         } finally {
@@ -166,8 +181,10 @@ class FavouriteCopyArrivedUiTest {
         try {
             FxWait.until("the favourite is suggested", () -> FxWait.fx(() -> !row.lookupAll(".sticker-tile").isEmpty()));
             FxWait.until("the suggestion fails: its address is another computer's", () -> FxWait.fx(() -> failed(row)));
+            java.util.List<javafx.scene.Node> before = tiles(row);
             copy.set(png);
             svc.copiesArrived(java.util.Set.of("one.png"));
+            FxWait.until("the tile drawn again", () -> FxWait.fx(() -> anew(row, before))); // as above: not the failed one
             FxWait.until("drawn from the copy, or failed again", () -> FxWait.fx(() -> drawnOne(row) || failed(row)));
             assertTrue(FxWait.fx(() -> drawnOne(row)), "drawn from its copy");
         } finally {
