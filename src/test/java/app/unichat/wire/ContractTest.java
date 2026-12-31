@@ -149,7 +149,7 @@ class ContractTest {
         if (before == null || after == null) return null;
         if (!Contract.breaking(was, now).isEmpty()) return after.major() > before.major() ? null : (before.major() + 1) + ".0";
         boolean changed = !((ObjectNode) was.deepCopy()).without("version").equals(((ObjectNode) now.deepCopy()).without("version"));
-        boolean raised = after.major() > before.major() || after.major() == before.major() && after.minor() > before.minor();
+        boolean raised = after.major() > before.major() || (after.major() == before.major() && after.minor() > before.minor());
         return !changed || raised ? null : before.major() + "." + (before.minor() + 1) + " or " + (before.major() + 1) + ".0";
     }
 

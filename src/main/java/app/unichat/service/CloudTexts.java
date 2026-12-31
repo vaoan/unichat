@@ -31,6 +31,7 @@ public final class CloudTexts {
             case UPLOADING, VERIFYING -> I18n.t("settings.cloud.doing." + a.step().name(), a.done() + 1, a.total(), a.item())
                     + percentAndSpeed(a);
         };
+        if (s.checking()) return I18n.t("settings.cloud.checking");
         if (!s.connected()) return I18n.t("settings.cloud.notYet");
         String when = when(s.lastSync(), now);
         String files = I18n.n("settings.cloud.uploaded", s.uploaded()) + (s.waiting() > 0 ? " · " + I18n.n("settings.cloud.waiting", s.waiting()) : "")
@@ -114,6 +115,7 @@ public final class CloudTexts {
             return out;
         }
         if (!s.connected()) return out;
+        if (s.checking()) return List.of(I18n.t("notifier.cloud.checking"));
         out.add(s.error() != null ? I18n.t("notifier.cloud.failed", s.error()) : I18n.t("notifier.cloud.ok", when(s.lastSync(), now)));
         if (s.waiting() > 0 || s.retrying() > 0) {
             out.add((s.waiting() > 0 ? I18n.n("settings.cloud.waiting", s.waiting()) : "") + (s.waiting() > 0 ? retrying(s, zone) : retrying(s, zone).substring(3)));
