@@ -90,8 +90,11 @@ class MessageMenuPressUiTest {
     void theNewestMessagesMenuStaysWhenItsRowIsDrawnAgainJustAfterTheChatOpens() throws Exception {
         PersonWindow w = window.open(svc, ANDRES);
         Message newest = Rows.newest(w, ANDRES, x -> x.type() == MessageType.TEXT && !x.deleted());
-        Person.Opened menu = Rows.menu(w, newest);
-        FxWait.settled(); // the row drawn again: the bubble pressed has left the scene
+        Node bubble = Rows.bubble(w, newest);
+        Person.Opened menu = w.person.opensByRightPressOnItsWindow(bubble);
+        // Its row drawn again for sure (it may be by itself, the press picking it): a reaction arriving.
+        svc.rewrite(ANDRES, newest.id(), x -> x.addReaction("👍", "@bea"));
+        FxWait.until("the row drawn again: the bubble pressed has left the scene", () -> bubble.getScene() == null);
         menu.staysWhilePointerLeaves();
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("message.reply")), "and it's the message's menu");
         menu.dismiss();
