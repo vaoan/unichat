@@ -96,8 +96,10 @@ class StallsUiTest {
             FxWait.onFx(() -> bar(viewer).seekTo(0.6));
             FxWait.until("past the middle", () -> first.getCurrentTime().toSeconds() >= 6);
             frozen.add(first);
-            FxWait.until("a new player plays", () -> player(viewer) != first && playing(player(viewer), clip));
-            FxWait.until("from where it was", () -> Present.of(player(viewer)).getCurrentTime().toSeconds() >= 5.5);
+            FxWait.until("a new player shows a frame", () -> player(viewer) != first && playing(player(viewer), clip)
+                    && Present.of(player(viewer)).getCurrentTime().greaterThan(Duration.ZERO));
+            double at = FxWait.fx(() -> Present.of(player(viewer)).getCurrentTime().toSeconds());
+            assertTrue(at >= 5.5, "from where it was, not the start: " + at + " s");
             assertTrue(logged.getFirst().contains("video viewer") && logged.getFirst().contains("stalled"), logged.toString());
         } finally {
             FxWait.onFx(() -> {

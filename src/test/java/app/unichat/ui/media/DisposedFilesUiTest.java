@@ -44,15 +44,28 @@ class DisposedFilesUiTest {
         OwnPlayers.letGo(dir);
     }
 
+    /**
+     * What the test made before its players is collected: making the clips left a heap about to be collected, and that
+     * collection, by chance, closed what the players held (CI: the test passed without {@link FileRelease}).
+     */
+    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "DM_GC", justification = "before any player is made: it can't close their files, only keep chance from doing it (as its NOPMD says)")
+    private static void startClean() {
+        System.gc(); // NOPMD: DoNotCallGarbageCollectionExplicitly, before the players: chance collections would close their files
+    }
+
     /** Three clips played and let go together: each file can be deleted then. */
     @GoodClipsPlay
     void theFilesOfPlayersLetGoAreReleased() throws Exception {
         List<Path> folders = new ArrayList<>();
-        List<MediaPlayer> players = new ArrayList<>();
+        List<Path> clips = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             Path folder = Files.createDirectory(dir.resolve("clip" + i));
-            Path clip = TestClips.mp4(folder.resolve("clip.mp4"), 160, 120, 50);
             folders.add(folder);
+            clips.add(TestClips.mp4(folder.resolve("clip.mp4"), 160, 120, 50));
+        }
+        startClean();
+        List<MediaPlayer> players = new ArrayList<>();
+        for (Path clip : clips) {
             players.add(Present.of(FxWait.fx(() -> {
                 MediaPlayer p = MediaPlayers.open(clip, why -> { });
                 if (p != null) {

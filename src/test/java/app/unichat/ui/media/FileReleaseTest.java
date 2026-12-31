@@ -24,6 +24,7 @@ class FileReleaseTest {
         FileRelease.disposed();
         FileRelease.disposed();
         assertEquals(before, FileRelease.collections(), "none while they're being disposed");
+        assertEquals(1, FileRelease.LATER.getQueue().size(), "one waiting for the three");
         FileRelease.waiting(Duration.ZERO);
         settled();
         assertEquals(before + 1, FileRelease.collections(), "one for the three");

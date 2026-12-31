@@ -4,8 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,13 +20,19 @@ final class FileRelease {
     /** How long after the last dispose the collection comes. */
     static final Duration QUIET = Duration.ofSeconds(2);
 
-    static final ScheduledExecutorService LATER =
-            Executors.newSingleThreadScheduledExecutor(app.unichat.support.Threads.daemon("media-file-release"));
+    /** Where the collection waits: one cancelled leaves it (one waiting, whatever was cancelled before it). */
+    static final ScheduledThreadPoolExecutor LATER = later();
     private static final AtomicInteger COLLECTIONS = new AtomicInteger();
     private static volatile Duration quiet = QUIET;
     private static @Nullable ScheduledFuture<?> pending;
 
     private FileRelease() {}
+
+    private static ScheduledThreadPoolExecutor later() {
+        ScheduledThreadPoolExecutor later = new ScheduledThreadPoolExecutor(1, app.unichat.support.Threads.daemon("media-file-release"));
+        later.setRemoveOnCancelPolicy(true);
+        return later;
+    }
 
     /** A player was disposed: the collection comes {@link #QUIET} after the last one. Any thread. */
     static synchronized void disposed() {
