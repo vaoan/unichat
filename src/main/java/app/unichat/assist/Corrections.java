@@ -35,12 +35,19 @@ final class Corrections {
     static final int MAX_TEXT = 8_000;
     /** The longest chat id taken from the account (it's only ever compared). */
     static final int MAX_CHAT_ID = 255;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    /** The longest one taken as it travels (its JSON's text): its fields at their longest, and room for a later version's. */
+    static final int MAX_JSON = 64_000;
+    /** A field a later Unichat adds is kept as it came, never a reason to drop the whole correction. */
+    private static final ObjectMapper JSON = new ObjectMapper()
+        .configure(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    /** {@code at}: when it was made, in milliseconds (one of before: its place in the file); {@code key}: its {@link #key}. */
-    private record Made(StyleCorrection c, long at, String key) {
+    /**
+     * {@code at}: when it was made, in milliseconds (one of before: its place in the file); {@code key}: its {@link #key};
+     * {@code json}: as it travels, with {@code at}, kept as it came (with what a later version adds).
+     */
+    private record Made(StyleCorrection c, long at, String key, ObjectNode json) {
         Made(StyleCorrection c, long at) {
-            this(c, at, Corrections.key(c));
+            this(c, at, Corrections.key(c), JSON.<ObjectNode>valueToTree(c).put("at", at));
         }
     }
 
@@ -51,6 +58,8 @@ final class Corrections {
     private final List<Made> list = new ArrayList<>();
     /** Its file was damaged (set aside): what's missing here says nothing of the account's until the account's come. */
     private boolean damaged;
+    /** Those taken away here since (while damaged, the removals that are known). */
+    private final java.util.Set<String> goneHere = new java.util.HashSet<>();
 
     Corrections(Path file, int max, Clock clock) {
         this.file = file;
@@ -66,7 +75,7 @@ final class Corrections {
 
     /** Whether one missing here was taken away here (else it's only not known: its file was damaged). */
     boolean knows(String key) {
-        return !damaged || list.stream().anyMatch(m -> m.key().equals(key));
+        return !damaged || goneHere.contains(key) || list.stream().anyMatch(m -> m.key().equals(key));
     }
 
     /** Oldest first. A copy. */
@@ -82,9 +91,9 @@ final class Corrections {
     /** Made now (the same again: made now, once). */
     void add(StyleCorrection c) {
         String k = key(c);
-        list.removeIf(m -> m.key().equals(k));
+        list.removeIf(m -> m.key().equals(k)); // the same again: once, made now
         long last = list.isEmpty() ? 0 : list.getLast().at();
-        list.add(new Made(c, Math.max(clock.millis(), last + 1), k));
+        list.add(new Made(c, Math.max(clock.millis(), last + 1)));
         trim();
         save();
     }
@@ -92,11 +101,14 @@ final class Corrections {
     /** Whether the one known by {@code key} went. */
     boolean remove(String key) {
         if (!list.removeIf(m -> m.key().equals(key))) return false;
+        if (damaged) goneHere.add(key);
         save();
         return true;
     }
 
+    /** Every one goes, everywhere (those this computer lost with its file too, once the account's come). */
     void clear() {
+        if (damaged) list.forEach(m -> goneHere.add(m.key()));
         list.clear();
         save();
     }
@@ -104,7 +116,7 @@ final class Corrections {
     /** As the cloud carries them: each by its key, with when it was made. */
     Map<String, JsonNode> entries() {
         Map<String, JsonNode> out = new TreeMap<>();
-        for (Made m : list) out.put(m.key(), json(m));
+        for (Made m : list) out.put(m.key(), m.json().deepCopy());
         return out;
     }
 
@@ -116,7 +128,7 @@ final class Corrections {
         boolean any = false;
         Map<String, Made> held = new HashMap<>();
         list.forEach(m -> held.put(m.key(), m));
-        long latest = clock.instant().plus(OtherClocks.AHEAD).toEpochMilli();
+        long latest = latest();
         for (var e : changes.entrySet()) {
             String k = e.getKey();
             JsonNode v = e.getValue();
@@ -135,8 +147,19 @@ final class Corrections {
         }
         trim();
         damaged = false; // the account's are in: from now on what goes here goes everywhere
+        goneHere.clear();
         if (any) save();
         return any;
+    }
+
+    /** Whether the account's {@code v} is one, known by {@code key}, that {@link #adopt} would take as it came. */
+    boolean isOne(JsonNode v, String key) {
+        return made(v, key, latest()) != null;
+    }
+
+    /** The latest a correction can say it was made: another computer's clock may be ahead. */
+    private long latest() {
+        return clock.instant().plus(OtherClocks.AHEAD).toEpochMilli();
     }
 
     /** What every computer knows a correction by: what was drafted and what was sent. */
@@ -149,7 +172,7 @@ final class Corrections {
      * null otherwise (anyone may write the account).
      */
     static @Nullable StyleCorrection parse(JsonNode v, String key) {
-        if (!v.isObject()) return null;
+        if (!v.isObject() || v.toString().length() > MAX_JSON) return null;
         ObjectNode fields = ((ObjectNode) v).deepCopy();
         fields.remove("at");
         try {
@@ -164,13 +187,13 @@ final class Corrections {
     private static @Nullable Made made(JsonNode v, String key, long latest) {
         StyleCorrection c = parse(v, key);
         long at = v.path("at").canConvertToExactIntegral() ? v.path("at").asLong() : -1;
-        return c == null || at < 0 || at > latest ? null : new Made(c, at, key);
+        return c == null || at < 0 || at > latest ? null : new Made(c, at, key, ((ObjectNode) v).deepCopy());
     }
 
     /** Of two with one key, the one every computer keeps: the later made, then the greater as it travels. */
     private static Made later(Made a, Made b) {
         if (a.at() != b.at()) return a.at() > b.at() ? a : b;
-        return json(a).toString().compareTo(json(b).toString()) >= 0 ? a : b;
+        return a.json().toString().compareTo(b.json().toString()) >= 0 ? a : b;
     }
 
     private static boolean fits(StyleCorrection c) {
@@ -188,14 +211,9 @@ final class Corrections {
         while (list.size() > max) list.removeFirst();
     }
 
-    private static ObjectNode json(Made m) {
-        ObjectNode o = JSON.valueToTree(m.c());
-        return o.put("at", m.at());
-    }
-
     private void save() {
         ArrayNode a = JSON.createArrayNode();
-        list.forEach(m -> a.add(json(m)));
+        list.forEach(m -> a.add(m.json()));
         try {
             SafeFile.at(file, ".part").write(JSON.writeValueAsBytes(a));
         } catch (IOException e) {
@@ -211,11 +229,12 @@ final class Corrections {
             JsonNode a = JSON.readTree(Files.readString(f, StandardCharsets.UTF_8));
             for (JsonNode v : a) {
                 if (!v.isObject()) continue;
-                ObjectNode fields = ((ObjectNode) v).deepCopy();
-                long at = fields.path("at").asLong(out.size());
+                ObjectNode kept = ((ObjectNode) v).deepCopy();
+                long at = kept.path("at").asLong(out.size());
+                ObjectNode fields = kept.deepCopy();
                 fields.remove("at");
                 StyleCorrection c = JSON.treeToValue(fields, StyleCorrection.class);
-                if (c != null && c.draft() != null && c.sent() != null) out.add(new Made(c, at));
+                if (c != null && c.draft() != null && c.sent() != null) out.add(new Made(c, at, key(c), kept.put("at", at)));
             }
         } catch (IOException | RuntimeException e) {
             return null;

@@ -65,6 +65,8 @@ class OlderChatsNotifyTest {
     private final Map<String, String> onServer = new ConcurrentHashMap<>();
     /** How many read markers the server turns down next. */
     private final AtomicInteger readsRefused = new AtomicInteger();
+    /** A room's events as the server has them once a read marker came for it (a message that came meanwhile). */
+    private final Map<String, String> onServerAfterRead = new ConcurrentHashMap<>();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     @SuppressWarnings("NullAway.Init") // each test makes it before use; @AfterEach stops it only if made
     private MatrixChatService svc;
@@ -117,6 +119,11 @@ class OlderChatsNotifyTest {
                 String kind = read.has("m.read") ? "m.read" : read.has("m.read.private") ? "m.read.private" : "no receipt";
                 requests.add("read " + room + " " + read.path("m.fully_read").asText() + " " + kind
                         + (read.has("m.read") && read.has("m.read.private") ? " and m.read.private" : ""));
+                String after = onServerAfterRead.remove(room);
+                if (after != null) onServer.put(room, after);
+            } else if (path.endsWith("/account_data/m.marked_unread")) {
+                String room = java.net.URLDecoder.decode(path.replaceAll(".*/rooms/([^/]+)/account_data/.*", "$1"), StandardCharsets.UTF_8);
+                requests.add("marked " + room + " " + MatrixClient.JSON.readTree(body).path("unread").asBoolean());
             } else if (path.endsWith("/filter")) {
                 answer = "{\"filter_id\":\"f1\"}";
             }
@@ -362,5 +369,36 @@ class OlderChatsNotifyTest {
         assertTrue(svc.markReadUpTo("!g:example.org", "$g1").get());
         assertEquals(List.of("read !g:example.org $g1 m.read.private"), requests.stream().filter(r -> r.startsWith("read ")).toList());
         assertEquals(0, app.unichat.Present.of(svc.chat("!g:example.org")).unreadCount());
+    }
+
+    /** One still encrypted after the message read is a message after it (the server counts it): never read with it. */
+    @Test
+    void anEncryptedMessageAfterTheReadIsNeverReadWithIt() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String encrypted = "{\"type\":\"m.room.encrypted\",\"event_id\":\"$e2\",\"sender\":\"" + FRIEND + "\",\"origin_server_ts\":"
+            + read.plusSeconds(30).toEpochMilli() + ",\"content\":{\"algorithm\":\"m.megolm.v1.aes-sha2\"}}";
+        initialSync = joined(telegramRoom("!e:example.org", RestServer.message("$e1", FRIEND, "hola", read.toEpochMilli()) + "," + encrypted, 2));
+        onServer.put("!e:example.org", encrypted + "," + RestServer.message("$e1", FRIEND, "hola", read.toEpochMilli()));
+        start("read-encrypted-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!e:example.org", "$e1").get(), "the newest someone sent here is $e1, there $e2");
+        assertEquals(List.of(), requests.stream().filter(r -> r.startsWith("read ")).toList());
+        assertEquals(2, app.unichat.Present.of(svc.chat("!e:example.org")).unreadCount());
+    }
+
+    /** One that reached the server as the receipt went is read with it there: the chat is marked unread, so it's still seen. */
+    @Test
+    void aMessageThatCameAsTheReceiptWentLeavesTheChatMarkedUnread() throws Exception {
+        Instant read = Instant.now().minusSeconds(600);
+        String first = RestServer.message("$h1", FRIEND, "hola", read.toEpochMilli());
+        initialSync = joined(telegramRoom("!h:example.org", first, 1));
+        onServer.put("!h:example.org", first);
+        onServerAfterRead.put("!h:example.org", RestServer.message("$h2", FRIEND, "¿estás?", read.plusSeconds(60).toEpochMilli()) + "," + first);
+        start("read-raced-" + System.nanoTime());
+        serverChanges.until("the first live sync asked", () -> liveAsked.get() >= 1);
+        assertFalse(svc.markReadUpTo("!h:example.org", "$h1").get(), "read past it on the server");
+        assertEquals(List.of("read !h:example.org $h1 m.read.private", "marked !h:example.org true"),
+            requests.stream().filter(r -> r.startsWith("read ") || r.startsWith("marked ")).toList());
+        assertTrue(app.unichat.Present.of(svc.chat("!h:example.org")).isUnread());
     }
 }

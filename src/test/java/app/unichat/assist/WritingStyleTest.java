@@ -159,6 +159,38 @@ class WritingStyleTest {
     }
 
     @Test
+    void oneTakenAwayHereWhileItsFileWasDamagedGoesEverywhere() throws Exception {
+        java.nio.file.Files.writeString(dir.resolve("writing-style-corrections.json"), "[{\"draft\":");
+        java.nio.file.Files.writeString(dir.resolve("writing-style-learned.json"), "[{\"draft\":");
+        WritingStyle s = new WritingStyle(dir);
+        s.addCorrection("a", "b");
+        s.addCorrection("c", "d");
+        String used = Corrections.key(new StyleCorrection("a", "b"));
+        String forgotten = Corrections.key(new StyleCorrection("c", "d"));
+        s.used(s.pending().subList(0, 1)); // learned from: no longer pending
+        assertTrue(s.pendingKnows(used), "used up here: everywhere");
+        assertTrue(s.learnedKnows(used));
+        s.forget(); // every one goes
+        assertTrue(s.pendingKnows(forgotten), "forgotten here: everywhere, never handed back by the account");
+        assertTrue(s.learnedKnows(used));
+        assertFalse(s.pendingKnows("one this computer never had"));
+    }
+
+    @Test
+    void oneFromALaterUnichatIsKeptAsItCame() {
+        WritingStyle s = new WritingStyle(dir);
+        StyleCorrection c = new StyleCorrection("a", "b");
+        var v = came(c, 1);
+        v.put("mood", "warm"); // a field this version doesn't know
+        assertTrue(s.adoptPending(java.util.Map.of(Corrections.key(c), v)));
+        assertEquals(v, s.pendingEntries().get(Corrections.key(c)), "as it came: never sent back without it, nor taken away");
+        assertEquals(v, new WritingStyle(dir).pendingEntries().get(Corrections.key(c)), "kept so across a restart");
+        StyleCorrection other = new StyleCorrection("e", "f");
+        var big = came(other, 1).put("mood", "x".repeat(Corrections.MAX_JSON));
+        assertFalse(s.adoptPending(java.util.Map.of(Corrections.key(other), big)), "no larger than one can be");
+    }
+
+    @Test
     void oneMadeOnAComputerWhoseClockIsAheadIsKeptAsItCame() {
         java.time.Instant t = java.time.Instant.parse("2026-12-30T10:00:00Z");
         WritingStyle s = new WritingStyle(dir, java.time.Clock.fixed(t, java.time.ZoneOffset.UTC));
@@ -205,5 +237,20 @@ class WritingStyleTest {
         assertTrue(here.adoptLearned(there));
         assertEquals(new java.util.TreeSet<>(there.keySet()), new java.util.TreeSet<>(here.learnedEntries().keySet()),
             "the newest 40, wherever learned: never this computer's by having been here first");
+    }
+
+    @Test
+    void oneLearnedElsewhereThatIsntOneLeavesThePendingAsItWas() {
+        java.time.Instant t = java.time.Instant.parse("2026-12-30T10:00:00Z");
+        WritingStyle s = new WritingStyle(dir, java.time.Clock.fixed(t, java.time.ZoneOffset.UTC));
+        s.addCorrection("a", "b");
+        String k = Corrections.key(new StyleCorrection("a", "b"));
+        var empty = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        var aYearAhead = came(new StyleCorrection("a", "b"), t.plus(java.time.Duration.ofDays(365)).toEpochMilli());
+        assertFalse(s.adoptLearned(java.util.Map.of(k, empty)));
+        assertFalse(s.adoptLearned(java.util.Map.of(k, aYearAhead)));
+        assertEquals(1, s.pending().size(), "still waiting: never lost unlearned");
+        assertTrue(s.adoptLearned(java.util.Map.of(k, came(new StyleCorrection("a", "b"), t.toEpochMilli()))));
+        assertEquals(0, s.pending().size(), "learned elsewhere: used up here");
     }
 }

@@ -382,7 +382,7 @@ class WindowStatesTest {
         assertEquals("\"newest\"", again.placeByKey("telegram:1"));
         assertEquals("$m3", again.of("java").scrolled("!one"));
         assertEquals("$m3", again.of("java").openedAt("!one"), "and where the next window opening it starts");
-        List<String> told = new java.util.ArrayList<>();
+        List<String> told = new ArrayList<>();
         again.onScrolled((chat, at) -> told.add(chat));
         again.of("java").scrolledTo("!one", "$m3");
         assertEquals(List.of(), told, "and that it's still the other computer's");
@@ -403,10 +403,10 @@ class WindowStatesTest {
     void aPlaceTheRoundDidntReadIsNeverOverwritten() {
         WindowStates s = states();
         s.placeByKey("telegram:1", "\"newest\"");
-        assertFalse(s.placeCame("telegram:1", null, "{\"at\":1,\"said\":\"0123456789abcdef\"}", "!one", "$m3"));
+        assertFalse(s.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
         assertEquals("\"newest\"", s.placeByKey("telegram:1"));
         assertEquals("", s.of("java").openedAt("!one"));
-        assertTrue(s.placeCame("telegram:1", "\"newest\"", "{\"at\":1,\"said\":\"0123456789abcdef\"}", "!one", "$m3"));
+        assertTrue(s.placeCame("telegram:1", "\"newest\"", "{\"at\":1}", "!one", "$m3"));
         assertEquals("$m3", s.of("java").openedAt("!one"));
     }
 
@@ -414,9 +414,9 @@ class WindowStatesTest {
     @Test
     void onlyAPlaceThePersonMovedToIsTold() {
         WindowStates s = states();
-        List<String> told = new java.util.ArrayList<>();
+        List<String> told = new ArrayList<>();
         s.onScrolled((chat, at) -> told.add(chat + " " + at));
-        assertTrue(s.placeCame("telegram:1", null, "{\"at\":1,\"said\":\"0123456789abcdef\"}", "!one", "$m3"));
+        assertTrue(s.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
         s.of("java").scrolledTo("!one", "$m3"); // opened there, left unread further
         assertEquals(List.of(), told, "found here, not the person's: never sent back as this computer's");
         s.of("java").scrolledTo("!one", "$m4");
@@ -428,11 +428,31 @@ class WindowStatesTest {
     @Test
     void aPlaceComingWhileOneIsToldIsNotTaken() {
         WindowStates s = states();
-        List<Boolean> taken = new java.util.ArrayList<>();
-        s.onScrolled((chat, at) -> taken.add(s.placeCame("telegram:1", null, "\"newest\"", chat, "")));
+        List<Boolean> taken = new ArrayList<>();
+        s.onScrolled((chat, at) -> {
+            taken.add(s.placeCame("telegram:1", null, "\"newest\"", chat, ""));
+            s.placeByKey("telegram:1", "{\"at\":5}"); // what the person left, told
+        });
         s.of("java").scrolledTo("!one", "$m4");
         assertEquals(List.of(false), taken);
         assertEquals("$m4", s.of("java").scrolled("!one"));
+        assertEquals("{\"at\":5}", s.placeByKey("telegram:1"));
+    }
+
+    /** A tell that changed nothing kept (the place already told) leaves the other computer's, the later, taken after it. */
+    @Test
+    void aPlaceComingWhileTheSameOneIsToldAgainIsTakenOnceTold() {
+        WindowStates s = states();
+        s.placeByKey("telegram:1", "{\"at\":5}");
+        List<Boolean> taken = new ArrayList<>();
+        s.onScrolled((chat, at) -> {
+            taken.add(s.placeCame("telegram:1", "{\"at\":5}", "{\"at\":9}", chat, "$m9"));
+            s.placeByKey("telegram:1", "{\"at\":5}"); // the same again: nothing changes
+        });
+        s.of("java").scrolledTo("!one", "$m4");
+        assertEquals(List.of(false), taken, "not while told");
+        assertEquals("{\"at\":9}", s.placeByKey("telegram:1"), "then: never this computer's older one sent over it");
+        assertEquals("$m9", s.of("java").scrolled("!one"));
     }
 
     /** A chat left: its place by key goes (the account's stays for the other computers). */

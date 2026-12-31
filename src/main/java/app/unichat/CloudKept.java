@@ -23,8 +23,8 @@ import java.util.Set;
  * What else the person keeps that the cloud carries merged ({@link CloudInputs.Kept}), from each of its owners: with
  * the settings which chats are marked unread ({@link SyncedUnread}); in the vault each chat's draft ({@link SyncedDrafts}),
  * the corrections the AI learned from and those it hasn't yet ({@link WritingStyle}), how far each chat was read
- * ({@link SyncedReads}) and where it was being read ({@link SyncedScrolls}): they name messages by a hash of what they
- * said; with what the AI learned the style's past versions; and the media library ({@link SyncedLibrary}) with its
+ * ({@link SyncedReads}) and where it was being read ({@link SyncedScrolls}): they name messages by when they were
+ * sent; with what the AI learned the style's past versions; and the media library ({@link SyncedLibrary}) with its
  * favourites' own copies ({@link FavouriteCopies}).
  */
 public final class CloudKept {

@@ -31,8 +31,11 @@ import static app.unichat.support.Urls.enc;
 
 /** What you change about a chat: read state, favourite, archive, mute, pin, reminder, join and leave. */
 final class ChatActions {
-    /** Events of others' messages a receipt would read ({@link SyncedMessage#newestIncoming}'s, as the server has them). */
-    private static final Set<String> MESSAGES = Set.of("m.room.message", "m.sticker");
+    /**
+     * Events of others' messages a receipt would read, as the server counts them: {@link SyncedMessage#newestIncoming}'s,
+     * and one still encrypted (a system line here, but read by a receipt before it all the same).
+     */
+    private static final Set<String> MESSAGES = Set.of("m.room.message", "m.sticker", "m.room.encrypted");
     /** How far back the server is asked for the newest message someone else sent. */
     private static final int NEWEST_ASKED = 20;
 
@@ -107,8 +110,9 @@ final class ChatActions {
      * while it's the newest message someone else sent here, it gets a private receipt (whatever the setting: a public
      * m.read would tell the sender for the person) and the read marker. Where one came after, nothing is sent: this
      * computer's server counts a chat read whole at any receipt, so the newer one would be read too. Its server is
-     * asked just before ({@link #newestOnServer}): one it has that the sync hasn't brought yet leaves it unread. The
-     * counts go once the receipt went. True when it went (or had).
+     * asked just before ({@link #newestOnServer}): one it has that the sync hasn't brought yet leaves it unread; and
+     * after, so one that came as the receipt went leaves it marked unread. The counts go once the receipt went. True
+     * when it went (or had) and read nothing after it.
      */
     CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) {
         String receipt = "m.read.private";
@@ -131,15 +135,17 @@ final class ChatActions {
                 System.err.println("markReadUpTo failed: " + e.getClass().getSimpleName());
                 return false;
             }
+            boolean past = !newestAfter(chatId, messageId); // one came as it went: read with it there
             synchronized (proc) {
                 MatrixRoom r = proc.room(chatId);
-                if (r != null) {
+                if (r != null && past) r.chat.setMarkedUnread(true);
+                else if (r != null) {
                     r.chat.setUnreadCount(0);
                     r.chat.setMentionCount(0);
                 }
             }
             core.fire(Listener::chatsChanged);
-            return true;
+            return !past;
         }, core.io);
     }
 
@@ -159,6 +165,22 @@ final class ChatActions {
             }
         }
         return "";
+    }
+
+    /**
+     * Whether {@code messageId} is still the newest someone else sent in {@code chatId} on its server, just after a
+     * receipt there; else the chat is marked unread on it (one that came then was read with it). Unknown: as if it is
+     * (the next sync's counts say).
+     */
+    private boolean newestAfter(String chatId, String messageId) {
+        try {
+            if (newestOnServer(chatId).equals(messageId)) return true;
+            putRoomAccountData(chatId, "m.marked_unread", MatrixClient.JSON.createObjectNode().put("unread", true));
+            return false;
+        } catch (IOException | RuntimeException e) {
+            System.err.println("markReadUpTo not checked after: " + e.getClass().getSimpleName());
+            return true;
+        }
     }
 
     /** Whether {@code e} is a message someone else sent that {@code room} shows as one (not an edit, nor hidden). */

@@ -89,7 +89,7 @@ public final class SyncedReads {
     private boolean readUpTo(String chatId, SyncedMessage there) {
         Message newest = SyncedMessage.newestIncoming(svc.messages(chatId));
         SyncedMessage here = newest == null ? null : SyncedMessage.of(newest);
-        if (newest == null || here == null || (!here.covers(there) && there.later(here).equals(there))) {
+        if (newest == null || here == null || there.at() > here.at()) {
             toRead.put(chatId, there); // not here yet
             return false;
         }

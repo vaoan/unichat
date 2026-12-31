@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Where the person is in each chat reaches their other computers, in the vault: how far they read it (applied there with
  * a private receipt only, never past what was read) and where they were reading it (never moving a chat open there).
- * Each computer's server gives a message its own id: both go by when it was sent and what it said.
+ * Each computer's server gives a message its own id: both go by when it was sent.
  */
 class PlacesAcrossComputersTest {
     /** After every message the demo's chats came with (theirs are in the past), no further than a clock may be ahead ({@code SyncedReads.SKEW}), as a server keeps it (milliseconds). */
@@ -124,6 +124,11 @@ class PlacesAcrossComputersTest {
             rounds(mac, pc, mac, pc);
             assertEquals(List.of(), pc.svc.reads, "the Mac read the friend's first message, not the one after it");
             assertTrue(Present.of(pc.svc.chat(chat(pc, 0))).isUnread());
+            pc.svc.markRead(chat(pc, 0)); // read on the PC, as far as $pc-2
+            rounds(pc, mac, pc, mac);
+            mac.svc.said(chat(mac, 0), "$mac-2", sent.plusSeconds(60), "¿hola?"); // the Mac's bridge brings it
+            assertTrue(mac.svc.reads.contains("upTo " + chat(mac, 0) + " $mac-2"),
+                "the PC's read is the later: my own message, by the Mac's clock, never counted as one read " + mac.svc.reads);
         }
     }
 
@@ -152,16 +157,12 @@ class PlacesAcrossComputersTest {
             mac.svc.said(chat(mac, 0), "$mac-1", sent, "hola");
             pc.svc.said(chat(pc, 0), "$pc-1", sent, "hola");
             pc.svc.said(chat(pc, 0), "$pc-2", sent.plusSeconds(60), "¿estás?"); // on the PC only, as yet
-            mac.svc.said(chat(mac, 1), "$mac-3", sent, "uno");
-            pc.svc.said(chat(pc, 1), "$pc-3", sent, "otro"); // the same moment, another message
             rounds(mac, pc, mac);
             int unread = Present.of(pc.svc.chat(chat(pc, 0))).unreadCount();
             mac.svc.markRead(chat(mac, 0));
-            mac.svc.markRead(chat(mac, 1));
             rounds(mac, pc, mac, pc);
             assertEquals(List.of(), pc.svc.reads, "nothing the Mac didn't read is read on the PC");
             assertEquals(unread, Present.of(pc.svc.chat(chat(pc, 0))).unreadCount());
-            assertTrue(Present.of(pc.svc.chat(chat(pc, 1))).isUnread());
         }
     }
 

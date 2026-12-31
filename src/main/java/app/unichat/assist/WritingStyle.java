@@ -139,7 +139,10 @@ public final class WritingStyle implements StyleStore {
      */
     public synchronized boolean adoptLearned(Map<String, com.fasterxml.jackson.databind.@Nullable JsonNode> changes) {
         boolean waited = false;
-        for (var e : changes.entrySet()) if (e.getValue() != null) waited |= pending.remove(e.getKey());
+        for (var e : changes.entrySet()) {
+            var v = e.getValue();
+            if (v != null && learned.isOne(v, e.getKey())) waited |= pending.remove(e.getKey()); // never for one that isn't
+        }
         return learned.adopt(changes, k -> false) || waited;
     }
 
