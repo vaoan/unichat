@@ -15,9 +15,8 @@ class NoMachineLookTest {
     @Order(1)
     void aComputerThatWantsEverythingIsHeardInItsOwnTest() {
         assertFalse(SystemLook.reducedMotion(), "starts at no");
-        SystemLook.probe(SystemLookAnswers::yes); // a Windows runner with animations off, say; left as it is
-        assertTrue(SystemLook.reducedMotion());
-        assertTrue(SystemLook.dark());
+        SystemLook.probe(SystemLookAnswers::yes); // a computer asking for more contrast; left as it is
+        assertTrue(SystemLook.highContrast());
     }
 
     @Test

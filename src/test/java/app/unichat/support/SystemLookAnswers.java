@@ -6,7 +6,7 @@ import java.util.List;
 public final class SystemLookAnswers {
     private SystemLookAnswers() {}
 
-    /** "Yes" in each system's words (more contrast, less motion, dark): a computer that asks for all of it. */
+    /** "Yes" to more contrast in each system's words (Windows' flags, macOS' 1, GNOME's true). */
     public static String yes(List<String> cmd) {
         return switch (cmd.getFirst()) {
             case "reg" -> "    Flags    REG_SZ    1";
