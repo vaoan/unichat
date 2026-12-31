@@ -33,8 +33,16 @@ final class Timelines implements Timeline {
     private final Map<String, Set<String>> seenOnce = app.unichat.support.BoundedMap.byUse(64);
     /** The messages replies answer that aren't loaded, asked for on their own; the window told when one comes (its own, kept). */
     private final FarReplies far;
-    /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}). */
-    private final Map<String, Set<Integer>> revealed = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The places of the spoilers revealed in this window, by chat and message ({@link Spoilers}), with the words they're in. */
+    private final Map<String, Shown> revealed = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Spoilers revealed in a message's {@code words} (their hash): an edit is other words, whose spoilers weren't the ones
+     * revealed, while a reaction or a status leaves them as they were.
+     */
+    private record Shown(int words, Set<Integer> places) {
+        Set<Integer> of(int now) { return words == now ? places : Set.of(); }
+    }
 
     Timelines(WindowViews views, String window) {
         this.views = views;
@@ -111,7 +119,7 @@ final class Timelines implements Timeline {
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
-        List<Row> rows = threadRows.build(messages, around(chatId, m -> revealed.getOrDefault(key(chatId, m.id()), Set.of())));
+        List<Row> rows = threadRows.build(messages, around(chatId, m -> shown(chatId, m)));
         if (kept.isEmpty()) return rows;
         List<Row> all = new java.util.ArrayList<>(kept);
         all.addAll(rows);
@@ -172,17 +180,28 @@ final class Timelines implements Timeline {
 
     private static String key(String chatId, String messageId) { return chatId + "\n" + messageId; }
 
+    /** The places of {@code m}'s spoilers revealed in this window, while its words are the ones they were revealed in. */
+    private Set<Integer> shown(String chatId, Message m) {
+        Shown s = revealed.get(key(chatId, m.id()));
+        return s == null ? Set.of() : s.of(words(m));
+    }
+
+    private static int words(Message m) { return MessageContents.of(m).words().hashCode(); }
+
     @Override
     public void reveal(String chatId, String messageId, int veil) {
         Message m = loaded(chatId, messageId);
         if (m == null) return;
         String key = key(chatId, messageId);
-        Set<Integer> shown = revealed.getOrDefault(key, Set.of());
-        int place = Spoilers.at(MessageContents.of(m).words(), shown, veil);
+        List<app.unichat.api.MessageTree.Part> parts = MessageContents.of(m).words();
+        int words = parts.hashCode();
+        Shown was = revealed.get(key);
+        Set<Integer> shown = was == null ? Set.of() : was.of(words);
+        int place = Spoilers.at(parts, shown, veil);
         if (place < 0) return;
         Set<Integer> now = new java.util.HashSet<>(shown);
         now.add(place);
-        revealed.put(key, Set.copyOf(now));
+        revealed.put(key, new Shown(words, Set.copyOf(now)));
         views.openChats().rowsChanged(window, chatId);
     }
 

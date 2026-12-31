@@ -29,12 +29,12 @@ class TimelinesRevealTest {
     private final List<String> told = new CopyOnWriteArrayList<>();
     @SuppressWarnings("NullAway.Init") // the @BeforeEach starts them
     private WindowViews views;
+    private final Message m = new Message("$s", chat.id(), "@ana", "Ana", false, NOW.minusSeconds(60));
 
     @BeforeEach
     void start() {
         views = WindowViews.start(svc, WindowStates.inMemory(), new ManualLater(), Clock.fixed(NOW, ZoneId.of("UTC")));
         svc.put(chat);
-        Message m = new Message("$s", chat.id(), "@ana", "Ana", false, NOW.minusSeconds(60));
         m.setBody("antes secreto después");
         m.setHtml("antes <span data-mx-spoiler>secreto</span> después");
         svc.messages.put(chat.id(), new ArrayList<>(List.of(m)));
@@ -92,5 +92,17 @@ class TimelinesRevealTest {
         Timeline.MessageRow captured = w.rowsOf("!c", List.of("$s")).stream()
                 .filter(r -> r instanceof Timeline.MessageRow).map(r -> (Timeline.MessageRow) r).findFirst().orElseThrow();
         assertTrue(veiled(captured), "a capture is shown to others: what this window revealed stays hidden in it");
+    }
+
+    @Test
+    void anEditedMessageComesVeiledAgainButAReactionKeepsItRevealed() {
+        Timeline w = views.timeline("w");
+        w.reveal("!c", "$s", 0);
+        m.addReaction("👍", "@bea");
+        assertFalse(veiled(row(w)), "a reaction doesn't change what was hidden: still revealed");
+
+        m.setBody("otro secreto");
+        m.setHtml("<span data-mx-spoiler>otro secreto</span>");
+        assertTrue(veiled(row(w)), "an edit is another text: its spoiler wasn't the one revealed");
     }
 }
