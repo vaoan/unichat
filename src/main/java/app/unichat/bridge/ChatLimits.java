@@ -23,6 +23,11 @@ public record ChatLimits(int telegramExtra, int discordExtra, boolean linkedinAl
     public static final int DISCORD_BASE = 50;
     public static final int GMESSAGES_ALL = 500;
     public static final int INSTAGRAM_PAGES = 3;
+    /**
+     * The most steps of "Load older chats" a lasting limit holds: they travel in the cloud's plain settings, which anyone
+     * holding the account can write, and a huge one would have a bridge make a room for every chat at once.
+     */
+    public static final int MAX_STEPS = 100;
 
     public static final String TELEGRAM_EXTRA = "olderChats.telegram.extra";
     public static final String DISCORD_EXTRA = "olderChats.discord.extra";
@@ -30,9 +35,13 @@ public record ChatLimits(int telegramExtra, int discordExtra, boolean linkedinAl
     public static final String GMESSAGES_ONCE = "olderChats.gmessages.once";
     public static final String INSTAGRAM_ONCE = "olderChats.instagram.once";
 
-    /** What {@code get} (a settings key, its value or null) holds; a value unreadable or negative is that field's default. */
+    /**
+     * What {@code get} (a settings key, its value or null) holds; a value unreadable or negative is that field's default,
+     * and a count past its most ({@link #MAX_STEPS} steps) is its most.
+     */
     public static ChatLimits parse(Function<String, @Nullable String> get) {
-        return new ChatLimits(count(get.apply(TELEGRAM_EXTRA)), count(get.apply(DISCORD_EXTRA)), flag(get.apply(LINKEDIN_ALL)),
+        return new ChatLimits(count(get.apply(TELEGRAM_EXTRA), MAX_STEPS * TELEGRAM_STEP), count(get.apply(DISCORD_EXTRA), MAX_STEPS * DISCORD_STEP),
+                flag(get.apply(LINKEDIN_ALL)),
                 flag(get.apply(GMESSAGES_ONCE)), flag(get.apply(INSTAGRAM_ONCE)));
     }
 
@@ -55,13 +64,11 @@ public record ChatLimits(int telegramExtra, int discordExtra, boolean linkedinAl
         return DISCORD_BASE + discordExtra;
     }
 
-    private static int count(@Nullable String v) {
+    private static int count(@Nullable String v, int most) {
         if (v == null) return 0;
-        try {
-            return Math.max(0, Integer.parseInt(v.strip()));
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        String digits = v.strip();
+        if (!digits.matches("\\d{1,18}")) return 0;
+        return (int) Math.min(most, Long.parseLong(digits));
     }
 
     private static boolean flag(@Nullable String v) {

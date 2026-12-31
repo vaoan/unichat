@@ -273,11 +273,12 @@ class ChoicesAcrossComputersTest {
     }
 
     /**
-     * What the person asked of "Load older chats" that lasts (how many more chats each bridge brings) and the update
-     * notice they dismissed reach the other computer; the one-shot steps stay where they ran. Settled, nothing goes up again.
+     * What the person asked of "Load older chats" that lasts (how many more chats each bridge brings) reaches the other
+     * computer; the one-shot steps stay where they ran, and the update dismissed goes only sealed (never in these plain
+     * settings). Settled, nothing goes up again.
      */
     @Test
-    void theLastingOlderChatsLimitsAndTheDismissedUpdateTravelAndTheOneShotStepsStay() throws Exception {
+    void theLastingOlderChatsLimitsTravelAndTheOneShotStepsStay() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
             VaultComputer mac = computer(cloud, MAC);
             VaultComputer pc = computer(cloud, PC);
@@ -290,7 +291,7 @@ class ChoicesAcrossComputersTest {
             assertEquals("200", pc.get("olderChats.telegram.extra"));
             assertEquals("50", pc.get("olderChats.discord.extra"));
             assertEquals("true", pc.get("olderChats.linkedin.all"));
-            assertEquals("1.5.6", pc.get("app.update.dismissed"));
+            assertNull(pc.get("app.update.dismissed"), "never through the plain settings");
             assertNull(pc.get("olderChats.instagram.once"), "a one-shot step is the Mac's bridge's alone");
             assertNull(pc.get("app.update.latest"), "what the Mac's check heard is about the Mac's install");
             ok(mac.round());

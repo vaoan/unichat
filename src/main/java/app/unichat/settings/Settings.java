@@ -23,6 +23,14 @@ import java.util.Properties;
  */
 public final class Settings implements Preferences {
 
+    /**
+     * The lasting "Load older chats" limits ({@code bridge.ChatLimits}: how many more chats Telegram and Discord bring,
+     * LinkedIn all): what the person asked of every bridge of theirs, so they travel; each bridge reads them at its start.
+     * Before {@link #INSTANCE}: its constructor reads it ({@link #migrate}).
+     */
+    static final java.util.Set<String> LASTING_OLDER_CHATS = java.util.Set.of(app.unichat.bridge.ChatLimits.TELEGRAM_EXTRA,
+            app.unichat.bridge.ChatLimits.DISCORD_EXTRA, app.unichat.bridge.ChatLimits.LINKEDIN_ALL);
+
     private static final Settings INSTANCE = new Settings(dataDir());
 
     private final Path dir;
@@ -45,19 +53,13 @@ public final class Settings implements Preferences {
         migrate();
     }
 
-    /**
-     * The lasting "Load older chats" limits ({@code bridge.ChatLimits}: how many more chats Telegram and Discord bring,
-     * LinkedIn all): what the person asked of every bridge of theirs, so they travel; each bridge reads them at its start.
-     */
-    static final java.util.Set<String> LASTING_OLDER_CHATS = java.util.Set.of("olderChats.telegram.extra", "olderChats.discord.extra",
-            "olderChats.linkedin.all");
-
     /** True for keys that hold the session, a secret or a value only meaningful on this computer. */
     static boolean staysOnThisMachine(String key) {
         return key.startsWith("matrix.") || key.startsWith("session.") || key.startsWith("server.")
                 || key.startsWith("window.") || key.startsWith("discord.guilds.")
-                // What the update check heard, about the version installed here (a version dismissed is the person's: it travels).
-                || (key.startsWith("app.update.") && !key.equals("app.update.dismissed"))
+                // What the update check heard, about the version installed here; a version dismissed goes only sealed
+                // in the vault (app.CloudKept): in the plain settings, anyone holding the account could hide a release.
+                || key.startsWith("app.update.")
                 // The caches' budgets, for this computer's disk; the AI program, as installed here.
                 || key.startsWith("cache.") || key.equals("ai.engine")
                 // Folders where chats' things are saved, and the AI's folder: paths of this computer.
@@ -91,8 +93,9 @@ public final class Settings implements Preferences {
             machine.putIfAbsent(k, props.getProperty(k));
             props.remove(k);
         }
-        // A key kept apart before that travels now (a lasting limit, the update dismissed): to the portable file.
-        var travelling = machine.stringPropertyNames().stream().filter(k -> !staysOnThisMachine(k)).toList();
+        // A key kept apart before that travels now (a lasting limit): to the portable file. Only those named, never by
+        // elimination: a key a mistake stopped keeping apart is never published by this move.
+        var travelling = machine.stringPropertyNames().stream().filter(LASTING_OLDER_CHATS::contains).toList();
         for (String k : travelling) {
             props.putIfAbsent(k, machine.getProperty(k));
             machine.remove(k);

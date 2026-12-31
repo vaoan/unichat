@@ -45,16 +45,33 @@ final class DiscordServers {
         this.proc = core.proc;
         this.bots = bots;
         this.accounts = accounts;
-        this.synced = new SyncedServers(chosen, new SyncedServers.Bridge(this::account, this::discordGuilds, this::setDiscordGuildBridged));
+        this.synced = new SyncedServers(chosen, new SyncedServers.Bridge(this::account, this::listedGuilds,
+                (id, on) -> setDiscordGuildBridged(id, on).handle((v, e) -> e == null || !noAnswer(e))));
+    }
+
+    /** Whether {@code e} is the bot saying nothing in time (tried again later), not an answer (done or refused). */
+    static boolean noAnswer(Throwable e) {
+        Throwable c = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+        return c instanceof MatrixException m && BotChat.noReply(m);
+    }
+
+    /** The bridge's server list, failing when its answer isn't one ("You're not logged in", another command's late answer). */
+    private CompletableFuture<List<DiscordGuild>> listedGuilds() {
+        return core.call(() -> {
+            String reply = bots.query(Network.DISCORD, "guilds status");
+            if (!BridgeProtocol.guildStatus(reply)) throw new MatrixException(0, null, "Not the bridge's list of servers");
+            return parseGuilds(reply);
+        });
     }
 
     /** The servers chosen here and on the person's other computers, as the cloud carries them. */
     SyncedServers synced() { return synced; }
 
-    /** The Discord account connected now, or null. */
+    /** The Discord account connected now, by the id naming its login ({@code BridgeProtocol.accountId}), or null. */
     private @Nullable String account() {
+        String login = Network.DISCORD.protocolId() + ":";
         return accounts.get().stream().filter(a -> a.network() == Network.DISCORD && a.status() == AccountStatus.CONNECTED)
-                .map(Account::id).findFirst().orElse(null);
+                .map(Account::id).filter(id -> id.startsWith(login) && id.length() > login.length()).findFirst().orElse(null);
     }
 
     /** Discord servers set to bring nothing (archived), so each is asked of the bridge once. */
@@ -178,7 +195,7 @@ final class DiscordServers {
     }
 
     boolean connected() {
-        return account() != null;
+        return accounts.get().stream().anyMatch(a -> a.network() == Network.DISCORD && a.status() == AccountStatus.CONNECTED);
     }
 
     /**

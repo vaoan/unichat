@@ -31,4 +31,21 @@ class ChatLimitsTest {
                 "olderChats.linkedin.all", "maybe", "olderChats.gmessages.once", "maybe", "olderChats.instagram.once", "maybe");
         assertEquals(ChatLimits.NONE, ChatLimits.parse(garbage::get));
     }
+
+    /**
+     * The lasting limits come from the cloud's plain settings, which anyone holding the account can write: a huge one
+     * would have each bridge make a room for every chat at once (or overflow into a negative limit). Each stops at its
+     * most, as many steps of "Load older chats" as anyone would ask.
+     */
+    @Test
+    void aHugeLimitStopsAtItsMostAndNeverOverflows() {
+        for (String huge : new String[] {"2147483647", "99999999", "2147483648"}) {
+            Map<String, String> saved = Map.of("olderChats.telegram.extra", huge, "olderChats.discord.extra", huge);
+            ChatLimits l = ChatLimits.parse(saved::get);
+            assertEquals(ChatLimits.MAX_STEPS * ChatLimits.TELEGRAM_STEP, l.telegramExtra(), huge);
+            assertEquals(ChatLimits.MAX_STEPS * ChatLimits.DISCORD_STEP, l.discordExtra(), huge);
+            assertEquals(BridgePorts.TELEGRAM_CREATE_LIMIT + ChatLimits.MAX_STEPS * ChatLimits.TELEGRAM_STEP, l.telegramLimit());
+            assertEquals(ChatLimits.DISCORD_BASE + ChatLimits.MAX_STEPS * ChatLimits.DISCORD_STEP, l.discordLimit());
+        }
+    }
 }

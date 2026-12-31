@@ -37,9 +37,12 @@ class SyncedServersTest {
             return CompletableFuture.completedFuture(List.of(new DiscordGuild(GAMES, "Games", false)));
         }, (id, on) -> {
             asked.add(id + "=" + on);
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(answered);
         }));
     }
+
+    /** Whether the bridge answers (done or refused) or says nothing in time. */
+    private volatile boolean answered = true;
 
     private static ObjectNode choice(boolean on, String account) {
         return JsonNodeFactory.instance.objectNode().put("on", on).put("account", account);
@@ -103,5 +106,55 @@ class SyncedServersTest {
         Map<String, @Nullable JsonNode> out = new HashMap<>();
         out.put(key, value);
         return out;
+    }
+
+    /** A choice the bridge didn't answer in time is tried again next session; one it answered (done or refused) never. */
+    @Test
+    void aChoiceTheBridgeDidntAnswerIsTriedAgainNextSessionAndOneItAnsweredNever() throws Exception {
+        answered = false;
+        SyncedServers s = servers();
+        assertTrue(s.adopt(one(GAMES, choice(true, ACCOUNT))));
+        s.apply().get();
+        s.apply().get();
+        assertEquals(List.of(GAMES + "=true"), asked, "once a session");
+        answered = true;
+        SyncedServers again = servers(); // Unichat started again
+        again.apply().get();
+        assertEquals(List.of(GAMES + "=true", GAMES + "=true"), asked);
+        servers().apply().get();
+        assertEquals(2, asked.size(), "answered: settled for good");
+    }
+
+    /** Two runs never overlap: the second starts once the first is done. */
+    @Test
+    void twoRunsNeverOverlap() throws Exception {
+        CompletableFuture<List<DiscordGuild>> list = new CompletableFuture<>();
+        SyncedServers s = new SyncedServers(dir.resolve("discord-servers.json"), new SyncedServers.Bridge(() -> account, () -> {
+            lists.incrementAndGet();
+            return list;
+        }, (id, on) -> {
+            asked.add(id + "=" + on);
+            return CompletableFuture.completedFuture(true);
+        }));
+        assertTrue(s.adopt(one(GAMES, choice(true, ACCOUNT)))); // the first run, waiting for the list
+        CompletableFuture<Void> second = s.apply();
+        assertEquals(1, lists.get());
+        assertFalse(second.isDone(), "waits for the first");
+        list.complete(List.of(new DiscordGuild(GAMES, "Games", false)));
+        second.get();
+        assertEquals(List.of(GAMES + "=true"), asked, "made once");
+        assertEquals(1, lists.get(), "the second found nothing due");
+    }
+
+    /** A switch the bridge took while no account showed connected keeps the account it was chosen on before. */
+    @Test
+    void aChoiceMadeWithoutAnAccountShowingKeepsTheOneBefore() {
+        SyncedServers s = servers();
+        s.chosen(GAMES, true);
+        account = null;
+        s.chosen(GAMES, false);
+        assertEquals(Map.of(GAMES, choice(false, ACCOUNT)), s.here());
+        s.chosen("223456789012345678", true);
+        assertEquals(java.util.Set.of(GAMES), s.here().keySet(), "none before: nothing kept");
     }
 }

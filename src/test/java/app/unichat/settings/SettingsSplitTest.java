@@ -99,10 +99,14 @@ class SettingsSplitTest {
         }
     }
 
-    /** "Not this version" said on one computer is said on every one; what the update check heard stays here. */
-    @Test void theDismissedUpdateTravelsAndTheCheckStays() {
-        assertFalse(Settings.staysOnThisMachine("app.update.dismissed"));
-        for (String k : new String[] {"app.update.latest", "app.update.url", "app.update.lastCheck"}) assertTrue(Settings.staysOnThisMachine(k), k);
+    /**
+     * "Not this version" goes to the person's other computers only sealed in the vault (`app/CloudKept`): in the plain
+     * settings anyone holding the account could hide a release's notice everywhere. So the key itself stays here.
+     */
+    @Test void theDismissedUpdateAndWhatTheCheckHeardStayHere() {
+        for (String k : new String[] {"app.update.dismissed", "app.update.latest", "app.update.url", "app.update.lastCheck"}) {
+            assertTrue(Settings.staysOnThisMachine(k), k);
+        }
     }
 
     /** The caches' budgets depend on this computer's disk, the AI program on what's installed on it. */
@@ -113,9 +117,14 @@ class SettingsSplitTest {
         assertFalse(Settings.staysOnThisMachine("ai.enabled"));
     }
 
-    /** A key that travels now and was kept apart before moves to the portable file once; one kept apart now moves the other way. */
+    /**
+     * A key that travels now and was kept apart before (a lasting limit) moves to the portable file once; one kept apart
+     * now moves the other way. Only a key named to travel ever leaves the machine's file: one that a mistake stopped
+     * keeping apart stays where it is, never published by the move.
+     */
     @Test void aKeyThatChangedSidesMovesToItsFileOnce() throws IOException {
-        Files.writeString(dir.resolve("session.properties"), "matrix.accessToken=TOKEN\nolderChats.telegram.extra=200\napp.update.dismissed=1.5.4\n");
+        Files.writeString(dir.resolve("session.properties"),
+                "matrix.accessToken=TOKEN\nolderChats.telegram.extra=200\napp.update.dismissed=1.5.4\nui.stray=1\n");
         Files.writeString(dir.resolve("settings.properties"), "ui.theme=DARK\ncache.mediaMb=5000\nai.engine=CODEX\n");
         for (int i = 0; i < 2; i++) {
             var s = made(new Settings(dir));
@@ -124,10 +133,11 @@ class SettingsSplitTest {
             assertEquals("1.5.4", s.getString("app.update.dismissed"));
             assertEquals("5000", s.getString("cache.mediaMb"));
             assertEquals("CODEX", s.getString("ai.engine"));
-            assertEquals(java.util.Map.of("ui.theme", "DARK", "olderChats.telegram.extra", "200", "app.update.dismissed", "1.5.4"), s.portable());
+            assertEquals(java.util.Map.of("ui.theme", "DARK", "olderChats.telegram.extra", "200"), s.portable());
             assertTrue(read("settings.properties").contains("olderChats.telegram.extra"));
             assertFalse(read("session.properties").contains("olderChats"));
             assertTrue(read("session.properties").contains("cache.mediaMb"));
+            assertTrue(read("session.properties").contains("ui.stray"), "never moved out by elimination");
             assertFalse(read("settings.properties").contains("ai.engine"));
             assertTrue(read("session.properties").contains("TOKEN"));
         }

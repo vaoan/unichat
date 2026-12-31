@@ -100,7 +100,7 @@ class BridgedAndLeftAcrossComputersTest {
 
         Choices(Path dir) {
             servers = new SyncedServers(dir.resolve("discord-servers.json"), new SyncedServers.Bridge(() -> account,
-                () -> CompletableFuture.completedFuture(guilds()), this::bridging));
+                () -> CompletableFuture.completedFuture(guilds()), (id, on) -> bridging(id, on).handle((v, e) -> true)));
             left = new LeftChats(this, dir.resolve("left-chats.json"), id -> {
                 leftHere.add(id);
                 return super.leaveChat(id);
@@ -155,8 +155,9 @@ class BridgedAndLeftAcrossComputersTest {
     @Test
     void aServerTurnedOnOrOffOnOneIsSoAtTheOthersBridgeAndSettled() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(dir, cloud, MAC);
-            Side pc = new Side(dir, cloud, PC);
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             bothKnow(mac, GAMES, WORK);
             bothKnow(pc, GAMES, WORK);
             pc.svc.bridge.put(WORK, true);
@@ -180,8 +181,9 @@ class BridgedAndLeftAcrossComputersTest {
     @Test
     void theLatestChoiceOfAServerWinsOnBoth() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(dir, cloud, MAC);
-            Side pc = new Side(dir, cloud, PC);
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             bothKnow(mac, GAMES);
             bothKnow(pc, GAMES);
             mac.svc.bridging(GAMES, true).get();
@@ -200,8 +202,9 @@ class BridgedAndLeftAcrossComputersTest {
     @Test
     void aServerTheOtherBridgeDoesntListOrRefusesIsNeverFoughtOver() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(dir, cloud, MAC);
-            Side pc = new Side(dir, cloud, PC);
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             bothKnow(mac, GAMES, OTHER);
             bothKnow(pc, GAMES); // the PC's account isn't in OTHER
             pc.svc.refused.add(GAMES);
@@ -221,8 +224,9 @@ class BridgedAndLeftAcrossComputersTest {
     @Test
     void aChoiceWaitsForTheOtherBridgeSignedInToTheSameAccount() throws Exception {
         try (FakeDav cloud = new FakeDav("u", "p")) {
-            Side mac = new Side(dir, cloud, MAC);
-            Side pc = new Side(dir, cloud, PC);
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
             bothKnow(mac, GAMES);
             bothKnow(pc, GAMES);
             pc.svc.account = null; // Discord not up there yet
@@ -235,6 +239,59 @@ class BridgedAndLeftAcrossComputersTest {
             pc.svc.account = ACCOUNT; // signed in to the same one
             pc.svc.servers.apply().get();
             assertEquals(Map.of(GAMES, true), pc.svc.bridge);
+        }
+    }
+
+    /**
+     * Turning a server off deletes its rooms there: a choice goes only sealed in the vault. Without one nothing goes, and
+     * one planted in the account's plain settings (anyone holding its login can write there) unbridges nothing.
+     */
+    @Test
+    void withoutAVaultAServerChoiceNeverTravelsAndOnePlantedInThePlainSettingsDoesNothing() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            Side mac = new Side(dir, cloud, MAC);
+            Side pc = new Side(dir, cloud, PC);
+            bothKnow(mac, GAMES);
+            bothKnow(pc, GAMES);
+            pc.svc.bridge.put(GAMES, true);
+            mac.round();
+            pc.round();
+            mac.svc.bridging(GAMES, true).get();
+            mac.svc.bridging(GAMES, false).get();
+            mac.round();
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            var file = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(cloud.files.get(CloudAccount.SETTINGS_FILE));
+            ((com.fasterxml.jackson.databind.node.ObjectNode) file.get("entries")).putObject(Stamps.key(CloudKept.SERVERS, GAMES))
+                .put("at", Instant.now().plusSeconds(3600).toString()).putObject("v").put("on", false).put("account", ACCOUNT);
+            cloud.put(CloudAccount.SETTINGS_FILE, json.writeValueAsBytes(file));
+            pc.round();
+            pc.svc.servers.apply().get();
+            assertEquals(List.of(), pc.svc.asked, "never asked of the PC's bridge");
+            assertTrue(Present.of(pc.svc.bridge.get(GAMES)));
+        }
+    }
+
+    /** "Not this version" said on one computer is said on the other, sealed: never in the plain settings. */
+    @Test
+    void theUpdateDismissedOnOneIsDismissedOnTheOther() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
+            mac.round();
+            pc.round();
+            mac.computer.set("app.update.dismissed", "1.5.6");
+            mac.round();
+            pc.round();
+            assertEquals("1.5.6", pc.computer.get("app.update.dismissed"));
+            for (byte[] f : cloud.files.values()) {
+                assertFalse(new String(f, java.nio.charset.StandardCharsets.UTF_8).contains("1.5.6"), "nothing of it plain");
+            }
+            mac.round();
+            int puts = cloud.puts.get();
+            pc.round();
+            mac.round();
+            assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again");
         }
     }
 
@@ -262,6 +319,31 @@ class BridgedAndLeftAcrossComputersTest {
             assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again");
             assertEquals(List.of(gone), pc.svc.leftHere, "left once");
             assertEquals(List.of(gone), mac.svc.leftHere);
+        }
+    }
+
+    /** Both computers deleted the chat before either's round: each keeps the other's time, and nothing goes up again. */
+    @Test
+    void aChatDeletedOnBothSettlesWithoutUploadingAgain() throws Exception {
+        try (FakeDav cloud = new FakeDav("u", "p")) {
+            List<Side> both = withVault(cloud);
+            Side mac = both.get(0);
+            Side pc = both.get(1);
+            mac.round();
+            pc.round();
+            String chat = mac.chat(2);
+            mac.svc.leaveChat(chat).get();
+            pc.svc.leaveChat(chat).get();
+            for (int i = 0; i < 2; i++) {
+                mac.round();
+                pc.round();
+            }
+            int puts = cloud.puts.get();
+            mac.round();
+            pc.round();
+            mac.round();
+            assertEquals(puts, cloud.puts.get(), "settled: nothing goes up again");
+            assertEquals(mac.svc.left.here(), pc.svc.left.here(), "both hold the later deletion");
         }
     }
 

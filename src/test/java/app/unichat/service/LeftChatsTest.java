@@ -119,4 +119,23 @@ class LeftChatsTest {
         out.put(key, value);
         return out;
     }
+
+    /**
+     * A key two chats share here (two accounts of one network in the same group) can't say which the person deleted:
+     * neither is kept as deleted, and one deleted elsewhere leaves neither.
+     */
+    @Test
+    void aKeyTwoChatsShareIsNeverKeptNorLeft() throws Exception {
+        Chat c = aChat();
+        String key = Objects.requireNonNull(c.prefKey());
+        Chat twin = new Chat("!twin:demo");
+        twin.setPrefKey(key);
+        svc.chats.put(twin.id(), twin);
+        LeftChats l = chats();
+        assertFalse(l.adopt(one(key, at(Instant.now()))), "which one? neither");
+        assertEquals(List.of(), left);
+        l.leave(c.id()).get();
+        assertEquals(List.of(c.id()), left, "left here, as the person asked");
+        assertEquals(Map.of(), l.here(), "but never kept for the other computers: theirs might be the other one");
+    }
 }

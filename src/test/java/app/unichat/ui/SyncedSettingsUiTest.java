@@ -111,10 +111,6 @@ class SyncedSettingsUiTest {
                 () -> app.unichat.bridge.ChatLimits.parse(Settings.get()::getString).discordExtra(), 50));
         p.put(app.unichat.bridge.ChatLimits.LINKEDIN_ALL, new Proof("true",
                 () -> app.unichat.bridge.ChatLimits.parse(Settings.get()::getString).linkedinAll(), true));
-        // The update notice: told again to whoever shows it (SettingsAdopted's updateChecksChanged), dismissed for that version.
-        p.put("app.update.dismissed", new Proof("99.0.0", () -> app.unichat.update.UpdatePolicy.shouldShow(
-                new app.unichat.api.Release("99.0.0", "https://github.com/vaoan/unichat/releases"), app.unichat.support.AppVersion.current(),
-                Settings.get().getString("app.update.dismissed")), false));
         return p;
     }
 

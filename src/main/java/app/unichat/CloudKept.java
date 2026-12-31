@@ -14,27 +14,55 @@ import app.unichat.service.SyncedUnread;
 import app.unichat.service.WindowStates;
 import app.unichat.service.picks.Libraries;
 import app.unichat.service.picks.SyncedLibrary;
+import app.unichat.settings.Settings;
+import app.unichat.update.UpdateChecker;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.TextNode;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * What else the person keeps that the cloud carries merged ({@link CloudInputs.Kept}), from each of its owners: with
- * the settings which chats are marked unread ({@link SyncedUnread}) and which Discord servers come in
- * ({@link SyncedServers}); in the vault each chat's draft ({@link SyncedDrafts}) and the chats deleted ({@link LeftChats}); with what
+ * the settings which chats are marked unread ({@link SyncedUnread}); in the vault each chat's draft ({@link SyncedDrafts}),
+ * which Discord servers come in ({@link SyncedServers}), the chats deleted ({@link LeftChats}) and the update dismissed; with what
  * the AI learned, the corrections it learned from and the style's past versions ({@link WritingStyle}); and the media
  * library ({@link SyncedLibrary}) with its favourites' own copies ({@link FavouriteCopies}).
  */
 public final class CloudKept {
     private CloudKept() {}
 
-    /** The Discord servers turned on or off ({@link SyncedServers}), with the settings. */
+    /** The Discord servers turned on or off ({@link SyncedServers}), only in the vault. */
     public static final String SERVERS = "g";
     /** The chats deleted or left ({@link LeftChats}), only in the vault. */
     public static final String LEFT = "x";
+    /** The update the person dismissed ({@link UpdateChecker#DISMISSED}), only in the vault. */
+    public static final String DISMISSED = "v";
+
+    /** The version dismissed here, as an entry; none before any. */
+    private static Map<String, JsonNode> dismissed() {
+        String v = Settings.get().getString(UpdateChecker.DISMISSED);
+        return v == null ? Map.of() : Map.of(DISMISSED, TextNode.valueOf(v));
+    }
+
+    /** Another computer's dismissed version, here: whatever tells of updates hears it at once. */
+    private static boolean adoptDismissed(Map<String, @Nullable JsonNode> changes) {
+        JsonNode v = changes.get(DISMISSED);
+        String now = v == null || !v.isTextual() || v.asText().length() > MAX_VERSION ? null : v.asText();
+        if (!changes.containsKey(DISMISSED) || (v != null && now == null)) return false; // not a version of ours
+        if (java.util.Objects.equals(now, Settings.get().getString(UpdateChecker.DISMISSED))) return false;
+        Settings.get().set(UpdateChecker.DISMISSED, now);
+        app.unichat.api.Core.updates().settingChanged();
+        return true;
+    }
+
+    /** The longest version taken from the account (a tag such as "1.5.6" or "v1.10.0-beta.2"). */
+    private static final int MAX_VERSION = 40;
 
     /** The names of the favourites' copies ({@link FavouriteCopies#name}), of every sticker and GIF a favourite now. */
     private static Set<String> favourites(MediaLibrary library) {
@@ -54,16 +82,16 @@ public final class CloudKept {
         SyncedDrafts drafts = new SyncedDrafts(svc, windows);
         SyncedUnread unread = new SyncedUnread(svc);
         SyncedLibrary kept = new SyncedLibrary(library);
-        List<EntryFamily> settings = new ArrayList<>(List.of(new EntryFamily("u", unread::here, unread::knows, unread::adopt)));
         List<EntryFamily> written = new ArrayList<>(List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt),
             EntryFamily.whole("l", style::learnedEntries, style::adoptLearned)));
-        if (svc instanceof KeptChoices k) {
+        written.add(EntryFamily.whole(DISMISSED, CloudKept::dismissed, CloudKept::adoptDismissed));
+        if (svc instanceof KeptChoices k) { // sealed: one planted in the plain account would unbridge servers, remove chats
             SyncedServers servers = k.discordServers();
-            settings.add(EntryFamily.whole(SERVERS, servers::here, servers::adopt));
+            written.add(EntryFamily.whole(SERVERS, servers::here, servers::adopt));
             LeftChats left = k.leftChats();
-            written.add(new EntryFamily(LEFT, left::here, left::knows, left::adopt)); // sealed: a planted one can't remove a chat
+            written.add(new EntryFamily(LEFT, left::here, left::knows, left::adopt));
         }
-        return new CloudInputs.Kept(List.copyOf(settings), List.copyOf(written),
+        return new CloudInputs.Kept(List.of(new EntryFamily("u", unread::here, unread::knows, unread::adopt)), List.copyOf(written),
             List.of(EntryFamily.whole("h", style::historyEntries, style::adoptHistory)),
             EntryFamily.whole("m", kept::here, kept::adopt),
             new CloudInputs.Copies(copies, () -> favourites(library), names -> {
