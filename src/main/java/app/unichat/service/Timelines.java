@@ -111,7 +111,7 @@ final class Timelines implements Timeline {
         Chat c = views.service().chat(chatId);
         List<Row> kept = c == null ? List.of()
                 : views.openChats().kept().rows(c, messages, older.shown(), views.clock().getZone(), views.clock().instant());
-        List<Row> rows = threadRows.build(messages, around(chatId));
+        List<Row> rows = threadRows.build(messages, around(chatId, m -> revealed.getOrDefault(key(chatId, m.id()), Set.of())));
         if (kept.isEmpty()) return rows;
         List<Row> all = new java.util.ArrayList<>(kept);
         all.addAll(rows);
@@ -123,7 +123,8 @@ final class Timelines implements Timeline {
         Set<String> wanted = Set.copyOf(messageIds);
         List<Message> picked = views.service().messages(chatId).stream().filter(m -> wanted.contains(m.id())).toList();
         seen(chatId, picked, false);
-        return threadRows.build(picked, around(chatId));
+        // A capture is shown to others: what this window revealed stays hidden in it.
+        return threadRows.build(picked, around(chatId, m -> Set.of()));
     }
 
     /**
@@ -156,10 +157,9 @@ final class Timelines implements Timeline {
      * What chat {@code chatId}'s rows are drawn in: whether it's a group, its far replies, the person's time zone and now,
      * each message's buttons and pills, and the spoilers revealed in this window.
      */
-    private ThreadRows.Around around(String chatId) {
+    private ThreadRows.Around around(String chatId, java.util.function.Function<Message, Set<Integer>> shown) {
         ChatService svc = views.service();
         Chat c = svc.chat(chatId);
-        java.util.function.Function<String, Set<Integer>> shown = id -> revealed.getOrDefault(key(chatId, id), Set.of());
         if (c == null) {
             return new ThreadRows.Around(false, id -> far.of(chatId, id), views.clock().getZone(), views.clock().instant(),
                     m -> ThreadRows.Actions.NONE, shown);

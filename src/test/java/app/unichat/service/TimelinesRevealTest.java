@@ -83,4 +83,14 @@ class TimelinesRevealTest {
         assertTrue(veiled(row(views.timeline("otra"))), "another window still has it veiled");
         assertFalse(veiled(row(w)));
     }
+
+    @Test
+    void aCapturesRowsKeepTheSpoilerVeiledThoughThisWindowRevealedIt() {
+        Timeline w = views.timeline("w");
+        w.reveal("!c", "$s", 0);
+        assertFalse(veiled(row(w)), "revealed here");
+        Timeline.MessageRow captured = w.rowsOf("!c", List.of("$s")).stream()
+                .filter(r -> r instanceof Timeline.MessageRow).map(r -> (Timeline.MessageRow) r).findFirst().orElseThrow();
+        assertTrue(veiled(captured), "a capture is shown to others: what this window revealed stays hidden in it");
+    }
 }
