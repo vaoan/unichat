@@ -21,7 +21,7 @@ class AppWindowsUiTest {
 
     @AfterEach
     void letGo() throws InterruptedException {
-        FxWait.onFx(() -> uninstall.run()); // run again when the test did: a second stop does nothing
+        FxWait.onFx(uninstall::run); // run again when the test did: a second stop does nothing
     }
 
     @Test
@@ -61,7 +61,7 @@ class AppWindowsUiTest {
             org.junit.jupiter.api.Assertions.assertSame(expectedAndGot[0], expectedAndGot[1], "with two, either way is the other one");
         }
         // Stopped, it leaves every window as it found it: their keys are their own again, and a window shown later too.
-        FxWait.onFx(() -> uninstall.run());
+        FxWait.onFx(uninstall::run);
         Stage later = FxWait.fx(() -> {
             Stage l = new Stage();
             l.setScene(new Scene(new StackPane(), 300, 200));

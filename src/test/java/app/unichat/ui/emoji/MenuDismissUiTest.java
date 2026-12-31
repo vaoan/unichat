@@ -34,7 +34,7 @@ class MenuDismissUiTest {
 
     @AfterEach
     void letGo() throws InterruptedException {
-        FxWait.onFx(() -> uninstall.run()); // later tests' windows and menus aren't watched by this one's
+        FxWait.onFx(uninstall::run); // later tests' windows and menus aren't watched by this one's
     }
 
     @Test

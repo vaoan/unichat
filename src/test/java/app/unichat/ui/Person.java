@@ -386,7 +386,7 @@ public final class Person {
      */
     public Opened openFrom(Node owner) throws InterruptedException {
         FxWait.until("something opens from " + owner, () -> popupOf(owner) != null);
-        PopupWindow p = app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner)));
+        PopupWindow p = Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> popupOf(owner)));
         return new Opened(owner, p, FxWait.fx(() -> showing().stream().filter(x -> x != p).toList()));
     }
 
@@ -397,7 +397,7 @@ public final class Person {
     /** What {@code owner} opened, which {@code from} was pressed for (the pointer leaves {@code from}). */
     private Opened opened(Node owner, Node from, List<Window> before) throws InterruptedException {
         FxWait.until("something opens from " + owner, () -> openedBy(owner, before) != null);
-        return new Opened(from, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
+        return new Opened(from, Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
     }
 
     /**
@@ -541,7 +541,7 @@ public final class Person {
             List<Window> open = FxWait.fx(Person::showing);
             hover(item);
             FxWait.until("the submenu " + text + " opens", () -> openedBy(item, open) != null);
-            return new Opened(item, app.unichat.Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(item, open))), before);
+            return new Opened(item, Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(item, open))), before);
         }
 
         /** The texts of its items, if it's a menu. */

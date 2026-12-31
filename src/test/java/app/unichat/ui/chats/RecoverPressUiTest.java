@@ -35,7 +35,7 @@ class RecoverPressUiTest {
 
     @AfterEach
     void close() throws Exception {
-        try {
+        try { // NOPMD: UseTryWithResources, what @BeforeEach and the test opened in fields, closed after each
             if (w != null) w.close();
         } finally {
             FxWait.onFx(() -> {
@@ -52,8 +52,7 @@ class RecoverPressUiTest {
     void theEmptyInboxsRecoverPressedOpensAjustesOnTheRecovery() throws Exception {
         EmptyInboxRecoverUiTest.Fresh svc = new EmptyInboxRecoverUiTest.Fresh();
         fresh = svc;
-        VaultFixture cloud = app.unichat.Present.of(account);
-        app.unichat.service.WindowViews.of(svc).useSession(new app.unichat.service.FakeSession(cloud.cloud())); // the core's, as SessionCore gives it
+        app.unichat.service.WindowViews.of(svc).useSession(new app.unichat.service.FakeSession(app.unichat.Present.of(account).cloud())); // the core's, as SessionCore gives it
         PersonWindow pw = PersonWindow.open(svc, "");
         w = pw;
         Node recover = pw.find("the recover button", n -> n instanceof Button b && I18n.t("recover.button").equals(b.getText())

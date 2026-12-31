@@ -45,7 +45,7 @@ class RailPressUiTest {
     }
 
     private PersonWindow w() {
-        return app.unichat.Present.of(w);
+        return Present.of(w);
     }
 
     @Test
