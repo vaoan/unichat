@@ -23,7 +23,7 @@ final class ServerSecrets {
     Properties load() throws IOException {
         // The server's whole folder is the person's: what tuwunel and the bridges write there (their databases, a
         // config a bridge saves itself) takes its one entry on Windows, and other accounts can't enter it anywhere.
-        Folders.ownerOnly(dir);
+        Folders.ownerOnlyIfItCan(dir);
         Path f = dir.resolve("secrets.properties");
         Properties p = new Properties();
         if (Files.exists(f)) {

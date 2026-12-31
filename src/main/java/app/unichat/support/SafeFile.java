@@ -74,10 +74,13 @@ public final class SafeFile {
     public void write(Content content) throws IOException {
         Path parent = target.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
-        // Owner-only where there's no POSIX mode: Windows' ACL, set before a byte is written. In an owner-only folder (the
-        // data's, the server's) the temp takes its one entry as it's made, so nobody else can open it even for a moment.
+        // Owner-only where there's no POSIX mode: Windows' ACL, set before a byte is written. The temp is made where only
+        // this account can be, so it takes that one entry as it's made and nobody opens it even for a moment: the folder
+        // itself when it is so (the data's, the server's), else a private folder of its own beside the file, then gone.
         boolean acl = ownerOnly && parent != null && OwnerAcl.applies(parent);
-        Path part = part();
+        Path holder = parent != null && acl && !OwnerAcl.alone(parent, true)
+                ? Folders.ownerOnly(parent.resolve("." + target.getFileName() + "." + Randoms.hex(8))) : null;
+        Path part = holder == null ? part() : holder.resolve(part().getFileName());
         try {
             Files.deleteIfExists(part);
             try (FileChannel channel = FileChannel.open(part, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), attributes());
@@ -96,6 +99,8 @@ public final class SafeFile {
                 e.addSuppressed(stays);
             }
             throw e;
+        } finally {
+            if (holder != null) Files.deleteIfExists(holder);
         }
     }
 

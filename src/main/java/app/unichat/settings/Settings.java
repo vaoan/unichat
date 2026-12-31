@@ -157,10 +157,7 @@ public final class Settings implements Preferences {
         }
         try {
             // The session, the vault's keys, the core's link: other accounts can't enter it. Once a run: not at every save.
-            if (!folderKept.get()) {
-                Folders.ownerOnly(dir);
-                folderKept.set(true);
-            }
+            if (folderKept.compareAndSet(false, true)) Folders.ownerOnlyIfItCan(dir);
             if (session != null) write(sessionFile, session, "Unichat session and secrets: do not copy to another computer", true);
             if (portable != null) write(file, portable, "Unichat settings", false);
         } catch (IOException e) {

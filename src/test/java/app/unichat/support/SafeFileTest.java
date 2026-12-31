@@ -42,6 +42,23 @@ class SafeFileTest {
         OwnerOnly.file(f);
     }
 
+    /**
+     * Into a folder others may enter (a place the person chose), a secret's temp is made in a private folder of its own
+     * on Windows, so nobody opens it before it's restricted; the file ends up owner-only and nothing else is left there.
+     */
+    @Test
+    void aSecretInAnOpenFolderLeavesOnlyItself() throws Exception {
+        Path open = Files.createDirectories(dir.resolve("chosen"));
+        if (OwnerAcl.applies(open)) assertFalse(OwnerAcl.alone(open, true), "a folder that took its own folder's entries");
+        Path f = open.resolve("recovery-code.txt");
+        SafeFile.replace(f, "code".getBytes(UTF_8), true);
+        OwnerOnly.file(f);
+        try (var listed = Files.list(open)) {
+            assertEquals(java.util.List.of(f), listed.toList());
+        }
+        assertEquals("code", Files.readString(f));
+    }
+
     @Test
     @SuppressFBWarnings(value = "OVERLY_PERMISSIVE_FILE_PERMISSION", justification = "the test opens a file's or folder's permissions on purpose, to see what the code does with it")
     void aLooseFileBecomesPrivate() throws Exception {

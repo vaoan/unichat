@@ -66,6 +66,18 @@ public final class Folders {
         return dir;
     }
 
+    /**
+     * {@link #ownerOnly} where what goes in the folder is kept private by itself as well (the secrets {@link SafeFile}
+     * writes): a failure (a file in it this account can't change) is said by its class and stops nothing.
+     */
+    public static void ownerOnlyIfItCan(Path dir) {
+        try {
+            ownerOnly(dir);
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Could not keep " + dir.getFileName() + " to its owner alone: " + e.getClass().getSimpleName());
+        }
+    }
+
     /** Removes {@code dir} and all it holds; nothing there is fine. Whatever can go goes, then the first failure is thrown. */
     public static void delete(Path dir) throws IOException {
         List<IOException> failures = sweep(dir);

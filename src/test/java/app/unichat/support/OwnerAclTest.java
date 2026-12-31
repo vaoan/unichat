@@ -40,6 +40,50 @@ class OwnerAclTest {
         assertEquals(Set.of(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT), OwnerAcl.entry(ana, true).flags());
     }
 
+    /** The rule, on any system: one entry set and protected; a path that's so already is left as it is. */
+    @Test
+    void aPathBecomesTheAccountsAloneOnceAndThenIsLeftAsItIs() throws IOException {
+        UserPrincipal ana = () -> "PORTATIL\\ana";
+        UserPrincipal users = () -> "BUILTIN\\Users";
+        Acl view = new Acl(List.of(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(users)
+                .setPermissions(AclEntryPermission.READ_DATA).build()));
+        Dacl dacl = new Dacl();
+        Path p = dir.resolve("texts");
+        assertFalse(OwnerAcl.alone(view, ana, dacl, p, true), "Users can read it");
+        OwnerAcl.restrict(view, ana, dacl, p, true);
+        assertEquals(List.of(OwnerAcl.entry(ana, true)), view.acl);
+        assertEquals(List.of(p), dacl.protectedOnes);
+        assertTrue(OwnerAcl.alone(view, ana, dacl, p, true));
+        OwnerAcl.restrict(view, ana, dacl, p, true);
+        assertEquals(1, view.sets, "so already: not set again (a folder's is passed on once)");
+        assertFalse(OwnerAcl.alone(view, ana, dacl, p, false), "a file's entry passes nothing on");
+        dacl.protectedOnes.clear();
+        OwnerAcl.restrict(view, ana, dacl, p, true);
+        assertEquals(List.of(p), dacl.protectedOnes, "its entry, but its folder's could come back: protected again");
+    }
+
+    /** An ACL in memory. */
+    private static final class Acl implements AclFileAttributeView {
+        List<AclEntry> acl;
+        int sets;
+
+        Acl(List<AclEntry> acl) { this.acl = acl; }
+
+        @Override public String name() { return "acl"; }
+        @Override public List<AclEntry> getAcl() { return acl; }
+        @Override public void setAcl(List<AclEntry> next) { acl = List.copyOf(next); sets++; }
+        @Override public UserPrincipal getOwner() { throw new UnsupportedOperationException(); }
+        @Override public void setOwner(UserPrincipal owner) { throw new UnsupportedOperationException(); }
+    }
+
+    /** Protection in memory: what was protected, forgotten when cleared. */
+    private static final class Dacl implements OwnerAcl.Dacl {
+        final List<Path> protectedOnes = new java.util.ArrayList<>();
+
+        @Override public boolean kept(Path p) { return protectedOnes.contains(p); }
+        @Override public void protect(Path p) { protectedOnes.add(p); }
+    }
+
     /** POSIX systems keep their modes; Windows' NTFS keeps ACLs (a FAT disk wouldn't, and there it isn't tried). */
     @Test
     void itAppliesWhereADiskKeepsAclsAndThereAreNoModes() throws IOException {

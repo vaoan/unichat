@@ -86,7 +86,8 @@ final class BridgeInstaller {
             progress.accept(I18n.t("bridge.downloading", b));
             store.install(c);
         }
-        Path bd = Folders.ownerOnly(dir.resolve(b)); // what the bridge writes itself there (its database, its config) is the person's
+        Path bd = Files.createDirectories(dir.resolve(b));
+        Folders.ownerOnlyIfItCan(bd); // what the bridge writes itself there (its database, its config) is the person's
         Path config = bd.resolve("config.yaml");
         adoptUnsaved(bd, config); // what an earlier run or start left
         if (!Files.exists(config)) generateConfig(b, bd, config);

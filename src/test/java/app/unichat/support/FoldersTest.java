@@ -62,6 +62,14 @@ class FoldersTest {
         assertEquals(made, Folders.ownerOnly(made), "there already: fine");
     }
 
+    /** Where the folder can't be kept private (here it can't even be made), that's said and nothing stops. */
+    @Test
+    void aFolderThatCantBeKeptPrivateStopsNothing(@TempDir Path tmp) throws Exception {
+        Path notAFolder = Files.writeString(tmp.resolve("data"), "a file");
+        Folders.ownerOnlyIfItCan(notAFolder.resolve("server"));
+        assertFalse(Files.exists(notAFolder.resolve("server")));
+    }
+
     @TempDir Path dir;
 
     private Path tree() throws IOException {
