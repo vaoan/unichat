@@ -9,6 +9,8 @@ import app.unichat.service.ChatService;
 import app.unichat.service.KeptChoices;
 import app.unichat.service.LeftChats;
 import app.unichat.service.SyncedDrafts;
+import app.unichat.service.SyncedReads;
+import app.unichat.service.SyncedScrolls;
 import app.unichat.service.SyncedServers;
 import app.unichat.service.SyncedUnread;
 import app.unichat.service.WindowStates;
@@ -30,9 +32,11 @@ import java.util.Set;
 /**
  * What else the person keeps that the cloud carries merged ({@link CloudInputs.Kept}), from each of its owners: with
  * the settings which chats are marked unread ({@link SyncedUnread}); in the vault each chat's draft ({@link SyncedDrafts}),
- * which Discord servers come in ({@link SyncedServers}), the chats deleted ({@link LeftChats}) and the update dismissed; with what
- * the AI learned, the corrections it learned from and the style's past versions ({@link WritingStyle}); and the media
- * library ({@link SyncedLibrary}) with its favourites' own copies ({@link FavouriteCopies}).
+ * the corrections the AI learned from and those it hasn't yet ({@link WritingStyle}), how far each chat was read
+ * ({@link SyncedReads}) and where it was being read ({@link SyncedScrolls}), which name messages by when they were sent,
+ * which Discord servers come in ({@link SyncedServers}), the chats deleted ({@link LeftChats}) and the update dismissed;
+ * with what the AI learned the style's past versions; and the media library ({@link SyncedLibrary}) with its
+ * favourites' own copies ({@link FavouriteCopies}).
  */
 public final class CloudKept {
     private CloudKept() {}
@@ -81,9 +85,13 @@ public final class CloudKept {
     public static CloudInputs.Kept of(ChatService svc, WindowStates windows, WritingStyle style, MediaLibrary library, Path copies) {
         SyncedDrafts drafts = new SyncedDrafts(svc, windows);
         SyncedUnread unread = new SyncedUnread(svc);
+        SyncedReads reads = new SyncedReads(svc);
+        SyncedScrolls scrolls = new SyncedScrolls(svc, windows);
         SyncedLibrary kept = new SyncedLibrary(library);
         List<EntryFamily> written = new ArrayList<>(List.of(new EntryFamily("d", drafts::here, drafts::knows, drafts::adopt),
-            EntryFamily.whole("l", style::learnedEntries, style::adoptLearned)));
+            new EntryFamily("k", style::learnedEntries, style::learnedKnows, style::adoptLearned),
+            new EntryFamily("c", style::pendingEntries, style::pendingKnows, style::adoptPending),
+            new EntryFamily("r", reads::here, reads::knows, reads::adopt), new EntryFamily("s", scrolls::here, scrolls::knows, scrolls::adopt)));
         written.add(EntryFamily.whole(DISMISSED, CloudKept::dismissed, CloudKept::adoptDismissed));
         if (svc instanceof KeptChoices k) { // sealed: one planted in the plain account would unbridge servers, remove chats
             SyncedServers servers = k.discordServers();

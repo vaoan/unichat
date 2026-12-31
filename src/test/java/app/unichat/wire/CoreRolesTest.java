@@ -33,6 +33,9 @@ class CoreRolesTest {
         assertTrue(NeverServed.to(b, b.getMethod("chrome", app.unichat.model.Network.class, app.unichat.api.BridgeSignIn.CookieParams.class,
                 java.nio.file.Path.class)), "a program to start");
         assertFalse(NeverServed.to(b, b.getMethod("isCookieNetwork", app.unichat.model.Network.class)));
+        Class<?> chat = app.unichat.service.ChatService.class;
+        assertTrue(NeverServed.to(chat, chat.getMethod("markReadUpTo", String.class, String.class)), "another computer's read is the core's");
+        assertFalse(NeverServed.to(chat, chat.getMethod("markRead", String.class)), "the person's stays");
     }
 
     @Test

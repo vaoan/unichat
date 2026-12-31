@@ -26,6 +26,11 @@ public interface ChatService extends ChatSession, ChatReader, MediaSource, ChatM
         default void connectionChanged(ConnectionState state) { /* nothing by default */ }
         /** A new incoming message that should produce a desktop notification (respects mute). */
         default void incomingMessage(Chat chat, Message message) { /* nothing by default */ }
+        /**
+         * The person read {@code chatId} here (opening it, "mark read"): not one Unichat read for them (a loaded chat, a
+         * read from their other computer). How far travels to their other computers ({@link SyncedReads}).
+         */
+        default void readHere(String chatId) { /* nothing by default */ }
         /** A chat reminder came due. */
         default void reminderDue(Chat chat) { /* nothing by default */ }
         /** A sticker set's stickers changed ({@link StickerSets#stickerPack}): a window showing it asks for it again. */

@@ -98,7 +98,7 @@ class PinnedMessagesTest {
         pins.pin("!c", m);
         pins.pin("!c", m);
         assertEquals(1, pins.of("!c").size());
-        assertTrue(pins.of("!c").getFirst().preview().length() <= PinnedMessages.MAX_PREVIEW + 1);
+        assertTrue(pins.of("!c").getFirst().preview().length() <= SyncedMessage.MAX_PREVIEW + 1);
         pins.flush();
     }
 
@@ -106,8 +106,8 @@ class PinnedMessagesTest {
     @Test
     void aLongPreviewIsCutBetweenWholeCharacters() {
         PinnedMessages pins = pins(dir.resolve("p.json"));
-        pins.pin("!c", message("$a", "x".repeat(PinnedMessages.MAX_PREVIEW - 1) + "\uD83C\uDDE8\uD83C\uDDF4 y más", Instant.now()));
-        assertEquals("x".repeat(PinnedMessages.MAX_PREVIEW - 1) + "…", pins.of("!c").getFirst().preview());
+        pins.pin("!c", message("$a", "x".repeat(SyncedMessage.MAX_PREVIEW - 1) + "\uD83C\uDDE8\uD83C\uDDF4 y más", Instant.now()));
+        assertEquals("x".repeat(SyncedMessage.MAX_PREVIEW - 1) + "…", pins.of("!c").getFirst().preview());
         pins.flush();
     }
 

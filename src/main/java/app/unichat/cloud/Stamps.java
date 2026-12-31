@@ -29,11 +29,6 @@ final class Stamps {
      * is anyone's who gets into it, and every entry is looked at each round).
      */
     static final int MAX = 200_000;
-    /**
-     * How far ahead of this computer's clock an entry may be stamped: another computer's clock a little ahead. Further is
-     * a time no clock gives (planted, or a clock gone wrong), left out: it would win over every change for good.
-     */
-    static final java.time.Duration AHEAD = java.time.Duration.ofDays(1);
 
     /** An entry's key made of these parts, in order. */
     static String key(String... parts) {

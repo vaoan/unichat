@@ -36,7 +36,10 @@ final class NeverServed {
             // The core's own wiring of Telegram between the person's computers: whoever set it would choose which login
             // tokens this computer accepts and where its own go. A login step left for the person, and what the person typed
             // at a step, stay in the core's own sign-in: a window would read a live login or write the kept password.
-            app.unichat.service.SignsInShared.class, Set.of("handOver", "leftAt", "leftGone", "answered"));
+            app.unichat.service.SignsInShared.class, Set.of("handOver", "leftAt", "leftGone", "answered"),
+            // A read from the person's other computer: the core's cloud takes it in itself; a window reads a chat as the
+            // person does (markRead), never as if another computer had.
+            app.unichat.service.ChatPreferences.class, Set.of("markReadUpTo"));
 
     private NeverServed() {}
 

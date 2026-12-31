@@ -33,8 +33,6 @@ import java.util.function.Consumer;
  * background; listeners hear the chat that changed.
  */
 public final class PinnedMessages {
-    /** How much of a message the bar keeps: one line of it. */
-    static final int MAX_PREVIEW = 200;
     /** Pins per chat: the oldest go past this. */
     static final int MAX_PER_CHAT = 50;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -82,7 +80,7 @@ public final class PinnedMessages {
     public static boolean same(Message m, PinnedMessage pin) {
         if (m.id().equals(pin.messageId())) return true;
         Instant sent = pin.sentAt();
-        return sent != null && sent.equals(m.timestamp()) && oneLine(m.preview()).equals(pin.preview());
+        return sent != null && SyncedMessage.same(m, sent, pin.preview());
     }
 
     /**
@@ -109,7 +107,7 @@ public final class PinnedMessages {
     /** Pins {@code m} in {@code chatId}, first of its pins (pinned again, it moves there). */
     public void pin(String chatId, Message m) {
         String sender = m.outgoing() ? I18n.t("pinned.you") : m.senderName();
-        String preview = oneLine(m.preview());
+        String preview = SyncedMessage.line(m);
         synchronized (this) {
             List<PinnedMessage> list = pins.computeIfAbsent(chatId, k -> new ArrayList<>());
             list.removeIf(p -> same(m, p));
@@ -192,11 +190,6 @@ public final class PinnedMessages {
     private void changed(String chatId) {
         writer.request();
         listeners.forEach(l -> l.accept(chatId));
-    }
-
-    private static String oneLine(String text) {
-        String s = text == null ? "" : text.strip().replaceAll("\\s+", " ");
-        return app.unichat.support.Lines.cut(s, MAX_PREVIEW);
     }
 
     private void read(JsonNode root) {

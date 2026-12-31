@@ -47,6 +47,10 @@ public final class WindowStates {
     private final Map<String, String> drafts = new LinkedHashMap<>();
     /** Where each chat was being read (a message's id), by chat; a chat at its newest has none. */
     private final Map<String, String> scrolls = app.unichat.support.BoundedMap.byAge(SCROLLS_KEPT); // a move puts it back last
+    /** Where each chat was left being read as every computer knows it, and what became here of another computer's. */
+    private final CarriedPlaces carried = new CarriedPlaces(scrolls, this::showing, SCROLLS_KEPT);
+    /** What hears the person leave a chat read somewhere ({@link WindowState#scrolledTo}): the chat and its message. */
+    private volatile BiConsumer<String, String> scrolledHere = (chat, at) -> { };
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
     /** Who hears the notices, the count, the title, a call to come forward or to quit. */
@@ -81,6 +85,7 @@ public final class WindowStates {
             places.clear();
             drafts.clear();
             scrolls.clear();
+            carried.clear();
         }
     }
 
@@ -271,12 +276,75 @@ public final class WindowStates {
         draftListeners.remove(l);
     }
 
+    /** Where the chat with {@code key} was left being read, as every computer knows it ({@link SyncedScrolls}); null for none kept. */
+    public synchronized @Nullable String placeByKey(String key) {
+        return carried.get(key);
+    }
+
+    /** Every chat's place as every computer knows it, by key (what the cloud carries). */
+    public synchronized Map<String, String> placesByKey() {
+        return carried.all();
+    }
+
+    /** Keeps where the chat with {@code key} was left being read, as every computer knows it, the latest last. */
+    public void placeByKey(String key, String place) {
+        synchronized (this) {
+            if (!carried.put(key, place)) return;
+        }
+        writer.request();
+    }
+
+    /**
+     * Another computer's {@code place} for the chat with {@code key} ({@link #placeByKey}), {@code chatId} here, found
+     * at {@code messageId} (its id here; "" its newest): where it's read from here ({@link WindowState#scrolled}) and
+     * where the next window opening it starts ({@link WindowState#openedAt}). Taken only if what's kept is still {@code
+     * was} (what the round read; one the person left meanwhile is theirs, and goes up next); while a window tells where
+     * the chat is read, weighed so once it has told. Never moves a chat a window shows now: it isn't moved under the
+     * person's eyes. Whether it was taken now.
+     */
+    public boolean placeCame(String key, @Nullable String was, String place, String chatId, String messageId) {
+        boolean taken;
+        synchronized (this) {
+            taken = carried.came(key, was, place, chatId, messageId);
+        }
+        if (taken) writer.request();
+        return taken;
+    }
+
+    /** Only the keys of {@code here} keep a place by key (the chats this computer has); whether any went. */
+    public boolean placesOnlyOf(Set<String> here) {
+        boolean any;
+        synchronized (this) {
+            any = carried.onlyOf(here);
+        }
+        if (any) writer.request();
+        return any;
+    }
+
+    /**
+     * {@code l} hears each chat the person leaves read somewhere in a window: the chat and its message ("" its newest).
+     * One at a time: the session's, in place of the one before.
+     */
+    public void onScrolled(BiConsumer<String, String> l) {
+        scrolledHere = l;
+    }
+
+    /** Whether a window here shows {@code chatId} now, focused or not. */
+    public synchronized boolean showing(String chatId) {
+        for (String w : present) {
+            Place p = places.get(w);
+            if (p != null && chatId.equals(p.chatId())) return true;
+        }
+        return false;
+    }
+
     /** {@code chatId} is no more: its draft goes, and every window that had it open has none. */
     public void chatGone(String chatId) {
         List<String> moved = new java.util.ArrayList<>(); // the windows this thread tells
         synchronized (this) {
             drafts.remove(chatId);
             scrolls.remove(chatId);
+            carried.gone(chatId);
             for (Map.Entry<String, Place> e : places.entrySet()) {
                 Place p = e.getValue();
                 if (chatId.equals(p.chatId())) {
@@ -406,13 +474,40 @@ public final class WindowStates {
 
         @Override
         public void scrolledTo(String chatId, String messageId) {
+            boolean tell;
             synchronized (WindowStates.this) {
                 present.add(window);
-                if (messageId.equals(scrolls.getOrDefault(chatId, ""))) return;
-                scrolls.remove(chatId); // put back last: the latest read
-                if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
+                boolean read = carried.readHere(chatId); // read here since: where it came from goes
+                boolean same = messageId.equals(scrolls.getOrDefault(chatId, ""));
+                if (!same) {
+                    scrolls.remove(chatId); // put back last: the latest read
+                    if (!messageId.isEmpty()) scrolls.put(chatId, messageId);
+                }
+                // where the person is, even where another computer's place came while it was shown; but left where that
+                // place was found, it's still the other computer's
+                tell = carried.tells(chatId, messageId);
+                if (read || !same || tell) writer.request();
             }
-            writer.request();
+            if (!tell) return;
+            boolean took;
+            try {
+                scrolledHere.accept(chatId, messageId);
+            } finally {
+                synchronized (WindowStates.this) {
+                    took = carried.toldEnds(chatId); // the tell changed nothing kept: the other's is the later
+                }
+            }
+            if (took) writer.request();
+        }
+
+        @Override
+        public String openedAt(String chatId) {
+            synchronized (WindowStates.this) {
+                String at = carried.openedAt(chatId);
+                if (at == null) return "";
+                writer.request();
+                return at;
+            }
         }
 
         @Override
@@ -529,12 +624,9 @@ public final class WindowStates {
                     .withNetwork(network(p.path("network")), text(p, "accountId")).withFolder(text(p, "folderId"))
                     .withSpace(text(p, "spaceId")).withSheet(sheet(p.path("sheet"))));
         });
-        root.path("drafts").properties().forEach(e -> {
-            if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) drafts.put(e.getKey(), e.getValue().asText());
-        });
-        root.path("scrolls").properties().forEach(e -> {
-            if (e.getValue().isTextual() && !e.getValue().asText().isEmpty()) scrolls.put(e.getKey(), e.getValue().asText());
-        });
+        TextFields.into(root.path("drafts"), drafts, false);
+        TextFields.into(root.path("scrolls"), scrolls, false);
+        carried.read(root);
     }
 
     /** {@code p}'s field {@code name} when it's text; null when it's missing or anything else (a file from before). */
@@ -584,6 +676,7 @@ public final class WindowStates {
             drafts.forEach(d::put);
             ObjectNode r = root.putObject("scrolls");
             scrolls.forEach(r::put);
+            carried.write(root);
         }
         try {
             SafeFile.at(to).ownerOnly().write(JSON.writeValueAsBytes(root));

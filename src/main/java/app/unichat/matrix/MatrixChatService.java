@@ -696,6 +696,7 @@ public final class MatrixChatService implements ChatService, BridgeAccess, Folde
     @Override public CompletableFuture<Void> toggleReaction(String chatId, String messageId, String emoji) { return sender.toggleReaction(chatId, messageId, emoji); }
     @Override public void sendTyping(String chatId, boolean typing) { sender.sendTyping(chatId, typing); }
     @Override public void markRead(String chatId) { chatActions.markRead(chatId); }
+    @Override public CompletableFuture<Boolean> markReadUpTo(String chatId, String messageId) { return chatActions.markReadUpTo(chatId, messageId); }
 
     /** A chat "Load older chats" brought, marked read here only: never a public receipt (the bridge would pass it on). */
     void markLoadedRead(String chatId) { chatActions.markReadHere(chatId); }
