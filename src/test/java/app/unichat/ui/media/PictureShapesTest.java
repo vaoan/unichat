@@ -32,7 +32,7 @@ class PictureShapesTest {
         java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
         app.unichat.api.Preferences memory = new app.unichat.api.MemoryPreferences();
         app.unichat.api.Core.use((app.unichat.api.Preferences) java.lang.reflect.Proxy.newProxyInstance(
-                app.unichat.api.Preferences.class.getClassLoader(), new Class<?>[] {app.unichat.api.Preferences.class}, (p, m, a) -> {
+                Thread.currentThread().getContextClassLoader(), new Class<?>[] {app.unichat.api.Preferences.class}, (p, m, a) -> {
                     asked.incrementAndGet();
                     return m.invoke(memory, a);
                 }));

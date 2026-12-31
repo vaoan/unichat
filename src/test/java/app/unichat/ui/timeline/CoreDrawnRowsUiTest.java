@@ -32,6 +32,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -181,7 +182,7 @@ class CoreDrawnRowsUiTest {
         FxWait.settled();
         List<String> bar = FxWait.fx(() -> thread.lookupAll(".hover-actions .button").stream().map(Node::getAccessibleText).distinct().toList());
         assertTrue(bar.contains(app.unichat.support.I18n.t("message.reply")), "answering, as the row says: " + bar);
-        assertTrue(!bar.contains(app.unichat.support.I18n.t("message.react")), "no reacting, as the row says: " + bar);
+        assertFalse(bar.contains(app.unichat.support.I18n.t("message.react")), "no reacting, as the row says: " + bar);
         assertEquals(0, askedWhileDrawing.get(), "drawing the rows asked the core nothing");
     }
 

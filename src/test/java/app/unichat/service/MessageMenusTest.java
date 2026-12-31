@@ -173,7 +173,7 @@ class MessageMenusTest {
         assertEquals(I18n.t("message.addFavorite"), label(notYet, Act.FAVORITE));
         MessageItem set = notYet.stream().filter(i -> i.act() == Act.SHOW_SET).findFirst().orElseThrow();
         assertEquals("https://t.me/addstickers/cats", set.value());
-        assertTrue(views.composing().picks("w").toggleFavorite(app.unichat.model.MediaLibrary.of(s)), "made a favourite in the core's library");
+        assertTrue(views.composing().picks("w").toggleFavorite(MediaLibrary.of(s)), "made a favourite in the core's library");
         assertEquals(I18n.t("message.removeFavorite"), label(timeline.menu("!c", "$1", Asking.NONE), Act.FAVORITE),
                 "the core's library says it's one: the window passes nothing");
     }
@@ -231,10 +231,10 @@ class MessageMenusTest {
     @Test
     void theStickersOfTheRowsGivenAreKeptAmongTheRecents() {
         Message sticker = text("$s", false, "");
-        sticker.setType(app.unichat.model.MessageType.STICKER);
+        sticker.setType(MessageType.STICKER);
         sticker.setMediaUrl("mxc://s/sticker");
         Message web = text("$g", false, "");
-        web.setType(app.unichat.model.MessageType.STICKER);
+        web.setType(MessageType.STICKER);
         web.setMediaUrl("https://example.org/gif.gif");
         svc.say("!c", sticker, web);
         app.unichat.api.Picks picks = views.composing().picks("w");

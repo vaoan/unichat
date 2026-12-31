@@ -63,13 +63,13 @@ class HeldTranscriptsUiTest {
             return now; // as it was when asked
         }
 
-        @Override public void addListener(Runnable l) { }
+        @Override public void addListener(Runnable l) { /* tells nothing here */ }
 
-        @Override public void removeListener(Runnable l) { }
+        @Override public void removeListener(Runnable l) { /* nothing to let go */ }
 
-        @Override public void request(String mediaUrl) { }
+        @Override public void request(String mediaUrl) { /* not asked here */ }
 
-        @Override public void requestAhead(String mediaUrl) { }
+        @Override public void requestAhead(String mediaUrl) { /* not asked here */ }
 
         @Override public @Nullable String await(String mediaUrl, Duration timeout) { return null; }
     }

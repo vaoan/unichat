@@ -2,7 +2,6 @@ package app.unichat.service;
 
 import app.unichat.api.Picks;
 import app.unichat.api.Timeline;
-import app.unichat.api.Timeline.HoverBar;
 import app.unichat.model.Chat;
 import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;

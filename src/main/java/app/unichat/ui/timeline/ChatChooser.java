@@ -54,7 +54,7 @@ final class ChatChooser {
         list.getStyleClass().add("forward-chats");
         list.setPrefHeight(LIST_HEIGHT);
         count.getStyleClass().add("settings-help");
-        Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle = c -> {
+        Consumer<Forwards.@Nullable Target> toggle = c -> {
             if (c == null) return;
             if (!chosen.remove(c.chatId())) chosen.add(c.chatId());
             sync();
@@ -107,7 +107,7 @@ final class ChatChooser {
         private final ChatLine line = new ChatLine(svc);
         private final HBox row;
 
-        ChatCell(Consumer<Forwards.@org.jspecify.annotations.Nullable Target> toggle) {
+        ChatCell(Consumer<Forwards.@Nullable Target> toggle) {
             check.setFocusTraversable(false);
             check.setOnAction(e -> toggle.accept(getItem()));
             HBox.setHgrow(line, Priority.ALWAYS);

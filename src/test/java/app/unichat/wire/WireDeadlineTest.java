@@ -292,7 +292,7 @@ class WireDeadlineTest {
         @Override
         public void close() throws IOException {
             socket.close();
-            for (Socket s : open) s.close();
+            for (Socket s : open) s.close(); // NOPMD: CloseResource, each one the fake accepted, closed here
         }
     }
 }

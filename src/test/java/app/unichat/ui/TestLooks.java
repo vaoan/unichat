@@ -4,7 +4,7 @@ import app.unichat.api.Appearance;
 import app.unichat.api.Preferences;
 
 /** Looks as the core would tell a window, for tests that draw a part with a look applied as the window holds it. */
-public final class TestLooks {
+public final class TestLooks { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
     private TestLooks() {}
 
     /** Light, the usual sizes, nothing switched on but the network badges as {@code badges} says. */

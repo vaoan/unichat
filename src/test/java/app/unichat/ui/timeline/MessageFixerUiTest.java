@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -38,7 +39,7 @@ class MessageFixerUiTest {
     @Test
     void aChatNotHeardOfIsAskedOffTheUiThreadAndItsRowsToldWhenItAnswers() throws InterruptedException {
         List<String> askedOn = new CopyOnWriteArrayList<>();
-        Writing writing = (Writing) java.lang.reflect.Proxy.newProxyInstance(Writing.class.getClassLoader(), new Class<?>[] {Writing.class},
+        Writing writing = (Writing) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {Writing.class},
                 (p, m, a) -> {
                     if (!m.getName().equals("view")) throw new UnsupportedOperationException(m.getName());
                     askedOn.add(Thread.currentThread().getName());
@@ -53,7 +54,7 @@ class MessageFixerUiTest {
         });
         FxWait.settled();
         assertEquals(1, askedOn.size(), "asked once, however many rows were drawn: " + askedOn);
-        assertFalse(askedOn.getFirst().equals("JavaFX Application Thread"), "off the UI thread");
+        assertNotEquals("JavaFX Application Thread", askedOn.getFirst(), "off the UI thread");
         assertEquals(1, told.get(), "the rows told when it answered");
         FxWait.onFx(() -> {
             assertTrue(fixer.fixing("$1"));

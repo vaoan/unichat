@@ -21,7 +21,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class ChatRowDrawingUiTest {
-    private final AtomicInteger asked = new AtomicInteger();
+    private final List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Preferences before = Core.preferences();
     private @org.jspecify.annotations.Nullable Stage stage;
 
@@ -61,9 +60,9 @@ class ChatRowDrawingUiTest {
     private Preferences counting(boolean compact) {
         MemoryPreferences memory = new MemoryPreferences();
         memory.setCompactList(compact);
-        return (Preferences) java.lang.reflect.Proxy.newProxyInstance(Preferences.class.getClassLoader(), new Class<?>[] {Preferences.class},
+        return (Preferences) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {Preferences.class},
                 (p, m, a) -> {
-                    asked.incrementAndGet();
+                    asked.add(m.getName());
                     return m.invoke(memory, a);
                 });
     }
@@ -77,10 +76,10 @@ class ChatRowDrawingUiTest {
     @ValueSource(booleans = {true, false})
     void theRowsAreCompactAsTheLookHeldSaysAndDrawingAsksTheCoreNothing(boolean wanted) throws InterruptedException {
         FxWait.onFx(() -> app.unichat.ui.Theme.applyAll(app.unichat.ui.TestLooks.plain(true, wanted))); // the core's look, held
+        MockChatService svc = new MockChatService(); // the core made before: only drawing is counted
         Core.use(counting(!wanted));
         ListView<ChatList.Row> list = FxWait.fx(() -> {
             ListView<ChatList.Row> l = new ListView<>(FXCollections.observableArrayList(row("!a"), row("!b")));
-            MockChatService svc = new MockChatService();
             l.setCellFactory(v -> new ChatRowCell(svc, r -> { }, r -> null, l));
             Stage s = new Stage();
             s.setOpacity(0);
@@ -98,7 +97,7 @@ class ChatRowDrawingUiTest {
             assertEquals(wanted, FxWait.fx(() -> c.getPseudoClassStates().contains(compact)), "compact as the look says: " + c.getItem().id());
             assertEquals(wanted ? 4.0 : 8.0, FxWait.fx(() -> c.getPadding().getTop()), "its padding too");
         }
-        assertEquals(0, asked.get(), "drawing the rows asked the core's preferences nothing");
+        assertEquals(List.of(), asked, "drawing the rows asked the core's preferences nothing");
         assertTrue(FxWait.fx(() -> cells.stream().allMatch(c -> c.getGraphic() != null)), "every row drawn");
     }
 }
