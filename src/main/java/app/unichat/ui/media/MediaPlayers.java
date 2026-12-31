@@ -126,7 +126,7 @@ final class MediaPlayers {
         p.setOnReady(null); // not ready yet: whoever opened it won't play it once it is (AudioPlayback plays at READY)
         p.setAutoPlay(false); // nor will it start by itself
         MediaPlayer.Status was = p.getStatus();
-        if (stopped(was)) {
+        if (nothingToWaitFor(was, p.getError() != null || p.getMedia().getError() != null)) {
             dispose(p, ended);
             return;
         }
@@ -163,6 +163,16 @@ final class MediaPlayers {
     static void letGoIfAny(@Nullable MediaPlayer p, Runnable gone) {
         if (p == null) gone.run();
         else letGo(p, gone);
+    }
+
+    /**
+     * Whether a player let go at {@code was} is disposed at once: one stopped, or one that failed ({@code failed}, its
+     * error said), which never gets ready nor plays and may say nothing more. On Windows one failed with
+     * ERROR_MEDIA_INVALID waited out {@link #STOPPED_WITHIN}, and the next try, the conversion or the failure screen
+     * came 5 s late (CI run 53016596702: "after 5218 ms").
+     */
+    static boolean nothingToWaitFor(MediaPlayer.@Nullable Status was, boolean failed) {
+        return failed || stopped(was);
     }
 
     /**
