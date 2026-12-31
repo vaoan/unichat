@@ -27,14 +27,7 @@ final class StallWatch {
     }
 
     /** The app's: a check every {@link #CHECK}, on the FX thread. */
-    static final Clock EVERY_SECOND = check -> {
-        Timeline t = new Timeline();
-        t.setCycleCount(Timeline.INDEFINITE);
-        t.getKeyFrames().add(new KeyFrame(CHECK, e -> {
-            if (!check.getAsBoolean()) t.stop();
-        }));
-        t.play();
-    };
+    static final Clock EVERY_SECOND = check -> checking(CHECK, check);
 
     private static volatile Clock clock = EVERY_SECOND;
     /** Where a player is, as its checks read it (tests: one standing still, whatever the platform). */
@@ -43,6 +36,17 @@ final class StallWatch {
     private static volatile Consumer<MediaPlayer> stopped = p -> { };
 
     private StallWatch() {}
+
+    /** A clock playing that runs {@code check} every {@code every} until it says no more. FX thread. */
+    static Timeline checking(Duration every, BooleanSupplier check) {
+        Timeline t = new Timeline();
+        t.setCycleCount(Timeline.INDEFINITE);
+        t.getKeyFrames().add(new KeyFrame(every, e -> {
+            if (!check.getAsBoolean()) t.stop();
+        }));
+        t.play();
+        return t;
+    }
 
     /** Checks are made by {@code by} from now on, for players that start playing after (tests; {@link #EVERY_SECOND} back). */
     static void checkingWith(Clock by) { clock = by; }

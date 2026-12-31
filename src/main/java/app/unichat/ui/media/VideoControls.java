@@ -50,6 +50,12 @@ final class VideoControls extends VBox {
     private static double lastVolume = 1;
     private static double lastRate = 1;
 
+    /** The next video starts at full volume and normal speed, as Unichat's first does (tests). FX thread. */
+    static void forgetWhatCarriesOver() {
+        lastVolume = 1;
+        lastRate = 1;
+    }
+
     private final MediaPlayer p;
     private final Stage stage;
     private final MediaView view;

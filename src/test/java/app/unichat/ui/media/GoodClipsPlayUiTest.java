@@ -116,6 +116,23 @@ class GoodClipsPlayUiTest {
         }
     }
 
+    /** The app giving up on a clip (a copy, the file) in a run the platform failed one in ends its waits: none plays. */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    @Order(4)
+    void theAppGivingUpAfterAFailureEndsTheWaits() throws Exception {
+        Path clip = Files.writeString(dir.resolve("clip.mp4"), "the platform fails this one");
+        java.util.List<String> failed = new java.util.concurrent.CopyOnWriteArrayList<>();
+        MediaPlayer p = app.unichat.Present.of(FxWait.fx(() -> MediaPlayers.open(clip, failed::add)));
+        try {
+            FxWait.until("heard failing, the wait going on", () -> !failed.isEmpty());
+            FxWait.onFx(() -> new PlayerTries("test", clip).failed("MEDIA_UNSUPPORTED", "the file", () -> { }, () -> { }));
+            assertThrows(GoodClipsPlay.PlatformFailed.class, () -> FxWait.until("never", () -> false), "given up, the wait ends at once");
+        } finally {
+            FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+    }
+
     @Test
     void whatTheRunThrewStandsUnlessThePlayerFailedAClip() {
         AssertionError own = new AssertionError("the test's own");

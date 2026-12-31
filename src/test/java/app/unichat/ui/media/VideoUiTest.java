@@ -54,6 +54,7 @@ class VideoUiTest {
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
         PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
+        FxWait.onFx(VideoControls::forgetWhatCarriesOver); // a run sped up, run again, sped the next test's up past its top
         OwnPlayers.letGo(dir);
     }
 

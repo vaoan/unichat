@@ -53,21 +53,23 @@ final class FileRelease {
     private static void due() {
         synchronized (FileRelease.class) {
             if (afterQuiet == null) return; // the other of the two came first
-            afterQuiet.run();
-            if (atMost != null) atMost.run();
-            afterQuiet = null;
-            atMost = null;
+            cancelWaiting();
         }
         COLLECTING.execute(FileRelease::collect);
     }
 
     /** Collections are timed by {@code clock} from now on, none waiting (tests; {@link Later#REAL} back). */
     static synchronized void timingWith(Later clock) {
+        cancelWaiting();
+        later = clock;
+    }
+
+    /** Neither waiting collection comes. Its lock held. */
+    private static void cancelWaiting() {
         if (afterQuiet != null) afterQuiet.run();
         if (atMost != null) atMost.run();
         afterQuiet = null;
         atMost = null;
-        later = clock;
     }
 
     /** How many collections were made (tests). */

@@ -32,6 +32,8 @@ final class PlayerTries {
     };
 
     private static volatile Waiter waiter = PAUSE;
+    /** Told why, each time no more players are made and the fallback comes (tests). */
+    private static volatile java.util.function.Consumer<String> fallingBack = why -> { };
 
     private final String where;
     private final Path file;
@@ -46,6 +48,9 @@ final class PlayerTries {
     /** Waits are waited by {@code by} from now on (tests; {@link #PAUSE} puts it back). */
     static void waitingWith(Waiter by) { waiter = by; }
 
+    /** {@code hook} is told why each time the fallback comes in place of a new player (tests). */
+    static void whenFallingBack(java.util.function.Consumer<String> hook) { fallingBack = hook; }
+
     /**
      * The player failed because of {@code why}: {@code again} (a fresh player) runs after {@link #waitAfter} its
      * failures, or, at the last or when no player would play it ({@link #hopeless}), {@code fallBack} runs now, called
@@ -55,6 +60,7 @@ final class PlayerTries {
         failures++;
         if (failures >= TRIES || hopeless(why)) {
             MediaLog.failed(where, why, file, since, fallback);
+            fallingBack.accept(why);
             fallBack.run();
             return;
         }

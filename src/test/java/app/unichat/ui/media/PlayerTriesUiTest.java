@@ -292,7 +292,10 @@ class PlayerTriesUiTest {
         MediaPlayers.refusing(f -> f.equals(chatClip) || f.equals(viewerClip) ? INVALID : null);
         CountDownLatch chatsDone = new CountDownLatch(1);
         PlayableCopy.convertingWith((video, installing) -> {
-            if (video.equals(chatClip)) chatsDone.await(); // the test lets it finish (JUnit's limit, if never)
+            if (video.equals(chatClip)) {
+                chatsDone.await(); // never let finish: its clip let go stops it (JUnit's limit, if not)
+                throw new IOException("not to be made");
+            }
             return Files.copy(video, copy, StandardCopyOption.REPLACE_EXISTING);
         });
         Stage stage = window();
@@ -305,12 +308,12 @@ class PlayerTriesUiTest {
             FxWait.until("the viewer's copy plays", () -> playing((MediaPlayer) shown.getProperties().get(VideoViewer.PLAYER), copy));
             assertTrue(FxWait.fx(() -> converting(video)), "the chat's still being made");
         } finally {
-            chatsDone.countDown();
             Stage shown = viewer;
             FxWait.onFx(() -> {
                 if (shown != null) shown.close();
                 stage.close();
             });
+            chatsDone.countDown(); // if closing it didn't stop it
         }
     }
 

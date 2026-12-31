@@ -41,7 +41,10 @@ import java.util.stream.Stream;
      * viewer): a failure then ends no wait, the app gets past it, and only a run that failed anyway with one in it runs
      * again (ending its waits at once, five runs in a cluster of failures all failed on CI). Otherwise a failure ends
      * the run's waits there and then: a player of the test's own never plays after one. One that, once the app's player
-     * plays, holds it to test it ({@link Tries#holding}) has its waits ended by a failure from then on.
+     * plays, holds it to test it ({@link Tries#holding}) has its waits ended by a failure from then on; and any has them
+     * ended when the app gives up on a clip ({@link PlayerTries#whenFallingBack}: a copy or the file in place of the
+     * clip a test waits on) in a run the platform failed one in (Windows said MEDIA_UNSUPPORTED of a good clip now and
+     * then: copied at once).
      */
     boolean appTriesAgain() default false;
 
@@ -119,6 +122,10 @@ import java.util.stream.Stream;
                 why.compareAndSet(null, w);
                 if (!appTriesAgain || holding) spoils.compareAndSet(null, w);
             });
+            PlayerTries.whenFallingBack(w -> {
+                String failed = why.get();
+                if (failed != null) spoils.compareAndSet(null, failed + ", and the app gave up on a clip");
+            });
             FxWait.spoiledBy(() -> {
                 String w = spoils.get();
                 return w == null ? null : new PlatformFailed(w);
@@ -131,6 +138,7 @@ import java.util.stream.Stream;
          */
         @Override public void afterTestExecution(ExtensionContext context) throws Exception {
             MediaPlayers.whenFailing(w -> { });
+            PlayerTries.whenFallingBack(w -> { });
             FxWait.spoiledBy(() -> null);
             if (context.getExecutionException().isPresent()) {
                 LeftoverWindows.closeLeftBy(context);

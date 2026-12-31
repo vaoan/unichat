@@ -11,6 +11,7 @@ import javafx.util.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static app.unichat.ui.media.TestClips.inline;
@@ -131,7 +133,9 @@ class StallsUiTest {
             FxWait.until("plays", () -> playing(player(viewer), clip));
             MediaPlayer first = Present.of(FxWait.fx(() -> player(viewer)));
             GoodClipsPlay.Tries.holding();
-            logged.clear(); // what the app got past before
+            logged.clear(); // what the app got past before, and its players' checks
+            FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
+            stopped.clear();
             frozen.add(first); // and paused: its time stands still, and it's no stall
             FxWait.onFx(first::pause);
             FxWait.until("paused", () -> first.getStatus() == MediaPlayer.Status.PAUSED);
@@ -145,6 +149,49 @@ class StallsUiTest {
                 owner.close();
             });
         }
+    }
+
+    /**
+     * Played again while its checks go on (a clip in the chat loops), a player has one clock, not one more each time;
+     * played again once they stopped (a pause), they start again.
+     */
+    @TestTemplate
+    @GoodClipsPlay
+    void aPlayerHasOneClockAndItStartsAgainWithItsNextPlay() throws Exception {
+        MediaPlayer p = Present.of(FxWait.fx(() -> MediaPlayers.open(TestClips.mp4(dir.resolve("clip.mp4"), 160, 120, 250), why -> { })));
+        List<String> broken = new CopyOnWriteArrayList<>();
+        FxWait.onFx(() -> StallWatch.watch(p, broken::add));
+        try {
+            FxWait.onFx(() -> MediaPlayers.play(p));
+            FxWait.until("plays", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
+            FxWait.onFx(p::pause);
+            FxWait.until("paused", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+            FxWait.onFx(() -> MediaPlayers.play(p));
+            FxWait.until("plays again", () -> p.getStatus() == MediaPlayer.Status.PLAYING);
+            assertEquals(1, checks.size(), "played again with its checks on: the same clock");
+            FxWait.onFx(p::pause);
+            FxWait.until("paused again", () -> p.getStatus() == MediaPlayer.Status.PAUSED);
+            FxWait.onFx(() -> checks.removeIf(c -> !c.getAsBoolean()));
+            assertEquals(0, checks.size(), "paused, its checks stopped");
+            FxWait.onFx(() -> MediaPlayers.play(p));
+            FxWait.until("its checks started again", () -> checks.size() == 1);
+            assertEquals(List.of(), broken);
+        } finally {
+            FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+    }
+
+    /** The app's clock checks until a check says no more, then stops. */
+    @Test
+    void theClockStopsWhenItsCheckSaysSo() throws Exception {
+        CountDownLatch asked = new CountDownLatch(1);
+        javafx.animation.Timeline clock = FxWait.fx(() -> StallWatch.checking(Duration.millis(1), () -> {
+            asked.countDown();
+            return false;
+        }));
+        asked.await(); // JUnit's limit, if never
+        FxWait.settled();
+        assertEquals(javafx.animation.Animation.Status.STOPPED, FxWait.fx(clock::getStatus));
     }
 
     /** As many checks as a stall takes, each of every player playing: one standing still is stalled. */
