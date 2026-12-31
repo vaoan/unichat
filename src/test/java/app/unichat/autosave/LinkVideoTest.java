@@ -43,6 +43,29 @@ class LinkVideoTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script
+    void aReelIsPlayedWithInstagramsSessionAndItsFileIsGoneAfter(@TempDir Path work) throws Exception {
+        Path jar = Files.createDirectories(work.resolve("seen"));
+        instatray.core.Tools tools = FakeYtDlp.running(work, jar, FakeYtDlp.KEEPS_THE_JAR + """
+                p=""
+                for a in "$@"; do
+                  if [ "$p" = "-o" ]; then case "$a" in */*) out="$(dirname "$a")/reel [reel].mp4";; esac; fi
+                  p="$a"
+                done
+                printf video > "$out"
+                echo "[download] Destination: $out"
+                echo "$out"
+                """);
+        LinkCookies.Sources from = FakeYtDlp.sources(work, LinkCookiesTest::bothSignedIn);
+        Path video = LinkVideo.fetch(REEL, cache, LinkVideo.saving(() -> tools, from));
+        assertEquals("video", Files.readString(video));
+        assertTrue(Files.readString(jar.resolve(".jar")).contains(LinkCookiesTest.IG_SECRET), "yt-dlp had Instagram's session");
+        try (var left = Files.list(from.temp())) {
+            assertFalse(left.findAny().isPresent(), "the session's file is gone");
+        }
+    }
+
+    @Test
     void whyItFailedIsTheErrorAndNothingStays() throws Exception {
         LinkVideo.Fetch refused = (url, dir) -> Failure.forGood("Instagram pide iniciar sesión");
         IOException e = assertThrows(IOException.class, () -> LinkVideo.fetch(REEL, cache, refused));

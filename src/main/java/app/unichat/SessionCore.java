@@ -267,9 +267,20 @@ public final class SessionCore implements Session {
     }
 
     /** Each cookie/token bridge's logins on this computer's own server, for the vault's sessions; none without one. */
-    static Map<String, List<SharedSession>> sharedSessions() {
+    private static Map<String, List<SharedSession>> sharedSessions() {
         LocalServer local = Settings.get().localServer() ? LocalServer.get() : null;
         return local == null ? Map.of() : local.sharedSessions();
+    }
+
+    /** {@code bridge}'s web cookies from its first working login on this computer's server, for a link of that site. */
+    static java.util.Optional<Map<String, String>> webCookies(String bridge) {
+        return webCookies(bridge, sharedSessions());
+    }
+
+    /** The same among {@code sessions}: a removed account has none, a login that isn't one of the site's is skipped. */
+    static java.util.Optional<Map<String, String>> webCookies(String bridge, Map<String, List<SharedSession>> sessions) {
+        return sessions.getOrDefault(bridge, List.of()).stream().filter(s -> !s.gone())
+                .map(s -> app.unichat.bridge.SessionFields.webCookies(bridge, s.fields())).flatMap(java.util.Optional::stream).findFirst();
     }
 
     /** What is signed in on this computer, for its file in the vault: each account's network, its name here, and whether it works. */

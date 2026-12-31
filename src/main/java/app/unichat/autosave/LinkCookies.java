@@ -2,8 +2,9 @@ package app.unichat.autosave;
 
 import app.unichat.support.Folders;
 import app.unichat.support.SafeFile;
-import app.unichat.support.SharedSession;
 import instatray.core.Cookies;
+import instatray.core.Link;
+import instatray.core.Site;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -12,22 +13,24 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
  * The cookies a link's download is given: a {@code *cookie*.txt} the person put in Downloads first (their own choice),
- * else, for a link to Instagram or Facebook itself, the session that network's bridge is signed in with here, written
- * for that one run to an owner-only file in a folder of its own and deleted when the run ends. Only the network's own
- * hosts, matched whole, and only its own cookies: a stranger's look-alike link never gets a session. Values are live
- * secrets: nothing here logs one, and {@link Run#scrub} takes them out of what a tool said.
+ * else, for a post or reel of Instagram or Facebook itself, the session that network's bridge is signed in with here,
+ * written for that one run to an owner-only file in a folder of its own and deleted when the run ends. Only the
+ * network's own hosts, matched whole, and only its own cookies: a stranger's look-alike link never gets a session.
+ * Values are live secrets: nothing here logs one, and {@link Run#scrub} takes them out of what a tool said.
  */
 public final class LinkCookies {
     /** The bridge whose session each host's links may use: exact names, no suffix matching. */
@@ -37,39 +40,44 @@ public final class LinkCookies {
             "fb.watch", "facebook", "www.fb.watch", "facebook", "m.fb.watch", "facebook");
     /** Where each network's cookies belong, written as the browser keeps them. */
     private static final Map<String, String> DOMAIN = Map.of("instagram", ".instagram.com", "facebook", ".facebook.com");
-    /** The cookies each bridge keeps (`server/CLAUDE.md`, shared sessions); any other field (Facebook's flow) isn't one. */
-    private static final Map<String, Set<String>> NAMES = Map.of(
-            "instagram", Set.of("sessionid", "csrftoken", "ds_user_id", "mid", "ig_did"),
-            "facebook", Set.of("xs", "c_user", "datr"));
-    /** What says which login it is: without it the rest signs nobody in. */
-    private static final Map<String, String> IDENTITY = Map.of("instagram", "sessionid", "facebook", "xs");
+    /**
+     * The engine's own sites for these networks: a post, reel or video it recognised and wrote in a fixed form. Any other
+     * address on those hosts (a profile, a story list, a redirect page) would have the person's account fetch what a
+     * stranger chose.
+     */
+    private static final Set<Site> SITES = Set.of(Site.INSTAGRAM, Site.FACEBOOK);
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,64}");
     /** A cookie's value as browsers send it: printable ASCII, no ";" (a tab or line break would write another cookie). */
     private static final Pattern VALUE = Pattern.compile("[\\x21-\\x7E&&[^;]]{1,4096}");
-    /** Shorter values (a user id's digits) aren't secrets, and taking them out would mangle what's said. */
+    /** Shorter values (a flag, a digit) would mangle what's said if taken out, and say nothing of the session. */
     private static final int SCRUBBED_FROM = 4;
     private static final Duration KEPT = Duration.ofDays(365);
+    /** A session's file older than any run can last was left by one cut short (the app quit, the computer stopped). */
+    static final Duration LEFT_BEHIND = LinkSaver.LIMIT.plusMinutes(10);
+    private static final String PREFIX = "unichat-cookies-";
 
     /**
      * Where cookies come from.
      *
      * @param downloads the folder the person's exported {@code *cookie*.txt} files are in
-     * @param sessions  each cookie bridge's logins here ({@code server/BridgeSessions}), values only for working ones
+     * @param sessionOf a bridge's web cookies by name from its working login here, if any ({@code bridge/SessionFields.webCookies})
      * @param temp      where a session's file is written for one run
+     * @param clock     what's left behind there is judged by
      */
-    public record Sources(Path downloads, Supplier<Map<String, List<SharedSession>>> sessions, Path temp) {}
+    public record Sources(Path downloads, Function<String, Optional<Map<String, String>>> sessionOf, Path temp, Clock clock) {}
 
-    private static volatile Supplier<Map<String, List<SharedSession>>> wired = Map::of;
+    private static volatile Function<String, Optional<Map<String, String>>> wired = bridge -> Optional.empty();
 
     private LinkCookies() {}
 
-    /** The bridges' logins on this computer (the core wires its local server's in; none until then). */
-    public static void use(Supplier<Map<String, List<SharedSession>>> bridgeSessions) {
-        wired = bridgeSessions;
+    /** The bridges' web cookies on this computer (the core wires its local server's in; none until then). */
+    public static void use(Function<String, Optional<Map<String, String>>> sessionOf) {
+        wired = sessionOf;
     }
 
     /** This computer's: Downloads, the bridges' sessions, the system's temp folder. */
     public static Sources here() {
-        return new Sources(LinkSaver.COOKIES, wired, Path.of(System.getProperty("java.io.tmpdir")));
+        return new Sources(LinkSaver.COOKIES, wired, Path.of(System.getProperty("java.io.tmpdir")), Clock.systemUTC());
     }
 
     /** The bridge whose session {@code url} may use ({@code instagram}, {@code facebook}); null for any other host. */
@@ -86,13 +94,13 @@ public final class LinkCookies {
         }
     }
 
-    /** {@code bridge}'s cookies among {@code fields} as Netscape lines, each valid value only, expiring at {@code expires}. */
-    static List<String> lines(String bridge, Map<String, String> fields, long expires) {
+    /** {@code bridge}'s cookies as Netscape lines, each well-formed one only, expiring at {@code expires}. */
+    static List<String> lines(String bridge, Map<String, String> cookies, long expires) {
         String domain = DOMAIN.get(bridge);
-        Set<String> names = NAMES.getOrDefault(bridge, Set.of());
+        if (domain == null) return List.of();
         List<String> out = new ArrayList<>();
-        fields.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
-            if (names.contains(e.getKey()) && VALUE.matcher(e.getValue()).matches()) {
+        cookies.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
+            if (NAME.matcher(e.getKey()).matches() && VALUE.matcher(e.getValue()).matches()) {
                 out.add(String.join("\t", domain, "TRUE", "/", "TRUE", Long.toString(expires), e.getKey(), e.getValue()));
             }
         });
@@ -100,51 +108,63 @@ public final class LinkCookies {
     }
 
     /**
-     * The cookies for one run on {@code url} (what the chat said) whose tool is given {@code toolUrl} (the engine's form of
-     * it): the person's file, a session written now (both addresses that network's own), or none. Close it when the run ends.
+     * The cookies for one run on {@code url} (what the chat said) whose tool is given {@code link} (the engine's form of
+     * it): the person's file, a session written now (both addresses that network's own, a post the engine knows), or
+     * none, also when the session can't be written (the link is still tried, as before). Close it when the run ends.
      */
-    static Run open(String url, String toolUrl, Sources from) throws IOException {
-        Path own = Cookies.forLink(from.downloads(), LinkSaver.linkOf(url));
+    static Run open(String url, Link link, Sources from) {
+        Path own = Cookies.forLink(from.downloads(), link);
         if (own != null) return new Run(own, null, List.of());
         String bridge = networkOf(url);
-        if (bridge == null || !bridge.equals(networkOf(toolUrl))) return Run.NONE;
-        Map<String, String> fields = session(bridge, from.sessions());
-        if (fields == null) return Run.NONE;
-        List<String> lines = lines(bridge, fields, Instant.now().plus(KEPT).getEpochSecond());
-        Path folder = Files.createTempDirectory(from.temp(), "unichat-cookies-"); // only its owner can enter it (POSIX)
+        if (bridge == null || !SITES.contains(link.site()) || !bridge.equals(networkOf(link.url()))) return Run.NONE;
+        Map<String, String> cookies = session(bridge, from);
+        if (cookies == null) return Run.NONE;
+        List<String> lines = lines(bridge, cookies, from.clock().instant().plus(KEPT).getEpochSecond());
+        if (lines.isEmpty()) return Run.NONE;
+        Folders.deleteOlderThan(from.temp(), LEFT_BEHIND, from.clock(), LinkCookies::leftover);
+        return written(lines, from.temp());
+    }
+
+    /** {@code lines} in a file of their own, owner-only; none when it can't be written (nothing of it stays then). */
+    private static Run written(List<String> lines, Path temp) {
+        Path folder = null;
+        boolean whole = false;
         try {
+            folder = Files.createTempDirectory(temp, PREFIX); // only its owner can enter it (POSIX)
             Path file = folder.resolve("cookies.txt");
             List<String> all = new ArrayList<>(List.of("# Netscape HTTP Cookie File"));
             all.addAll(lines);
             SafeFile.replace(file, (String.join("\n", all) + "\n").getBytes(StandardCharsets.UTF_8), true);
-            return new Run(file, folder, values(fields));
-        } catch (IOException | RuntimeException e) {
-            Folders.deleteQuietly(folder);
-            throw e;
+            whole = true;
+            return new Run(file, folder, secrets(lines));
+        } catch (IOException e) { // no room or no folder for it
+            System.err.println("Link cookies: no file for the session (" + e.getClass().getSimpleName() + ")");
+            return Run.NONE;
+        } finally {
+            if (!whole) Folders.deleteQuietly(folder); // whatever stopped it
         }
     }
 
-    /** The first working login's fields for {@code bridge}, null when there's none (or the sessions can't be read). */
-    private static @Nullable Map<String, String> session(String bridge, Supplier<Map<String, List<SharedSession>>> sessions) {
-        List<SharedSession> logins;
+    /** Ours, and the engine's own copy of it ({@code instatray.core.Fetch}, in the same temp folder). */
+    private static boolean leftover(Path p) {
+        String n = String.valueOf(p.getFileName());
+        return n.startsWith(PREFIX) || (n.startsWith("instatray-cookies-") && n.endsWith(".txt"));
+    }
+
+    /** {@code bridge}'s web cookies here, null when there's no session (or it can't be read). */
+    private static @Nullable Map<String, String> session(String bridge, Sources from) {
         try {
-            logins = sessions.get().getOrDefault(bridge, List.of());
+            return from.sessionOf().apply(bridge).orElse(null);
         } catch (RuntimeException e) {
             System.err.println("Link cookies: the sessions couldn't be read (" + e.getClass().getSimpleName() + ")"); // never its message: it may hold a value
             return null;
         }
-        for (SharedSession s : logins) {
-            Map<String, String> f = s.fields();
-            // A Messenger login's cookies are messenger.com's: written as facebook.com's they'd sign nobody in.
-            if (s.gone() || "messenger".equals(f.get("flow"))) continue;
-            String id = f.get(IDENTITY.get(bridge));
-            if (id != null && VALUE.matcher(id).matches()) return f;
-        }
-        return null;
     }
 
-    private static List<String> values(Map<String, String> fields) {
-        return fields.values().stream().filter(v -> v.length() >= SCRUBBED_FROM).toList();
+    /** The values written, longest first: one that holds another (a sessionid starts with the user's id) goes whole. */
+    private static List<String> secrets(List<String> lines) {
+        return lines.stream().map(l -> l.substring(l.lastIndexOf('\t') + 1)).filter(v -> v.length() >= SCRUBBED_FROM)
+                .sorted(Comparator.comparingInt(String::length).reversed()).toList();
     }
 
     /** The cookie file of one run (null: none), and the session's own folder, deleted on close (the person's never). */

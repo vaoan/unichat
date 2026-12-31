@@ -19,9 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SessionCoreTest {
     @Test
     void savingALinkAsksTheBridgesSessionsHere() {
-        app.unichat.autosave.LinkCookies.use(() -> { throw new AssertionError("not wired to the local server's sessions"); });
+        app.unichat.autosave.LinkCookies.use(b -> { throw new AssertionError("not wired to the local server's sessions"); });
         CoreWiring.useTheRealCore();
-        assertEquals(SessionCore.sharedSessions(), app.unichat.autosave.LinkCookies.here().sessions().get());
+        assertEquals(SessionCore.webCookies("instagram"), app.unichat.autosave.LinkCookies.here().sessionOf().apply("instagram"));
+    }
+
+    @Test
+    void aLinksSessionIsTheFirstWorkingLoginsOfThatNetwork() {
+        String sid = "s" + "id-" + 31_415_926L;
+        var gone = app.unichat.support.SharedSession.gone("instagram", "0", java.time.Instant.EPOCH);
+        var noId = new app.unichat.support.SharedSession("instagram", "1", java.time.Instant.EPOCH, false, java.util.Map.of("csrftoken", "c"));
+        var works = new app.unichat.support.SharedSession("instagram", "2", java.time.Instant.EPOCH, false, java.util.Map.of("sessionid", sid));
+        var sessions = java.util.Map.of("instagram", java.util.List.of(gone, noId, works));
+        assertEquals(java.util.Optional.of(java.util.Map.of("sessionid", sid)), SessionCore.webCookies("instagram", sessions));
+        assertEquals(java.util.Optional.empty(), SessionCore.webCookies("facebook", sessions), "never another network's");
+        assertEquals(java.util.Optional.empty(), SessionCore.webCookies("instagram", java.util.Map.of("instagram", java.util.List.of(gone))));
     }
 
     @Test

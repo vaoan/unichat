@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 final class LinkSaver {
     /** Cookies exported from the browser go to Downloads, as InstaTray expects them. */
     static final Path COOKIES = Path.of(System.getProperty("user.home"), "Downloads");
-    private static final Duration LIMIT = Duration.ofHours(2);
+    static final Duration LIMIT = Duration.ofHours(2);
     /** The engine's reasons, as a person reads them here. */
     private static final Map<String, String> REASONS = Map.of(
             Fetch.LOGIN_NEEDED, "autosave.link.login", Fetch.PIXIV_LOGIN, "autosave.link.login",
@@ -55,7 +55,7 @@ final class LinkSaver {
         if (!url.matches("(?i)https?://\\S+")) return Failure.forGood(I18n.t("autosave.link.notALink"));
         Link link = linkOf(url);
         Fetch.Result r;
-        try (LinkCookies.Run jar = LinkCookies.open(url, link.url(), cookies)) {
+        try (LinkCookies.Run jar = LinkCookies.open(url, link, cookies)) {
             r = Fetch.run(new Fetch.Request(link, dir, tag, jar.file(), LIMIT), tools, new Fetch.Listener() {
                 @Override public void progress(double fraction, String speed, String eta) {
                     if (fraction >= 0) progress.accept(fraction);

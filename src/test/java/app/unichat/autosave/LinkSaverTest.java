@@ -12,9 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -44,20 +42,7 @@ class LinkSaverTest {
 
     /** A yt-dlp that runs {@code body}, with {@code $FAKE_OUT} the chat's folder. */
     private Tools fakeYtDlp(String body) throws IOException {
-        Path tool = dir.resolve("yt-dlp");
-        Files.writeString(tool, "#!/bin/sh\n" + body);
-        Files.setPosixFilePermissions(tool, PosixFilePermissions.fromString("rwx------"));
-        Path out = Files.createDirectories(dir.resolve("Ana"));
-        return new Tools() {
-            @Override public String ytDlp() { return tool.toString(); }
-            @Override public @Nullable String galleryDl() { return null; }
-            @Override public @Nullable String ffmpeg() { return null; }
-            @Override public Map<String, String> environment() {
-                Map<String, String> env = new HashMap<>(Tools.super.environment());
-                env.put("FAKE_OUT", out.toString());
-                return env;
-            }
-        };
+        return FakeYtDlp.running(dir, Files.createDirectories(dir.resolve("Ana")), body);
     }
 
     @Test
@@ -158,30 +143,19 @@ class LinkSaverTest {
     }
     /** Cookies only from a Downloads of the test's own, no session, temp files in the test's folder. */
     private LinkCookies.Sources downloadsOnly() throws IOException {
-        return withSessions(Map::of);
+        return withSessions(b -> java.util.Optional.empty());
     }
 
-    private LinkCookies.Sources withSessions(java.util.function.Supplier<Map<String, List<app.unichat.support.SharedSession>>> sessions) throws IOException {
-        return new LinkCookies.Sources(Files.createDirectories(dir.resolve("Downloads")), sessions, Files.createDirectories(dir.resolve("tmp")));
+    private LinkCookies.Sources withSessions(java.util.function.Function<String, java.util.Optional<Map<String, String>>> sessions) throws IOException {
+        return FakeYtDlp.sources(dir, sessions);
     }
 
     /** What yt-dlp is handed with {@code --cookies}, copied to {@code .jar} in the chat's folder; then {@code rest}. */
     private Tools keepingTheJar(String rest) throws IOException {
-        return fakeYtDlp("""
-                prev=""
-                for a in "$@"; do
-                  if [ "$prev" = "--cookies" ]; then cp "$a" "$FAKE_OUT/.jar"; fi
-                  prev="$a"
-                done
-                """ + rest);
+        return fakeYtDlp(FakeYtDlp.KEEPS_THE_JAR + rest);
     }
 
-    private static final String SAVES = """
-            f="$FAKE_OUT/clip [abc].mp4"
-            echo "[download] Destination: $f"
-            printf video > "$f"
-            echo "$f"
-            """;
+    private static final String SAVES = FakeYtDlp.SAVES;
 
     private void noTempLeft() throws IOException {
         try (var left = Files.list(dir.resolve("tmp"))) {

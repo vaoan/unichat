@@ -60,7 +60,7 @@ public final class CoreWiring {
         Core.use(PasskeyProbe.ROLE);
         Core.use(Settings.get());
         Core.use((LinkVideos) LinkVideo::of);
-        app.unichat.autosave.LinkCookies.use(SessionCore::sharedSessions); // an Instagram or Facebook link saved with its bridge's session
+        app.unichat.autosave.LinkCookies.use(SessionCore::webCookies); // an Instagram or Facebook link saved with its bridge's session
         Core.use(app.unichat.service.KeyMap.ROLE);
     }
 }
