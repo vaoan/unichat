@@ -231,7 +231,9 @@ class PlayerTriesUiTest {
             } catch (InterruptedException e) {
                 stopped.set(true);
                 Thread.currentThread().interrupt(); // as a read of a file stopped by it
-                throw new java.nio.channels.ClosedByInterruptException();
+                java.nio.channels.ClosedByInterruptException closed = new java.nio.channels.ClosedByInterruptException();
+                closed.initCause(e);
+                throw closed;
             }
             return video;
         });

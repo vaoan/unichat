@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 /** Good clips for the players' tests (JCodec's H.264 MP4s, what WhatsApp's and Telegram's GIFs are), and what plays them. */
-final class TestClips {
+final class TestClips { // NOPMD: TestClassWithoutTestCases, a helper for tests, not one
     private TestClips() {}
 
     /** {@code file}, {@code frames} frames of colour at 25 a second, {@code width} by {@code height}. */

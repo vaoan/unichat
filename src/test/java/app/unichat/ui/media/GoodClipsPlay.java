@@ -61,7 +61,7 @@ import java.util.stream.Stream;
             AfterTestExecutionCallback, TestExecutionExceptionHandler {
         private static final ExtensionContext.Namespace NS = ExtensionContext.Namespace.create(Tries.class);
         /** Whether the test itself is making a player end early now ({@link #forced}): not the platform's failure. FX thread. */
-        private static volatile boolean forcing;
+        private static final java.util.concurrent.atomic.AtomicBoolean FORCING = new java.util.concurrent.atomic.AtomicBoolean();
 
         /** Failures the test itself brings about in this run ({@link #expect}): not the platform's. */
         private static final java.util.Set<String> EXPECTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -86,11 +86,11 @@ import java.util.stream.Stream;
          * platform failing a clip. FX thread.
          */
         static void forced(Runnable end) {
-            forcing = true;
+            FORCING.set(true);
             try {
                 end.run();
             } finally {
-                forcing = false;
+                FORCING.set(false);
             }
         }
 
@@ -127,7 +127,7 @@ import java.util.stream.Stream;
             boolean appTriesAgain = app.unichat.Present.of(context.getRequiredTestMethod().getAnnotation(GoodClipsPlay.class)).appTriesAgain();
             AtomicReference<@Nullable String> spoils = new AtomicReference<>();
             MediaPlayers.whenFailing(w -> {
-                if (forcing || EXPECTED.contains(w)) return;
+                if (FORCING.get() || EXPECTED.contains(w)) return;
                 why.compareAndSet(null, w);
                 if (!appTriesAgain || holding) spoils.compareAndSet(null, w);
             });

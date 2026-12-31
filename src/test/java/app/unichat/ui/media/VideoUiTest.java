@@ -59,7 +59,7 @@ class VideoUiTest {
     }
 
     /** An ffmpeg, or the test skipped: CI's Windows has none, and there it's the app's own pinned build, downloaded as the person's is ({@code -Dunichat.downloadTools}). */
-    private static Path ffmpeg() throws java.io.IOException, InterruptedException {
+    private static Path ffmpeg() throws IOException, InterruptedException {
         return Present.orSkip(Boolean.getBoolean("unichat.downloadTools") ? app.unichat.codec.Ffmpeg.install(p -> { }) : app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
     }
 
