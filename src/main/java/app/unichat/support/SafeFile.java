@@ -1,5 +1,7 @@
 package app.unichat.support;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,7 +101,17 @@ public final class SafeFile {
             }
             throw e;
         } finally {
-            Folders.deleteQuietly(holder); // empty, unless someone else put something there: never the write's failure
+            gone(holder);
+        }
+    }
+
+    /** The private folder, empty now; one someone else put something in stays (never walked into: a junction there leads out). */
+    private static void gone(@Nullable Path holder) {
+        if (holder == null) return;
+        try {
+            Files.deleteIfExists(holder);
+        } catch (IOException left) {
+            // not the write's failure
         }
     }
 
@@ -109,7 +121,7 @@ public final class SafeFile {
         try {
             OwnerAcl.restrictMade(holder);
         } catch (IOException | RuntimeException e) {
-            Folders.deleteQuietly(holder);
+            gone(holder);
             throw e;
         }
         return holder;

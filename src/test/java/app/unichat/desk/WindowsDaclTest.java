@@ -11,7 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.List;
 import java.util.Objects;
 import java.util.ServiceLoader;
@@ -19,6 +22,7 @@ import java.util.ServiceLoader;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -42,6 +46,14 @@ class WindowsDaclTest {
         assertTrue(WindowsDacl.within("\\\\?\\d:\\x", "\\\\?\\d:\\"), "a drive's root");
     }
 
+    /** The folder OwnerAcl asked about is the one the handle is on: Windows' long and share forms, case aside. */
+    @Test
+    void aHandlesRealPathIsTheFoldersOwnOrAnothers() {
+        assertTrue(WindowsDacl.same("\\\\?\\d:\\a\\data", Path.of("D:\\a\\Data")));
+        assertTrue(WindowsDacl.same("\\\\?\\unc\\server\\share\\data", Path.of("\\\\server\\share\\data")));
+        assertFalse(WindowsDacl.same("\\\\?\\c:\\users\\ana", Path.of("D:\\a\\data")), "where a junction swapped in leads");
+    }
+
     /** A junction in the folder (anyone may make one) is neither changed nor entered: what it leads to keeps its entries. */
     @Test
     void aJunctionInTheFolderLeadsNowhere() throws Exception {
@@ -57,6 +69,25 @@ class WindowsDaclTest {
         OwnerOnly.tookItsFolders(old);
         assertEquals(before, acl(theirs), "what the junction leads to isn't the folder's");
         assertFalse(new WindowsDacl().kept(outside));
+    }
+
+    /** Something the folder holds that this account can't change: said, and the folder tried again next time. */
+    @Test
+    void aFolderHoldingWhatItCantChangeIsTriedAgain() throws Exception {
+        assumeTrue(OwnerAcl.applies(dir), "ACLs without POSIX modes: Windows");
+        Path folder = Files.createDirectories(dir.resolve("data"));
+        Path stuck = Files.writeString(folder.resolve("stuck.txt"), "");
+        // OWNER RIGHTS reading only: even its owner can't read or change its ACL
+        UserPrincipal ownerRights = dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName("OWNER RIGHTS");
+        Objects.requireNonNull(Files.getFileAttributeView(stuck, AclFileAttributeView.class)).setAcl(List.of(AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW).setPrincipal(ownerRights).setPermissions(AclEntryPermission.READ_DATA).build()));
+        IOException said = assertThrows(IOException.class, () -> OwnerAcl.restrict(folder, true));
+        assertTrue(String.valueOf(said.getMessage()).startsWith("1 of what data holds"), said.getMessage());
+        assertTrue(OwnerAcl.keptFromFolder(folder), "the folder's own entries are its owner's alone already");
+        assertFalse(OwnerAcl.alone(folder, true), "but not taken as done");
+        Files.delete(stuck);
+        OwnerAcl.restrict(folder, true);
+        OwnerOnly.folder(folder);
     }
 
     private static List<AclEntry> acl(Path p) throws IOException {

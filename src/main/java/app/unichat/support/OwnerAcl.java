@@ -32,8 +32,11 @@ public final class OwnerAcl {
     public interface Dacl {
         boolean kept(Path p) throws IOException;
 
-        /** {@code p}'s DACL protected; a folder's given first to everything it holds when {@code passOn}. */
-        void protect(Path p, boolean passOn) throws IOException;
+        /**
+         * {@code p} with {@code OwnerAcl.entry} alone, protected, set on the thing itself (never through a link at its name); a
+         * folder's given first to everything it holds when {@code passOn}.
+         */
+        void only(Path p, boolean folder, boolean passOn) throws IOException;
     }
 
     private static volatile @Nullable UserPrincipal me;
@@ -47,10 +50,16 @@ public final class OwnerAcl {
     }
 
     /** {@code p}'s ACL becomes this account's alone (a folder's, and what it holds); nothing done if it is already. */
-    public static void restrict(Path p, boolean folder) throws IOException { restrict(view(p), me(p), windows(), p, folder, folder); }
+    public static void restrict(Path p, boolean folder) throws IOException {
+        Path real = p.toRealPath(); // a folder moved behind a junction is restricted where it is, never through the link
+        restrict(view(real), me(real), windows(), real, folder, folder);
+    }
 
     /** A folder this program has just made: its own entry, nothing in it to pass it on to (nor anyone else's to trust). */
-    public static void restrictMade(Path folder) throws IOException { restrict(view(folder), me(folder), windows(), folder, true, false); }
+    public static void restrictMade(Path folder) throws IOException {
+        Path real = folder.toRealPath();
+        restrict(view(real), me(real), windows(), real, true, false);
+    }
 
     /** Whether {@code p} is this account's alone already: its one entry, and protected. */
     public static boolean alone(Path p, boolean folder) throws IOException { return alone(view(p), me(p), windows(), p, folder); }
@@ -60,8 +69,7 @@ public final class OwnerAcl {
 
     static void restrict(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder, boolean passOn) throws IOException {
         if (alone(view, who, dacl, p, folder)) return; // a folder's is passed on once, not at every write
-        view.setAcl(List.of(entry(who, folder)));
-        dacl.protect(p, passOn); // Java's setAcl can't: a later change to a folder above would bring its entries back
+        dacl.only(p, folder, passOn); // not Java's setAcl: by name, unprotected (a folder above's entries would come back)
     }
 
     static boolean alone(AclFileAttributeView view, UserPrincipal who, Dacl dacl, Path p, boolean folder) throws IOException {

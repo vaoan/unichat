@@ -47,7 +47,7 @@ class OwnerAclTest {
         UserPrincipal users = () -> "BUILTIN\\Users";
         MemoryAcl view = new MemoryAcl(List.of(AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(users)
                 .setPermissions(AclEntryPermission.READ_DATA).build()));
-        MemoryDacl dacl = new MemoryDacl();
+        MemoryDacl dacl = new MemoryDacl(view, ana);
         Path p = dir.resolve("texts");
         assertFalse(OwnerAcl.alone(view, ana, dacl, p, true), "Users can read it");
         OwnerAcl.restrict(view, ana, dacl, p, true, true);
@@ -90,12 +90,23 @@ class OwnerAclTest {
         @Override public void setOwner(UserPrincipal owner) { throw new UnsupportedOperationException(); }
     }
 
-    /** Protection in memory: what was protected, forgotten when cleared. */
+    /** Windows' calls in memory: the entry set on {@code view}, and what was protected (forgotten when cleared). */
     private static final class MemoryDacl implements OwnerAcl.Dacl {
         final List<Path> protectedOnes = new java.util.ArrayList<>();
+        private final MemoryAcl view;
+        private final UserPrincipal who;
+
+        MemoryDacl(MemoryAcl view, UserPrincipal who) {
+            this.view = view;
+            this.who = who;
+        }
 
         @Override public boolean kept(Path p) { return protectedOnes.contains(p); }
-        @Override public void protect(Path p, boolean passOn) { protectedOnes.add(p); }
+        @Override
+        public void only(Path p, boolean folder, boolean passOn) {
+            view.setAcl(List.of(OwnerAcl.entry(who, folder)));
+            protectedOnes.add(p);
+        }
     }
 
     /** POSIX systems keep their modes; Windows' NTFS keeps ACLs (a FAT disk wouldn't, and there it isn't tried). */
