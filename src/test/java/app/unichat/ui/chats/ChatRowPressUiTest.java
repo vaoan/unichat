@@ -78,9 +78,10 @@ class ChatRowPressUiTest {
     void theMenuKeyOnTheListOpensTheSelectedRowsMenu() throws Exception {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
         Node list = pw.find(".chat-list");
-        pw.person.shortcut(javafx.scene.input.KeyCode.F); // the search, then Down: the keyboard on the list's first row
-        pw.person.keys(javafx.scene.input.KeyCode.DOWN);
-        FxWait.until("the list has the keyboard", list::isFocused);
+        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocusWithin); zone++) {
+            pw.person.keys(javafx.scene.input.KeyCode.F6); // F6 goes zone by zone (rail, list, chat, box, panel), as a person reaches the list
+        }
+        FxWait.until("the list has the keyboard", list::isFocusWithin);
         Person.Opened menu = pw.person.opensByMenuKey(list);
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("chatMenu.archive")) || FxWait.fx(menu::texts).contains(I18n.t("chatMenu.unarchive")),
                 "the row's own menu: " + FxWait.fx(menu::texts));

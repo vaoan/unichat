@@ -86,7 +86,8 @@ class InfoPanePressUiTest {
         w().person.press(options);
         Node done = w().find("Done", n -> n instanceof Button b && I18n.t("chatOptions.done").equals(b.getText()) && ChatsPress.inside(n, "chat-options"));
         Person.reachable(done);
-        w().person.press(done);
+        w().person.tabTo(done); // the card scrolls, and Done may be below the window: a person reaches it with Tab
+        w().person.keys(javafx.scene.input.KeyCode.SPACE);
         FxWait.until("the options closed", () -> !ChatsPress.overlayOpen(w()));
     }
 
