@@ -10,11 +10,13 @@ import com.sun.jna.win32.StdCallLibrary;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 
 /**
  * Windows' word on a path's DACL for {@link OwnerAcl}: whether it's protected (SE_DACL_PROTECTED), and protecting it as
- * it is (SetNamedSecurityInfoW, which also passes a folder's inheritable entries on to what's in it). The Win32 calls
+ * it is (SetNamedSecurityInfoW; for a folder TreeSetNamedSecurityInfoW, which passes its entry on to what's in it). The Win32 calls
  * are bound here with plain JNA; nothing native loads until a Windows path is asked about.
  */
 final class WindowsDacl implements OwnerAcl.Dacl {
@@ -22,6 +24,8 @@ final class WindowsDacl implements OwnerAcl.Dacl {
     private static final int DACL_SECURITY_INFORMATION = 0x4;
     private static final int PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000;
     private static final int SE_DACL_PROTECTED = 0x1000;
+    private static final int TREE_SEC_INFO_SET = 1;
+    private static final int PROGRESS_INVOKE_NEVER = 1;
 
     @Override
     public boolean kept(Path p) throws IOException {
@@ -43,8 +47,14 @@ final class WindowsDacl implements OwnerAcl.Dacl {
         PointerByReference dacl = new PointerByReference();
         PointerByReference descriptor = daclOf(p, dacl);
         try {
-            check(Advapi32.LIB.SetNamedSecurityInfoW(name(p), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                    null, null, dacl.getValue(), null), "SetNamedSecurityInfoW", p);
+            int info = DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION;
+            // A folder's whole tree: SetNamedSecurityInfoW passes nothing on once Java's setAcl already set the entry,
+            // so what the folder held would keep its old folder's entries.
+            check(Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)
+                    ? Advapi32.LIB.TreeSetNamedSecurityInfoW(name(p), SE_FILE_OBJECT, info, null, null, dacl.getValue(), null,
+                            TREE_SEC_INFO_SET, null, PROGRESS_INVOKE_NEVER, null)
+                    : Advapi32.LIB.SetNamedSecurityInfoW(name(p), SE_FILE_OBJECT, info, null, null, dacl.getValue(), null),
+                    "SetNamedSecurityInfoW", p);
         } finally {
             Kernel32.LIB.LocalFree(descriptor.getValue());
         }
@@ -64,7 +74,7 @@ final class WindowsDacl implements OwnerAcl.Dacl {
         if (error != 0) throw new IOException(call + " " + error + " on " + p);
     }
 
-    @SuppressWarnings({"PMD.MethodNamingConventions", "checkstyle:MethodName"}) // JNA binds each by its Win32 name
+    @SuppressWarnings({"PMD.MethodNamingConventions", "checkstyle:MethodName", "PMD.ExcessiveParameterList"}) // JNA binds each by its Win32 name and signature
     interface Advapi32 extends StdCallLibrary {
         Advapi32 LIB = Native.load("advapi32", Advapi32.class);
 
@@ -73,6 +83,10 @@ final class WindowsDacl implements OwnerAcl.Dacl {
 
         int SetNamedSecurityInfoW(WString name, int type, int info, @Nullable Pointer owner, @Nullable Pointer group,
                                   Pointer dacl, @Nullable Pointer sacl);
+
+        int TreeSetNamedSecurityInfoW(WString name, int type, int info, @Nullable Pointer owner, @Nullable Pointer group,
+                                      Pointer dacl, @Nullable Pointer sacl, int action, @Nullable Pointer progress,
+                                      int invoke, @Nullable Pointer args);
 
         boolean GetSecurityDescriptorControl(Pointer descriptor, ShortByReference control, IntByReference revision);
     }
