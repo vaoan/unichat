@@ -10,6 +10,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.robot.Robot;
 import javafx.stage.PopupWindow;
 import javafx.stage.Window;
@@ -34,14 +35,21 @@ import static org.junit.jupiter.api.Assertions.fail;
 public final class Person {
     private final Robot robot;
     private final List<Throwable> failures = new CopyOnWriteArrayList<>();
-    private final Thread.@Nullable UncaughtExceptionHandler was;
+    /** Every person not closed yet: each hears what the UI thread throws while it's open (FX thread only). */
+    private static final List<Person> OPEN = new ArrayList<>();
+    /** The UI thread's own handler, given back once the last person closes (FX thread only). */
+    private static final java.util.concurrent.atomic.AtomicReference<Thread.@Nullable UncaughtExceptionHandler> BEFORE =
+            new java.util.concurrent.atomic.AtomicReference<>();
 
     public Person() throws InterruptedException {
         robot = FxWait.fx(Robot::new);
-        was = FxWait.fx(() -> {
-            Thread.UncaughtExceptionHandler before = Thread.currentThread().getUncaughtExceptionHandler();
-            Thread.currentThread().setUncaughtExceptionHandler((t, e) -> failures.add(e));
-            return before;
+        FxWait.onFx(() -> {
+            // One handler for every open person, so closing them in any order gives the thread its own back.
+            if (OPEN.isEmpty()) {
+                BEFORE.set(Thread.currentThread().getUncaughtExceptionHandler());
+                Thread.currentThread().setUncaughtExceptionHandler((t, e) -> OPEN.forEach(p -> p.failures.add(e)));
+            }
+            OPEN.add(this);
         });
     }
 
@@ -56,10 +64,12 @@ public final class Person {
      * the split moving) is reached where it ends, as a person waits for it. A press at its first place landed on the
      * split's divider, 500 px off (ChatColumnPressUiTest on Linux).
      */
-    private static Point2D still(Node n) throws InterruptedException {
+    public static Point2D still(Node n) throws InterruptedException {
         Point2D at = FxWait.fx(() -> middle(n));
         for (int turns = 0;; turns++) {
             FxWait.settled();
+            // Drawn again while it settled: the test finds what took its place, as a person aims at what's there now.
+            if (FxWait.fx(() -> n.getScene() == null)) fail("it was drawn again before it stayed put, find it anew: " + n);
             Point2D now = FxWait.fx(() -> middle(n));
             if (now.equals(at)) return now;
             if (turns > 200) fail("it never stays put: " + n + ", last at " + now);
@@ -92,8 +102,24 @@ public final class Person {
 
     private void press(Node n, MouseButton button) throws InterruptedException {
         hover(n);
-        assertTrue(FxWait.fx(() -> !n.isDisabled() && n.isVisible()), "pressed while it can't be: " + n);
-        pressAndLetGo(button);
+        assertTrue(FxWait.fx(() -> !n.isDisabled() && PersonWindow.shown(n)), "pressed while it can't be: " + n);
+        // What the press reaches is what's on top at the pointer: n, or what's inside it, never what covers it.
+        List<Object> reached = new CopyOnWriteArrayList<>();
+        javafx.event.EventHandler<MouseEvent> heard = e -> reached.add(e.getTarget());
+        javafx.scene.Scene scene = FxWait.fx(n::getScene);
+        FxWait.onFx(() -> scene.addEventFilter(MouseEvent.MOUSE_PRESSED, heard));
+        try {
+            pressAndLetGo(button);
+        } finally {
+            FxWait.onFx(() -> scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, heard));
+        }
+        assertTrue(reached.stream().anyMatch(t -> t instanceof Node r && inside(r, n)), "the press reached " + reached + ", not " + n);
+    }
+
+    /** Whether {@code r} is {@code n} or inside it. */
+    private static boolean inside(Node r, Node n) {
+        for (Node p = r; p != null; p = p.getParent()) if (p == n) return true;
+        return false;
     }
 
     /** {@code button} pressed where the pointer is and let go, each step on its own frame. */
@@ -596,7 +622,10 @@ public final class Person {
     /** Gives the UI thread its handler back, and fails on what was thrown while this person acted. */
     public void close() throws InterruptedException {
         FxWait.settled();
-        FxWait.onFx(() -> Thread.currentThread().setUncaughtExceptionHandler(was));
+        FxWait.onFx(() -> {
+            OPEN.remove(this);
+            if (OPEN.isEmpty()) Thread.currentThread().setUncaughtExceptionHandler(BEFORE.get());
+        });
         if (!failures.isEmpty()) fail("errors on the UI thread: " + failures, failures.getFirst());
     }
 

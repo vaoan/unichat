@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -27,6 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * JavaFX started): it reads the code and the compiled tests, so CI's every job runs it.
  */
 class ControlCoverageTest {
+    /** A class's use of a Person in its code: one, a window's (pw.person), or a hand that presses through one. */
+    private static final java.util.regex.Pattern PERSON_USED =
+            java.util.regex.Pattern.compile("\\bPerson\\b|\\.person\\b|\\b(?:Rows|ComposerHands)\\.\\w+\\(");
+
     /** Each covering test method and the keys it names, read from the compiled tests. */
     private static Map<Method, List<String>> covering() throws IOException, URISyntaxException, ClassNotFoundException {
         Path root = Path.of(ControlCoverageTest.class.getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -81,7 +86,7 @@ class ControlCoverageTest {
             while (top.getEnclosingClass() != null) top = top.getEnclosingClass();
             if (!m.isAnnotationPresent(Test.class)) wrong.add(where(m) + ": not a @Test");
             if (!top.getSimpleName().endsWith("PressUiTest")) wrong.add(where(m) + ": not in a *PressUiTest (headless, and on Windows)");
-            if (!source(top).contains("Person")) wrong.add(where(m) + ": its class never uses Person");
+            if (!PERSON_USED.matcher(code(source(top))).find()) wrong.add(where(m) + ": its class never uses Person");
         }
         assertEquals(List.of(), wrong);
     }
@@ -173,6 +178,19 @@ class ControlCoverageTest {
         assertEquals(List.of("timeline/CloakBar.java:button.iconButton"),
                 ControlInventory.sites("timeline/CloakBar.java", bar, factories).stream().map(ControlInventory.Control::key).toList());
         assertEquals(List.of(), ControlInventory.sites("Icons.java", icons, factories), "the factory's own button");
+    }
+
+    /** {@code source} without its comments and strings: what it runs, not what it says. */
+    static String code(String source) {
+        return source.replaceAll("\"(?:\\\\.|[^\"\\\\\\n])*\"", "\"\"").replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+    }
+
+    @Test
+    void aClassOnlyNamingPersonInItsCommentsOrStringsDoesntUseOne() {
+        assertFalse(PERSON_USED.matcher(code("/** pressed as a Person does */ class A { String s = \"Person\"; } // Person")).find());
+        assertFalse(PERSON_USED.matcher(code("class A { PersonWindow w; }")).find(), "a PersonWindow alone isn't pressing");
+        assertTrue(PERSON_USED.matcher(code("class A { void f() { pw.person.press(b); } }")).find());
+        assertTrue(PERSON_USED.matcher(code("class A { void f() { Rows.choose(w, m, t); } }")).find());
     }
 
     /** {@code top}'s source, found among the tests' own files. */

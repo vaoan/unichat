@@ -77,7 +77,6 @@ public final class Composer extends VBox {
      */
     private final List<Runnable> unlisten = new java.util.ArrayList<>();
     @SuppressWarnings({"UnusedVariable", "MismatchedQueryAndUpdateOfCollection"}) // held, never read: it keeps the weak listeners' target alive
-    @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(value = "URF_UNREAD_FIELD", justification = "held so the weak listeners' target lives as long as the box")
     private final List<javafx.beans.InvalidationListener> heard = new java.util.ArrayList<>();
     /** Below this many characters' width the text goes on its own line (160 % text, a narrow window, the info panel). */
     private static final double MIN_INPUT_EM = 14;

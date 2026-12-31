@@ -1,5 +1,6 @@
 package app.unichat.ui;
 
+import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -20,8 +21,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link Person} does what a hand does, and its checks catch what broke for real: a popup closing as the pointer leaves. */
@@ -122,6 +124,40 @@ class PersonUiTest {
         assertEquals(List.of("anchored one", "anchored two"), FxWait.fx(menu::texts));
         menu.dismiss();
         assertFalse(FxWait.fx(menu.popup::isShowing));
+    }
+
+    /** A press on what something else covers reaches the cover, and says so: a test never passes through an overlay. */
+    @Test
+    void aPressOnWhatsCoveredFails() throws Exception {
+        Button pl = java.util.Objects.requireNonNull(plain);
+        javafx.stage.Stage cover = FxWait.fx(() -> {
+            javafx.geometry.Bounds b = pl.localToScreen(pl.getBoundsInLocal());
+            javafx.stage.Stage c = new javafx.stage.Stage();
+            c.setScene(new javafx.scene.Scene(new javafx.scene.layout.Pane(), b.getWidth() + 20, b.getHeight() + 20));
+            c.setX(b.getMinX() - 10);
+            c.setY(b.getMinY() - 10);
+            c.setOpacity(0);
+            c.show();
+            return c;
+        });
+        try {
+            AssertionError caught = assertThrows(AssertionError.class, () -> p().press(pl));
+            assertTrue(String.valueOf(caught.getMessage()).contains("the press reached"), caught.getMessage());
+        } finally {
+            FxWait.onFx(cover::close);
+        }
+    }
+
+    /** Two people closed in either order: each heard what the UI thread threw while it was open, and the thread is given its own handler back. */
+    @Test
+    void peopleClosedInAnyOrderEachHearTheUiThreadAndGiveItsHandlerBack() throws Exception {
+        Thread.UncaughtExceptionHandler people = FxWait.fx(() -> Thread.currentThread().getUncaughtExceptionHandler());
+        Person second = new Person();
+        p().close();
+        FxWait.onFx(() -> Platform.runLater(() -> { throw new IllegalStateException("thrown with only the second open"); }));
+        AssertionError caught = assertThrows(AssertionError.class, second::close);
+        assertTrue(String.valueOf(caught.getMessage()).contains("thrown with only the second open"), caught.getMessage());
+        assertNotSame(people, FxWait.fx(() -> Thread.currentThread().getUncaughtExceptionHandler()), "the thread's own handler, back");
     }
 
     /** What moves into place a frame after it's found (a panel laid out late) is pressed where it ends, not where it was. */
