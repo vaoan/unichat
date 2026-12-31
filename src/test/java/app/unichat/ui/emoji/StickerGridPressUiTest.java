@@ -31,7 +31,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Stickers tab's own buttons, pressed as a person does: a set's header opens and closes it, and favourites are rebuilt. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
@@ -45,7 +44,17 @@ class StickerGridPressUiTest {
     private @Nullable Stage stage;
     private @Nullable Person person;
     private @Nullable MediaLibrary library;
-    private final MediaLibrary.Item fresh = new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://media-telegram.localhost/new", "image/png", 8, 8, null);
+    /** The same sticker of Telegram's set (its id), as the set has it now. */
+    private final MediaLibrary.Item fresh = sticker("mxc://media-telegram.localhost/new", "video/webm");
+
+    private static MediaLibrary.Item sticker(String url, String mime) {
+        try {
+            return new MediaLibrary.Item(MediaLibrary.Kind.STICKER, url, mime, 256, 256, new ObjectMapper().readTree("{\"mimetype\":\"" + mime
+                    + "\",\"fi.mau.bridged_sticker\":{\"network\":\"telegram\",\"id\":\"5\",\"pack_url\":\"" + FLUX + "\"}}"));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     private static StickerPack gatitos() {
         return new StickerPack("Gatitos", GATITOS, List.of(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://test/g1.png", "image/png", 8, 8, null),
@@ -66,8 +75,7 @@ class StickerGridPressUiTest {
                 });
         MediaLibrary lib = new MediaLibrary(dir.resolve("lib.json"));
         // A favourite from Telegram's set, as it was: the tab offers to bring it again from its set.
-        lib.toggleFavorite(new MediaLibrary.Item(MediaLibrary.Kind.STICKER, "mxc://media-telegram.localhost/old", "image/gif", 256, 256,
-                new ObjectMapper().readTree("{\"mimetype\":\"image/gif\",\"fi.mau.bridged_sticker\":{\"network\":\"telegram\",\"id\":\"5\",\"pack_url\":\"" + FLUX + "\"}}")));
+        lib.toggleFavorite(sticker("mxc://media-telegram.localhost/old", "image/gif"));
         library = lib;
         FxWait.onFx(() -> {
             StickerGrid g = new StickerGrid(svc, TestPicks.of(svc, lib, toasts::add), () -> chat, toasts::add);
@@ -130,8 +138,8 @@ class StickerGridPressUiTest {
         Node rebuild = FxWait.fx(() -> Present.of(grid).lookupAll(".button").stream().filter(n -> name.equals(n.getAccessibleText())).findFirst().orElseThrow());
         Person.reachable(rebuild);
         p().press(rebuild);
-        FxWait.until("rebuilt", () -> toasts.stream().anyMatch(t -> t.startsWith("1 ")));
+        FxWait.until("the core says how it went", () -> !toasts.isEmpty());
+        assertEquals(List.of("1 favorito actualizado"), toasts);
         assertEquals(List.of(fresh.url()), Present.of(library).favorites(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList());
-        assertTrue(toasts.contains("1 favorito actualizado"), toasts.toString());
     }
 }

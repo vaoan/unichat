@@ -117,19 +117,19 @@ class SignInPressUiTest {
         BridgeDemo phone = new BridgeDemo();
         ScriptedBridgeSignIn bridge = new ScriptedBridgeSignIn();
         bridge.flows = List.of(new BridgeSignIn.Flow("phone", "Phone", ""));
-        bridge.starts.put("phone", new BridgeSignIn.Step("P", "user_input", "fi.mau.phone", "", List.of(new BridgeSignIn.Field("phone_number",
-                "phone_number", "Phone number", "", null, false, null, List.of())), null, null, null));
+        bridge.starts.put("phone", new BridgeSignIn.Step("P", "user_input", "fi.mau.code", "", List.of(new BridgeSignIn.Field("code",
+                "2fa_code", "Code", "", null, false, null, List.of())), null, null, null));
         phone.signIn = bridge;
         SignInStage s = open(phone, Network.SIGNAL);
         s.until(SignIns.Screen.STEP);
-        Node input = FxWait.fx(() -> Present.of(s.pane().lookup("#field-phone_number")));
+        Node input = FxWait.fx(() -> Present.of(s.pane().lookup("#field-code")));
         p().press(input);
-        p().type("5551234");
+        p().type("123456");
         Button send = Present.of(FxWait.fx(() -> s.button(s.signIns.view().submit())));
         Person.reachable(send);
         p().press(send);
         FxWait.until("the bridge got it", () -> !bridge.submitted().isEmpty());
-        assertEquals(List.of(Map.of("phone_number", "5551234")), bridge.submitted());
+        assertEquals(List.of(Map.of("code", "123456")), bridge.submitted());
     }
 
     @Test
