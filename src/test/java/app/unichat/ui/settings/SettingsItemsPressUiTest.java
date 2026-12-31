@@ -13,12 +13,14 @@ import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonStage;
+import app.unichat.ui.media.Sliders;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
 import javafx.scene.input.KeyCode;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Slider;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.VBox;
 import org.jspecify.annotations.Nullable;
@@ -142,18 +144,31 @@ class SettingsItemsPressUiTest {
     @Test
     @Covers("settings/ItemControls.java:slider.s")
     void aSliderDraggedOrMovedWithTheArrowsTellsTheCore() throws Exception {
-        Node slider = control("slider");
-        Node thumb = Present.of(FxWait.fx(() -> slider.lookup(".thumb")));
-        p().drag(thumb, FxWait.fx(() -> slider.getLayoutBounds().getWidth()) / 2, 0); // from 0, along
+        Node item = control("slider");
+        Slider slider = item instanceof Slider s ? s : (Slider) Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> item.lookup(".slider")));
+        Node thumb = Sliders.thumb(slider);
+        List<Double> seen = new CopyOnWriteArrayList<>();
+        FxWait.onFx(() -> slider.valueProperty().addListener((o, a, now) -> seen.add(now.doubleValue())));
+        // half the track's length: from 0 (the thumb at the start), to 5 of 0..10
+        double travel = FxWait.fx(() -> Present.of(slider.lookup(".track")).getLayoutBounds().getWidth() - thumb.getLayoutBounds().getWidth());
+        String before = FxWait.fx(() -> describe(slider, thumb));
+        p().drag(thumb, travel / 2, 0);
+        String why = before + " -> " + FxWait.fx(() -> describe(slider, thumb)) + ", seen " + seen + ", told " + told();
         double dragged = lastSet();
-        assertTrue(dragged > 0, "dragged up from 0, told: " + told());
-        assertEquals(FxWait.fx(() -> ((javafx.scene.control.Slider) slider).getValue()), dragged, 1e-9, "the value where it was let go is the one told");
+        assertEquals(5, dragged, 1, "let go half way along: within a step of 5; " + why);
+        assertEquals(FxWait.fx(slider::getValue), dragged, 1e-9, "the value where it was let go is the one told; " + why);
         FxWait.until("the slider has the keyboard", slider::isFocused);
         p().keys(KeyCode.RIGHT);
         assertEquals(Math.min(10, dragged + 1), lastSet(), 1e-9, "→ a step up, told: " + told());
         p().keys(KeyCode.LEFT);
         p().keys(KeyCode.LEFT);
         assertEquals(Math.max(0, dragged - 1), lastSet(), 1e-9, "← a step down each, told: " + told());
+    }
+
+    /** What a drag goes by: the slider's range, width and where its thumb is, and whether it's still the one drawn. */
+    private static String describe(Slider s, Node thumb) {
+        return "min " + s.getMin() + " max " + s.getMax() + " value " + s.getValue() + " width " + s.getWidth() + " thumb x "
+                + thumb.localToScene(thumb.getBoundsInLocal()).getCenterX() + (s.getScene() == null ? " (no longer drawn)" : "");
     }
 
     private double lastSet() {
