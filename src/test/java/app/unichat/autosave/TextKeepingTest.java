@@ -4,6 +4,7 @@ import app.unichat.model.KeptLine;
 
 import app.unichat.model.SavedText;
 
+import app.unichat.OwnerOnly;
 import app.unichat.Present;
 import app.unichat.model.Chat;
 import app.unichat.model.Message;
@@ -176,9 +177,7 @@ class TextKeepingTest {
         keeping.changed(chat.id());
         settled();
         Path texts = dir.resolve("texts");
-        if (texts.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(texts)));
-        }
+        OwnerOnly.folder(texts);
     }
 
     @Test

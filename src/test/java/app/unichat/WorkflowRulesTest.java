@@ -47,8 +47,9 @@ class WorkflowRulesTest {
     /** The jobs that may write, and what: the ones that publish a release, and CodeQL's upload of its results. */
     private static final Set<String> WRITERS = Set.of("build.yml release contents", "natives.yml publish contents",
             "codeql.yml analyze security-events");
-    /** What names the one dependency a suppression is for. */
+    /** The test classes a run names, comma-separated in single quotes. */
     private static final Pattern NAMED_TESTS = Pattern.compile("-Dtest='([^']+)'");
+    /** What names the one dependency a suppression is for. */
     private static final Set<String> DEPENDENCY = Set.of("packageUrl", "gav", "sha1", "filePath");
 
     @Test
@@ -139,7 +140,9 @@ class WorkflowRulesTest {
         List<String> named = new ArrayList<>();
         for (String run : mvnw(read(WORKFLOWS.resolve("build.yml")).path("jobs").path("windows"))) {
             Matcher m = NAMED_TESTS.matcher(run);
-            if (m.find()) named.addAll(List.of(m.group(1).split(",")));
+            boolean names = m.find();
+            assertTrue(names || !run.contains("-Dtest"), "its tests named as -Dtest='A,B*', which this reads: " + run);
+            if (names) named.addAll(List.of(m.group(1).split(",")));
             assertFalse(run.contains("failIfNoSpecifiedTests=false"), "a run that matches nothing fails: " + run);
         }
         for (String name : named) {

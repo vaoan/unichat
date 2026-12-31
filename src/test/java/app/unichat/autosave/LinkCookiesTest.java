@@ -1,5 +1,6 @@
 package app.unichat.autosave;
 
+import app.unichat.OwnerOnly;
 import instatray.core.Link;
 import instatray.core.Site;
 import org.junit.jupiter.api.Test;
@@ -9,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.nio.file.attribute.PosixFilePermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -99,15 +98,15 @@ class LinkCookiesTest {
         assertTrue(lines.getFirst().endsWith("\txs\t" + FB_SECRET));
     }
 
+    /** Owner-only as {@code OwnerOnly} says it on each system: POSIX modes, or on Windows nobody beyond its folder's. */
     @Test
     void theSessionsFileIsOwnerOnlyAndGoneWhenTheRunEnds() throws Exception {
         Path file;
         try (LinkCookies.Run run = open(POST, sources(LinkCookiesTest::bothSignedIn))) {
             file = run.file();
             assertNotNull(file);
-            assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(file));
-            assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE),
-                    Files.getPosixFilePermissions(Objects.requireNonNull(file.getParent())), "its folder too");
+            OwnerOnly.file(file);
+            OwnerOnly.folder(Objects.requireNonNull(file.getParent()));
             String text = Files.readString(file);
             assertTrue(text.startsWith("# Netscape HTTP Cookie File\n"));
             assertTrue(text.contains(IG_SECRET));

@@ -8,11 +8,21 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.BufferedReader;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.channels.ClosedChannelException;
+import java.nio.channels.Channels;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import org.jspecify.annotations.Nullable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,20 +37,12 @@ class LinkSaverTest {
 
     /** A yt-dlp that prints what the real one does with the engine's options, and saves a file; it says it ran. */
     private Tools fakeYtDlp() throws IOException {
-        return fakeYtDlp("""
-                touch "$FAKE_OUT/.ran"
-                f="$FAKE_OUT/clip [abc].mp4"
-                echo "TITLE Un video"
-                echo "[download] Destination: $f"
-                echo "PROG 512 1024 2048 3"
-                printf video > "$f"
-                echo "$f"
-                """);
+        return fakeYtDlp("touch .ran", "say TITLE Un video", "say PROG 512 1024 2048 3", FakeYtDlp.SAVES);
     }
 
-    /** A yt-dlp that runs {@code body}, with {@code $FAKE_OUT} the chat's folder. */
-    private Tools fakeYtDlp(String body) throws IOException {
-        return FakeYtDlp.running(dir, Files.createDirectories(dir.resolve("Ana")), body);
+    /** A yt-dlp that runs {@code steps} ({@link FakeYtDlpMain}'s), with {@code $FAKE_OUT} the chat's folder. */
+    private Tools fakeYtDlp(String... steps) throws IOException {
+        return FakeYtDlp.running(dir, Files.createDirectories(dir.resolve("Ana")), steps);
     }
 
     @Test
@@ -125,14 +127,9 @@ class LinkSaverTest {
      */
     @Test
     void aPostOfPhotosOnlyIsntTriedAgain() throws Exception {
-        Tools tools = fakeYtDlp("""
-                echo "[download] Downloading item 1 of 2"
-                echo "ERROR: [Instagram] DWE5R9ljl9R: No video formats found!"
-                echo "[download] Downloading item 2 of 2"
-                echo "ERROR: [Instagram] DWE5R9lDrj5: No video formats found!"
-                echo "[download] Finished downloading playlist: Post by superherodex"
-                exit 1
-                """);
+        Tools tools = fakeYtDlp("say [download] Downloading item 1 of 2", "say ERROR: [Instagram] DWE5R9ljl9R: No video formats found!",
+                "say [download] Downloading item 2 of 2", "say ERROR: [Instagram] DWE5R9lDrj5: No video formats found!",
+                "say [download] Finished downloading playlist: Post by superherodex", "exit 1");
         Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools, downloadsOnly());
         assertEquals(Failure.forGood(I18n.t("autosave.link.noVideo")), why);
     }
@@ -146,8 +143,10 @@ class LinkSaverTest {
     }
 
     /** What yt-dlp is handed with {@code --cookies}, copied to {@code .jar} in the chat's folder; then {@code rest}. */
-    private Tools keepingTheJar(String rest) throws IOException {
-        return fakeYtDlp(FakeYtDlp.KEEPS_THE_JAR + rest);
+    private Tools keepingTheJar(String... rest) throws IOException {
+        List<String> steps = new ArrayList<>(List.of(FakeYtDlp.KEEPS_THE_JAR));
+        steps.addAll(List.of(rest));
+        return fakeYtDlp(steps.toArray(String[]::new));
     }
 
     private static final String SAVES = FakeYtDlp.SAVES;
@@ -182,16 +181,12 @@ class LinkSaverTest {
 
     @Test
     void aFailedRunLeavesNoSessionFileAndNeverTellsItsValues() throws Exception {
-        Tools tools = keepingTheJar("""
-                echo "WARNING: $(cat "$FAKE_OUT/.jar" | tr '\\t\\n' '  ')" >&2
-                echo "ERROR: [Instagram] DWFGzEJjko4: refused with $(cat "$FAKE_OUT/.jar" | tr '\\t\\n' '  ')"
-                exit 1
-                """);
+        Tools tools = keepingTheJar("warn WARNING: {jar}", "say ERROR: [Instagram] DWFGzEJjko4: refused with {jar}", "exit 1");
         java.io.PrintStream err = System.err; // NOPMD: CloseResource, the JVM's own, put back after
         java.io.PrintStream out = System.out; // NOPMD: CloseResource, the JVM's own, put back after
         java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
         @Nullable Failure why;
-        try (java.io.PrintStream both = new java.io.PrintStream(printed, true, java.nio.charset.StandardCharsets.UTF_8)) {
+        try (java.io.PrintStream both = new java.io.PrintStream(printed, true, StandardCharsets.UTF_8)) {
             System.setErr(both);
             System.setOut(both);
             why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
@@ -204,30 +199,50 @@ class LinkSaverTest {
         String told = why == null ? "" : why.why();
         assertTrue(told.contains("refused with"), told.length() + " chars");
         assertFalse(told.contains(LinkCookiesTest.IG_SECRET), "the notice never says a value");
-        assertFalse(printed.toString(java.nio.charset.StandardCharsets.UTF_8).contains(LinkCookiesTest.IG_SECRET), "nor the log");
+        assertFalse(printed.toString(StandardCharsets.UTF_8).contains(LinkCookiesTest.IG_SECRET), "nor the log");
         noTempLeft();
     }
 
+    /**
+     * Stopped while yt-dlp runs with the session, its file is gone all the same. The fake says it's running over the
+     * loopback (a pipe on every system), and a save that ends before it says so closes the wait with what it ended with.
+     */
     @Test
     void aStoppedRunLeavesNoSessionFile() throws Exception {
-        Path started = app.unichat.Fifos.at(dir.resolve("started"));
-        Tools tools = keepingTheJar("echo go > \"" + started + "\"\nexec sleep 60\n");
-        var saving = new java.util.concurrent.CompletableFuture<Boolean>();
-        Thread t = Thread.ofPlatform().start(() -> {
-            try {
-                LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
-                        withSessions(LinkCookiesTest::bothSignedIn));
-                saving.complete(false);
-            } catch (InterruptedException stopped) {
-                saving.complete(true);
-            } catch (IOException | RuntimeException e) {
-                saving.completeExceptionally(e);
+        try (ServerSocketChannel listening = ServerSocketChannel.open().bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0))) {
+            Tools tools = keepingTheJar("started " + ((InetSocketAddress) listening.getLocalAddress()).getPort());
+            var saving = new CompletableFuture<Boolean>();
+            Thread t = Thread.ofPlatform().start(() -> {
+                try (listening) { // a wait for the fake's call ends with the save
+                    LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
+                            withSessions(LinkCookiesTest::bothSignedIn));
+                    saving.complete(false);
+                } catch (InterruptedException stopped) {
+                    saving.complete(true);
+                } catch (IOException | RuntimeException e) {
+                    saving.completeExceptionally(e);
+                }
+            });
+            try (SocketChannel ytDlp = accepted(listening, saving);
+                 BufferedReader said = new BufferedReader(Channels.newReader(ytDlp, StandardCharsets.UTF_8))) {
+                assertEquals("go", said.readLine(), "yt-dlp is running");
+                assertTrue(Files.readString(dir.resolve("Ana/.jar")).contains(LinkCookiesTest.IG_SECRET), "with the session");
+                t.interrupt();
+                assertTrue(saving.get(), "stopped");
             }
-        });
-        assertEquals("go", Files.readString(started).trim(), "yt-dlp is running with the session");
-        t.interrupt();
-        assertTrue(saving.get(), "stopped");
+        }
         noTempLeft();
+    }
+
+    /** The fake yt-dlp's call, or the save's end when it came first. */
+    private static SocketChannel accepted(ServerSocketChannel listening, CompletableFuture<Boolean> saving)
+            throws IOException, InterruptedException, ExecutionException {
+        try {
+            return listening.accept();
+        } catch (ClosedChannelException ended) { // closed by the save's end, before or while it waited
+            throw new AssertionError("the save ended before yt-dlp said it was running: "
+                    + saving.handle((stopped, failed) -> failed == null ? "stopped=" + stopped : failed.toString()).get(), ended);
+        }
     }
 
     @Test

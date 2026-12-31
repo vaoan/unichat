@@ -1,5 +1,6 @@
 package app.unichat.support;
 
+import app.unichat.OwnerOnly;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class SafeFileTest {
     @TempDir Path dir;
 
-    private boolean posix() { return dir.getFileSystem().supportedFileAttributeViews().contains("posix"); }
+    private boolean posix() { return OwnerOnly.posix(dir); }
 
     @Test
     void createsAndReplaces() throws Exception {
@@ -33,12 +34,12 @@ class SafeFileTest {
         assertFalse(Files.exists(dir.resolve("a.json.tmp")));
     }
 
+    /** On every system, as {@code OwnerOnly} says it there (Windows: nobody beyond its folder's). */
     @Test
     void secretsAreOnlyTheOwners() throws Exception {
-        assumeTrue(posix());
         Path f = dir.resolve("secrets.properties");
         SafeFile.replace(f, new byte[]{1}, true);
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(f)));
+        OwnerOnly.file(f);
     }
 
     @Test

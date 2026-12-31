@@ -45,16 +45,7 @@ class LinkVideoTest {
     @Test
     void aReelIsPlayedWithInstagramsSessionAndItsFileIsGoneAfter(@TempDir Path work) throws Exception {
         Path jar = Files.createDirectories(work.resolve("seen"));
-        instatray.core.Tools tools = FakeYtDlp.running(work, jar, FakeYtDlp.KEEPS_THE_JAR + """
-                p=""
-                for a in "$@"; do
-                  if [ "$p" = "-o" ]; then case "$a" in */*) out="$(dirname "$a")/reel [reel].mp4";; esac; fi
-                  p="$a"
-                done
-                printf video > "$out"
-                echo "[download] Destination: $out"
-                echo "$out"
-                """);
+        instatray.core.Tools tools = FakeYtDlp.running(work, jar, FakeYtDlp.KEEPS_THE_JAR, "save-by-o reel [reel].mp4");
         LinkCookies.Sources from = FakeYtDlp.sources(work, LinkCookiesTest::bothSignedIn);
         Path video = LinkVideo.fetch(REEL, cache, LinkVideo.saving(() -> tools, from));
         assertEquals("video", Files.readString(video));
