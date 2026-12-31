@@ -128,8 +128,8 @@ class FavouriteCopyArrivedUiTest {
 
             copy.set(png); // the cloud brought their copies
             svc.copiesArrived(java.util.Set.of("one.png", "two.png"));
-            FxWait.until("drawn from the copies, or failed again", () -> FxWait.fx(() -> drawn(pane) || failed(pane)));
-            assertTrue(FxWait.fx(() -> drawn(pane)), "both drawn from their copies");
+            // the tiles still show their failure until the news of the copies reaches them: wait for the drawing itself
+            FxWait.until("both drawn from their copies", () -> FxWait.fx(() -> drawn(pane)));
         } finally {
             FxWait.onFx(() -> pane.getScene().getWindow().hide());
         }
@@ -168,8 +168,7 @@ class FavouriteCopyArrivedUiTest {
             FxWait.until("the suggestion fails: its address is another computer's", () -> FxWait.fx(() -> failed(row)));
             copy.set(png);
             svc.copiesArrived(java.util.Set.of("one.png"));
-            FxWait.until("drawn from the copy, or failed again", () -> FxWait.fx(() -> drawnOne(row) || failed(row)));
-            assertTrue(FxWait.fx(() -> drawnOne(row)), "drawn from its copy");
+            FxWait.until("drawn from its copy", () -> FxWait.fx(() -> drawnOne(row)));
         } finally {
             FxWait.onFx(() -> row.getScene().getWindow().hide());
         }

@@ -138,8 +138,8 @@ class StickerGridPressUiTest {
         Node rebuild = FxWait.fx(() -> Present.of(grid).lookupAll(".button").stream().filter(n -> name.equals(n.getAccessibleText())).findFirst().orElseThrow());
         Person.reachable(rebuild);
         p().press(rebuild);
-        FxWait.until("the core says how it went", () -> !toasts.isEmpty());
-        assertEquals(List.of("1 favorito actualizado"), toasts);
+        FxWait.until("the core says how it went", () -> toasts.size() == 2);
+        assertEquals(List.of("Actualizando tus favoritos desde sus sets…", "1 favorito actualizado"), toasts, "what it does, then how it went");
         assertEquals(List.of(fresh.url()), Present.of(library).favorites(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList());
     }
 }
