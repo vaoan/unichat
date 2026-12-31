@@ -67,6 +67,7 @@ class LessonsTest {
             Map.entry("web-every-chat", new String[] {"src/main/resources/app/unichat/wire/web/x.js", "      const chats = await chat_chats();"}),
             Map.entry("web-status-per-line", new String[] {"src/main/resources/app/unichat/wire/web/views/x.js", "  html`<li class=\"task\" role=\"status\">`"}), // lesson-ok: web-status-per-line
             Map.entry("ui-protection-start", new String[] {"src/main/java/app/unichat/ui/X.java", "        Core.protection().start(in, out, level);"}), // lesson-ok: ui-protection-start
+            Map.entry("ui-draws-from-the-held-look", new String[] {"src/main/java/app/unichat/ui/chats/X.java", "        boolean compact = Core.preferences().compactList();"}), // lesson-ok: ui-draws-from-the-held-look
             Map.entry("ui-upload-queue", new String[] {"src/main/java/app/unichat/ui/X.java", "        UploadQueue.of(svc).addAll(uploads);"}), // lesson-ok: ui-upload-queue
             Map.entry("ui-service-class", new String[] {"src/main/java/app/unichat/ui/X.java", "        if (svc instanceof MockChatService) return;"}), // lesson-ok: ui-service-class
             Map.entry("ui-trusts-computers", new String[] {"src/main/java/app/unichat/ui/X.java", "        var names = cloud.computers();"}),

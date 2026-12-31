@@ -127,9 +127,27 @@ final class MessageMenus {
     Hover hover(Chat c, Message m) {
         List<String> quick = quick(c);
         boolean more = c.features().anyReaction();
-        // A deleted message has only its menu left, with what it said.
-        boolean react = !m.deleted() && (!quick.isEmpty() || more);
-        return new Hover(react, react ? quick : List.of(), react && more, allowed(c, m).contains(MessageActions.Action.REPLY));
+        boolean react = reacts(m, quick, more);
+        return new Hover(react, react ? quick : List.of(), react && more, replies(c, m));
+    }
+
+    /**
+     * The buttons over each message of {@code c}, as its row carries them (the quick reactions are asked when the button
+     * is pressed: {@link #hover}); the library read once for the lot.
+     */
+    java.util.function.Function<Message, app.unichat.api.Timeline.HoverBar> hoverBars(Chat c) {
+        List<String> quick = quick(c);
+        boolean more = c.features().anyReaction();
+        return m -> new app.unichat.api.Timeline.HoverBar(reacts(m, quick, more), replies(c, m));
+    }
+
+    /** A deleted message has only its menu left, with what it said. */
+    private static boolean reacts(Message m, List<String> quick, boolean more) {
+        return !m.deleted() && (!quick.isEmpty() || more);
+    }
+
+    private boolean replies(Chat c, Message m) {
+        return allowed(c, m).contains(MessageActions.Action.REPLY);
     }
 
     /** {@code m}'s menu in {@code c}: the ways to it, what it allows in order, the reactions, then deleting, set apart. */

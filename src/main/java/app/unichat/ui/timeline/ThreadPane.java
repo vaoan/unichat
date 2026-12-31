@@ -68,6 +68,8 @@ public final class ThreadPane extends BorderPane {
     private final VBox emptyState;
     private final BorderPane content = new BorderPane();
     private @Nullable Chat chat;
+    /** Each ask for the open chat's header, counted: only the latest's answer is drawn. */
+    private long headerAsks;
     /** This window's open chat in the core: menus, pins and older history as it draws them. */
     private final app.unichat.api.Timeline timeline;
     private final PinnedBar pinnedBar;
@@ -107,7 +109,7 @@ public final class ThreadPane extends BorderPane {
         composer = new Composer(svc, toast, place);
         composer.setBeforeRecording(audio::pause);
         app.unichat.api.Picks picks = composer.picks(); // the core's library, every window's
-        media = new MessageMedia(svc, timeline, openLink, toast, picks::seen, this::getScene, audio);
+        media = new MessageMedia(svc, timeline, openLink, toast, this::getScene, audio);
         messageActions = new MessageActionsUi(svc, timeline, toast, composer, media, () -> chat, picks, this::getScene, this::jumpTo);
         // The header's buttons show only with a chat open; each does the core's action of the chat's panel (its menu's).
         favButton = Icons.iconButton(Icons.STAR, I18n.t("thread.favorite"), () -> round(app.unichat.api.ChatList.FAVORITE_ROUND));
@@ -140,7 +142,7 @@ public final class ThreadPane extends BorderPane {
         scroll = new TimelineScroll(list, rows, this, () -> chat != null, this::loadOlder);
         headerButtons = headerButtons();
         header = titleRow.row(headerButtons, toggleInfo, id -> onShowServer.accept(id)); // NOPMD: LambdaCanBeMethodReference, the field is set later (setOnShowServer)
-        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, this::jumpToId);
+        messageRows = new MessageRowView(svc, media, messageActions, openLink, () -> chat, this::member, this::jumpToId, transcripts);
         redrawOnTranscriptProgress();
         StackPane.setAlignment(scroll.indicator(), Pos.BOTTOM_RIGHT);
         StackPane timelineArea = new StackPane(list, scroll.indicator());
@@ -234,9 +236,12 @@ public final class ThreadPane extends BorderPane {
      */
     private final FxCoalescer transcriptRedraw = new FxCoalescer(list::refresh);
     private final Runnable onTranscript = transcriptRedraw::request;
+    /** The voice notes' transcripts as the core last said them: rows draw them from here, never asking the core. */
+    private final HeldTranscripts transcripts = new HeldTranscripts(Core.transcription(), onTranscript);
+    private final Runnable onTranscriptMoved = transcripts::changed;
 
     private void redrawOnTranscriptProgress() {
-        Core.transcription().addListener(onTranscript);
+        Core.transcription().addListener(onTranscriptMoved);
     }
 
     /** Stops listening to what outlives this pane (the transcripts are the app's): the window is being rebuilt. */
@@ -244,7 +249,7 @@ public final class ThreadPane extends BorderPane {
         composer.keepDraft(); // the next window's box finds it
         composer.dispose(); // its typing timer goes with it
         keepWhereRead();
-        Core.transcription().removeListener(onTranscript);
+        Core.transcription().removeListener(onTranscriptMoved);
         messageFixer.removeListener(onTranscript);
         app.unichat.ui.LetGo.quietly("The box's writing", () -> writing.onChanged(null)); // the core's queue outlives this window
         app.unichat.ui.LetGo.quietly("The open chat", () -> timeline.onChanged(null));
@@ -349,7 +354,7 @@ public final class ThreadPane extends BorderPane {
     Node captureHeader(Chat c) {
         Avatar avatar = new Avatar(34);
         avatar.set(c.title(), c.id(), c.avatarUrl(), svc);
-        avatar.setNetwork(c.network(), Core.preferences().showNetworkBadges());
+        avatar.setNetwork(c.network(), app.unichat.ui.Theme.networkBadges()); // the core's look, held
         Label title = new Label(c.title());
         title.getStyleClass().add("thread-title");
         app.unichat.api.Timeline.Header said = timeline.header(c.id());
@@ -457,7 +462,8 @@ public final class ThreadPane extends BorderPane {
         composer.setChat(c == null ? null : c.id());
         sendQueueView.refresh(); // the new chat's own queue
         if (c == null) return;
-        refreshHeader();
+        headerAsks++; // an answer about the chat open before, or this one older, isn't drawn
+        showHeader(c); // as the core just gave it
         rebuild(true);
         String left = place.openedAt(c.id()); // where the person left it on another computer, once
         if (!left.isEmpty()) scroll.showAtTop(left);
@@ -470,13 +476,33 @@ public final class ThreadPane extends BorderPane {
     public void setOnShowStickerSet(Consumer<String> c) { messageActions.setOnShowStickerSet(c); }
 
 
+    /**
+     * The header drawn again with the core's chat as it is now (a window in another process holds a copy, which a change
+     * never reaches), asked off the UI thread: a session's change is drawn when the core answers, never waited for.
+     */
     public void refreshHeader() {
+        refreshHeader(() -> { });
+    }
+
+    /**
+     * The same, {@code then} run once it's drawn (the chat still there): asked off the UI thread, only the latest ask's
+     * answer drawn (answers come in any order, and an older one put back a typing or a star since gone). A chat gone
+     * meanwhile is left to the core's place ({@code service/OpenChatGone}).
+     */
+    public void refreshHeader(Runnable then) {
         Chat held = chat;
         if (held == null) return;
-        // The core's chat as it is now: a window in another process holds a copy, which a change never reaches.
-        Chat now = svc.chat(held.id());
-        Chat c = now != null ? now : held;
-        chat = c;
+        long ask = ++headerAsks;
+        app.unichat.ui.FxAsk.then(() -> java.util.Optional.ofNullable(svc.chat(held.id())), now -> {
+            Chat c = now.orElse(null);
+            if (ask != headerAsks || c == null) return; // asked again, or another chat opened, meanwhile; or gone
+            chat = c;
+            showHeader(c);
+            then.run();
+        }, e -> System.err.println("The open chat wasn't had from the core: " + e));
+    }
+
+    private void showHeader(Chat c) {
         titleRow.show(c);
         Nodes.style(favButton, "active", c.favorite());
         Nodes.style(archiveButton, "active", c.archived());
@@ -592,6 +618,11 @@ public final class ThreadPane extends BorderPane {
         @Override
         protected void updateItem(app.unichat.api.Timeline.Row row, boolean empty) {
             super.updateItem(row, empty);
+            app.unichat.support.Drawing.run(() -> drawItem(row, empty));
+        }
+
+        /** {@code row} drawn from what the core sent with it: nothing here waits on the core. */
+        private void drawItem(app.unichat.api.Timeline.@Nullable Row row, boolean empty) {
             setText(null);
             if (empty || row == null) {
                 setGraphic(null);
@@ -618,6 +649,10 @@ public final class ThreadPane extends BorderPane {
 
         @Override
         public void showPicked() {
+            app.unichat.support.Drawing.run(this::drawPicked);
+        }
+
+        private void drawPicked() {
             boolean picked = getItem() instanceof app.unichat.api.Timeline.MessageRow mr && selection.picked(mr.message());
             pseudoClassStateChanged(MessageSelection.PICKED, picked);
             showActions(isSelected());

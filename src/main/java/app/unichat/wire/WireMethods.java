@@ -159,6 +159,11 @@ final class WireMethods {
         }
     }
 
+    /** Whether {@code m} only reads ({@link app.unichat.api.Reads}): waited for briefly, asked again on a dead connection. */
+    static boolean reads(Method m) {
+        return m.isAnnotationPresent(app.unichat.api.Reads.class);
+    }
+
     /** The "remove…" that undoes {@code add} ({@code addListener}, {@code removeListener}, same parameters), or null. */
     static @Nullable Method remover(Class<?> type, Method add) {
         if (!add.getName().startsWith("add")) return null;

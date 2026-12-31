@@ -477,7 +477,8 @@
           }, {
             "type" : "null"
           } ]
-        }
+        },
+        "reads" : true
       } ],
       "chats" : [ {
         "params" : [ ],
@@ -487,7 +488,8 @@
           "items" : {
             "$ref" : "#/$defs/Chat"
           }
-        }
+        },
+        "reads" : true
       } ],
       "connectNetwork" : [ {
         "params" : [ {
@@ -889,7 +891,8 @@
           "items" : {
             "$ref" : "#/$defs/Message"
           }
-        }
+        },
+        "reads" : true
       } ],
       "myDisplayName" : [ {
         "params" : [ ],
@@ -1536,7 +1539,8 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/ChatList.Info"
-        }
+        },
+        "reads" : true
       } ],
       "menu" : [ {
         "params" : [ {
@@ -1590,7 +1594,8 @@
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/ChatList.RailView"
-        }
+        },
+        "reads" : true
       } ],
       "recentPictures" : [ {
         "params" : [ ],
@@ -1600,14 +1605,16 @@
           "items" : {
             "type" : "string"
           }
-        }
+        },
+        "reads" : true
       } ],
       "view" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/ChatList.ChatListView"
-        }
+        },
+        "reads" : true
       } ]
     },
     "commands" : {
@@ -2019,7 +2026,8 @@
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/Appearance.Look"
-        }
+        },
+        "reads" : true
       } ],
       "onChanged" : [ {
         "params" : [ {
@@ -2732,7 +2740,8 @@
         "types" : [ ],
         "result" : {
           "type" : "string"
-        }
+        },
+        "reads" : true
       } ],
       "accountAlias" : [ {
         "params" : [ {
@@ -2759,49 +2768,56 @@
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "backend" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : [ "string", "null" ]
-        }
+        },
+        "reads" : true
       } ],
       "checkUpdates" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "compactList" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "discordArchiveDays" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "discordMediaDays" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "favoritesRebuilt" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "flush" : [ {
         "params" : [ ],
@@ -2815,140 +2831,160 @@
         "types" : [ ],
         "result" : {
           "type" : "number"
-        }
+        },
+        "reads" : true
       } ],
       "forwardSaysWhen" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "forwardSaysWhere" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "forwardSaysWho" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "globalShortcut" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "highContrast" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/Preferences.Mode"
-        }
+        },
+        "reads" : true
       } ],
       "homeserver" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : [ "string", "null" ]
-        }
+        },
+        "reads" : true
       } ],
       "language" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "string"
-        }
+        },
+        "reads" : true
       } ],
       "linkPreviews" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "localServer" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "logRetentionDays" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "mediaCacheMb" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "minimizeToTray" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "notificationPreview" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "notificationSound" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "notificationsEnabled" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "notifyArchived" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "readReceipts" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/Preferences.ReadReceipts"
-        }
+        },
+        "reads" : true
       } ],
       "readableFont" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "reduceMotion" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/Preferences.Mode"
-        }
+        },
+        "reads" : true
       } ],
       "removeListener" : [ {
         "params" : [ {
@@ -2965,14 +3001,16 @@
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "sendTypingNotifications" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "setAccent" : [ {
         "params" : [ {
@@ -3372,77 +3410,88 @@
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "showNetworkBadges" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "speakMessages" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "stickerCacheCount" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "stickerCacheMb" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "integer"
-        }
+        },
+        "reads" : true
       } ],
       "strongFocus" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "sttCommand" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "string"
-        }
+        },
+        "reads" : true
       } ],
       "sttLanguage" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "string"
-        }
+        },
+        "reads" : true
       } ],
       "suggestStickers" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ],
       "theme" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "$ref" : "#/$defs/Preferences.Theme"
-        }
+        },
+        "reads" : true
       } ],
       "wideSpacing" : [ {
         "params" : [ ],
         "types" : [ ],
         "result" : {
           "type" : "boolean"
-        }
+        },
+        "reads" : true
       } ]
     },
     "saving" : {
@@ -3984,7 +4033,8 @@
           "items" : {
             "type" : "string"
           }
-        }
+        },
+        "reads" : true
       } ],
       "goToPin" : [ {
         "params" : [ {
@@ -4009,7 +4059,8 @@
           }, {
             "type" : "null"
           } ]
-        }
+        },
+        "reads" : true
       } ],
       "hover" : [ {
         "params" : [ {
@@ -4022,7 +4073,8 @@
         "types" : [ "java.lang.String", "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.Hover"
-        }
+        },
+        "reads" : true
       } ],
       "loadOlder" : [ {
         "params" : [ {
@@ -4052,7 +4104,8 @@
           "items" : {
             "$ref" : "#/$defs/Timeline.MessageItem"
           }
-        }
+        },
+        "reads" : true
       } ],
       "offers" : [ {
         "params" : [ {
@@ -4069,7 +4122,8 @@
             "$ref" : "#/$defs/Timeline.Act"
           },
           "uniqueItems" : true
-        }
+        },
+        "reads" : true
       } ],
       "older" : [ {
         "params" : [ {
@@ -4079,7 +4133,8 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.OlderView"
-        }
+        },
+        "reads" : true
       } ],
       "onChanged" : [ {
         "params" : [ {
@@ -4129,7 +4184,8 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.Picking"
-        }
+        },
+        "reads" : true
       } ],
       "pins" : [ {
         "params" : [ {
@@ -4176,7 +4232,8 @@
           "items" : {
             "$ref" : "#/$defs/Timeline.Pill"
           }
-        }
+        },
+        "reads" : true
       } ],
       "removePickEnd" : [ {
         "params" : [ {
@@ -4202,7 +4259,8 @@
           "items" : {
             "$ref" : "#/$defs/Timeline.Row"
           }
-        }
+        },
+        "reads" : true
       } ],
       "rowsOf" : [ {
         "params" : [ {
@@ -4221,7 +4279,8 @@
           "items" : {
             "$ref" : "#/$defs/Timeline.Row"
           }
-        }
+        },
+        "reads" : true
       } ],
       "shared" : [ {
         "params" : [ {
@@ -4231,7 +4290,8 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "$ref" : "#/$defs/Timeline.SharedView"
-        }
+        },
+        "reads" : true
       } ],
       "startPicking" : [ {
         "params" : [ {
@@ -7375,9 +7435,12 @@
         },
         "notChosenA11y" : {
           "type" : "string"
+        },
+        "picture" : {
+          "$ref" : "#/$defs/ChatList.Picture"
         }
       },
-      "required" : [ "chatId", "title", "network", "chosenA11y", "notChosenA11y" ]
+      "required" : [ "chatId", "title", "network", "chosenA11y", "notChosenA11y", "picture" ]
     },
     "Gif" : {
       "x-java" : "app.unichat.model.Gif",
@@ -9908,6 +9971,23 @@
       },
       "required" : [ "react", "quick", "more", "reply" ]
     },
+    "Timeline.HoverBar" : {
+      "x-java" : "app.unichat.api.Timeline$HoverBar",
+      "type" : "object",
+      "additionalProperties" : false,
+      "properties" : {
+        "@type" : {
+          "const" : "app.unichat.api.Timeline$HoverBar"
+        },
+        "react" : {
+          "type" : "boolean"
+        },
+        "reply" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "react", "reply" ]
+    },
     "Timeline.KeptHeaderRow" : {
       "x-java" : "app.unichat.api.Timeline$KeptHeaderRow",
       "type" : "object",
@@ -10007,9 +10087,18 @@
           "items" : {
             "type" : "string"
           }
+        },
+        "hover" : {
+          "$ref" : "#/$defs/Timeline.HoverBar"
+        },
+        "reactions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/Timeline.Pill"
+          }
         }
       },
-      "required" : [ "showSender", "senderColor", "avatarColumn", "avatar", "edited", "time", "buttons" ]
+      "required" : [ "showSender", "senderColor", "avatarColumn", "avatar", "edited", "time", "buttons", "hover", "reactions" ]
     },
     "Timeline.MessageItem" : {
       "x-java" : "app.unichat.api.Timeline$MessageItem",
@@ -11229,7 +11318,15 @@
       "title" : "text",
       "network" : "text",
       "chosenA11y" : "text",
-      "notChosenA11y" : "text"
+      "notChosenA11y" : "text",
+      "picture" : {
+        "@type" : "app.unichat.api.ChatList$Picture",
+        "initials" : "text",
+        "color" : "text",
+        "url" : null,
+        "network" : null,
+        "networkBadge" : null
+      }
     },
     "Gif" : {
       "@type" : "app.unichat.model.Gif",
@@ -12003,6 +12100,11 @@
       "more" : false,
       "reply" : false
     },
+    "Timeline.HoverBar" : {
+      "@type" : "app.unichat.api.Timeline$HoverBar",
+      "react" : false,
+      "reply" : false
+    },
     "Timeline.KeptHeaderRow" : {
       "@type" : "app.unichat.api.Timeline$KeptHeaderRow",
       "count" : 0,
@@ -12031,7 +12133,13 @@
       "reply" : null,
       "edited" : "text",
       "time" : "text",
-      "buttons" : [ ]
+      "buttons" : [ ],
+      "hover" : {
+        "@type" : "app.unichat.api.Timeline$HoverBar",
+        "react" : false,
+        "reply" : false
+      },
+      "reactions" : [ ]
     },
     "Timeline.MessageItem" : {
       "@type" : "app.unichat.api.Timeline$MessageItem",
@@ -12096,7 +12204,13 @@
         "reply" : null,
         "edited" : "text",
         "time" : "text",
-        "buttons" : [ ]
+        "buttons" : [ ],
+        "hover" : {
+          "@type" : "app.unichat.api.Timeline$HoverBar",
+          "react" : false,
+          "reply" : false
+        },
+        "reactions" : [ ]
       }
     },
     "Timeline.OlderView" : {

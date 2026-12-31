@@ -211,6 +211,7 @@ final class ContractSchemas {
             types.add(m.getParameterTypes()[i].getName());
         }
         out.set("result", of(m.getAnnotatedReturnType()));
+        if (WireMethods.reads(m)) out.put("reads", true); // asking changes nothing: a window may wait less, and ask again
         return out;
     }
 }

@@ -72,9 +72,11 @@ final class WindowForwards implements Forwards {
     @Override
     public List<Target> targets(String query) {
         List<Target> out = new ArrayList<>();
+        boolean badges = Core.preferences().showNetworkBadges();
         for (Chat c : ChatFilter.writable(svc.chats(), query, false)) {
             String net = c.network().displayName();
-            out.add(new Target(c.id(), c.title(), net, I18n.t("forward.chatChosen", c.title(), net), I18n.t("forward.chatNotChosen", c.title(), net)));
+            out.add(new Target(c.id(), c.title(), net, I18n.t("forward.chatChosen", c.title(), net), I18n.t("forward.chatNotChosen", c.title(), net),
+                    app.unichat.api.ChatList.Picture.of(c.title(), c.id(), c.avatarUrl(), c.network(), badges)));
         }
         return List.copyOf(out);
     }

@@ -58,6 +58,7 @@ keys.removeChangeListener
 linkVideos.of
 loadOlder.load
 loadOlder.view
+look.look
 look.onChanged
 messageBox.attach
 messageBox.cancelMode
@@ -96,7 +97,6 @@ picks.onChanged
 picks.openSet
 picks.rebuildFavorites
 picks.searchGifs
-picks.seen
 picks.sendGif
 picks.sendSticker
 picks.stickerTab
@@ -152,7 +152,6 @@ timeline.pickMessage
 timeline.picking
 timeline.pins
 timeline.react
-timeline.reactions
 timeline.removePickEnd
 timeline.rows
 timeline.rowsOf

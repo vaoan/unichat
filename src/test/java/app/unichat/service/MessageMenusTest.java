@@ -5,6 +5,7 @@ import app.unichat.api.Timeline.Act;
 import app.unichat.api.Timeline.Asking;
 import app.unichat.api.Timeline.MessageItem;
 import app.unichat.model.Chat;
+import app.unichat.model.MediaLibrary;
 import app.unichat.model.Message;
 import app.unichat.model.MessageType;
 import app.unichat.model.Network;
@@ -172,7 +173,7 @@ class MessageMenusTest {
         assertEquals(I18n.t("message.addFavorite"), label(notYet, Act.FAVORITE));
         MessageItem set = notYet.stream().filter(i -> i.act() == Act.SHOW_SET).findFirst().orElseThrow();
         assertEquals("https://t.me/addstickers/cats", set.value());
-        assertTrue(views.composing().picks("w").toggleFavorite(app.unichat.model.MediaLibrary.of(s)), "made a favourite in the core's library");
+        assertTrue(views.composing().picks("w").toggleFavorite(MediaLibrary.of(s)), "made a favourite in the core's library");
         assertEquals(I18n.t("message.removeFavorite"), label(timeline.menu("!c", "$1", Asking.NONE), Act.FAVORITE),
                 "the core's library says it's one: the window passes nothing");
     }
@@ -198,6 +199,70 @@ class MessageMenusTest {
         assertTrue(h.react() && h.reply() && h.more());
         assertEquals(SIX, h.quick());
         assertEquals(Set.of(Act.REPLY, Act.COPY, Act.FORWARD, Act.PIN, Act.CAPTURE), timeline.offers("!c", "$1"));
+    }
+
+    /**
+     * A row brings its hover bar and its pills: a window drew them asking the core for each row, and a slow core froze
+     * it there (2026-12-30). What a row carries is what the core would answer for it.
+     */
+    @Test
+    void eachRowCarriesItsHoverBarAndPills() {
+        Message theirs = text("$1", false, "hola");
+        theirs.addReaction("👍", "@ana");
+        Message gone = text("$2", false, "");
+        gone.setDeleted(true);
+        svc.say("!c", theirs, gone);
+        java.util.Map<String, Timeline.Look> looks = new java.util.HashMap<>();
+        for (Timeline.Row r : timeline.rows("!c")) if (r instanceof Timeline.MessageRow mr) looks.put(mr.message().id(), mr.look());
+        Timeline.Hover h = timeline.hover("!c", "$1");
+        Timeline.Look one = app.unichat.Present.of(looks.get("$1"));
+        Timeline.Look two = app.unichat.Present.of(looks.get("$2"));
+        assertEquals(new Timeline.HoverBar(h.react(), h.reply()), one.hover(), "the hover's buttons, as asked on their own");
+        assertEquals(timeline.reactions("!c", "$1"), one.reactions(), "its pills, as asked on their own");
+        assertEquals(1, one.reactions().size());
+        assertFalse(two.hover().react(), "a deleted one can't be reacted to");
+        assertEquals(List.of(), two.reactions());
+    }
+
+    /**
+     * A sticker a window is given rows of is seen, kept among the recents by the core building them: the window told
+     * it from drawing each row, a call to the core that waited there (2026-12-30). A link's GIF, on the web, isn't kept,
+     * and each message is seen once: the library's change redraws the rows, and seeing it at each build never ended.
+     */
+    @Test
+    void theStickersOfTheRowsGivenAreKeptAmongTheRecentsEachOnce() throws Exception {
+        Message sticker = text("$s", false, "");
+        sticker.setType(MessageType.STICKER);
+        sticker.setMediaUrl("mxc://s/sticker");
+        Message web = text("$g", false, "");
+        web.setType(MessageType.STICKER);
+        web.setMediaUrl("https://example.org/gif.gif");
+        svc.say("!c", sticker, web);
+        app.unichat.api.Picks picks = views.composing().picks("w");
+        assertEquals(List.of(), picks.recents(MediaLibrary.Kind.STICKER), "nothing seen yet");
+        var _ = timeline.rows("!c");
+        assertEquals(List.of("mxc://s/sticker"), picks.recents(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList());
+        picks.act(MediaLibrary.of(sticker), app.unichat.api.Picks.Act.REMOVE_RECENT).get(); // the person took it out of the recents
+        var _ = timeline.rowsOf("!c", List.of("$s"));
+        var _ = timeline.rows("!c");
+        assertEquals(List.of(), picks.recents(MediaLibrary.Kind.STICKER), "each message seen once: a build never puts it back");
+    }
+
+    @Test
+    void aChatWithMoreStickersThanAnyBoundSeesItsFirstOnesOnceToo() {
+        Message[] many = new Message[4200];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = text("$" + i, false, "");
+            many[i].setType(MessageType.STICKER);
+            many[i].setMediaUrl("mxc://s/sticker-" + i);
+        }
+        svc.say("!c", many);
+        app.unichat.api.Picks picks = views.composing().picks("w");
+        var _ = timeline.rows("!c");
+        var _ = timeline.rows("!c"); // built again: the library's change redraws the rows
+        List<String> recents = picks.recents(MediaLibrary.Kind.STICKER).stream().map(MediaLibrary.Item::url).toList();
+        assertFalse(recents.contains("mxc://s/sticker-0"), "the chat's first sticker seen once, not again at each build: " + recents);
+        assertEquals("mxc://s/sticker-4199", recents.getFirst(), "the latest seen first");
     }
 
     @Test

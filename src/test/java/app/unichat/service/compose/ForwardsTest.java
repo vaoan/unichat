@@ -89,6 +89,23 @@ class ForwardsTest {
                 forwards.preview(from.id(), texts, List.of("who")));
     }
 
+    /** Each chat to send to brings its picture, its badge as the preference says: drawing the forward's list asks the core nothing. */
+    @Test
+    void eachChatComesWithItsPicture() {
+        app.unichat.api.Preferences before = app.unichat.api.Core.preferences();
+        app.unichat.api.MemoryPreferences p = new app.unichat.api.MemoryPreferences();
+        app.unichat.api.Core.use(p);
+        try {
+            Forwards.Target t = forwards.targets("").getFirst();
+            Chat c = app.unichat.Present.of(svc.chat(t.chatId()));
+            assertEquals(app.unichat.api.ChatList.Picture.of(c.title(), c.id(), c.avatarUrl(), c.network(), true), t.picture());
+            p.setShowNetworkBadges(false);
+            assertNull(forwards.targets("").getFirst().picture().network(), "no badge once they're off");
+        } finally {
+            app.unichat.api.Core.use(before);
+        }
+    }
+
     @Test
     void theChatsAreTheWritableOnesTheSearchFinds() {
         List<Forwards.Target> all = forwards.targets("");

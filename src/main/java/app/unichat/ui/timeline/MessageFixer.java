@@ -2,6 +2,7 @@ package app.unichat.ui.timeline;
 
 import app.unichat.api.Writing;
 import app.unichat.model.Message;
+import app.unichat.ui.FxAsk;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
@@ -23,15 +25,26 @@ final class MessageFixer {
     /** The chat the ids below are of, and the ids. */
     private volatile @Nullable String shownFor;
     private volatile Set<String> fixing = Set.of();
+    /** The chat last asked about off the UI thread, and that ask's number: only the latest's answer is kept. */
+    private volatile @Nullable String askedFor;
+    private final AtomicLong asks = new AtomicLong();
 
     MessageFixer(Writing writing, Supplier<@Nullable String> chatId) {
         this.writing = writing;
         this.chatId = chatId;
     }
 
-    /** Whether message {@code messageId} of the open chat is being corrected now. */
+    /**
+     * Whether message {@code messageId} of the open chat is being corrected now, as last heard: a chat not heard of yet
+     * is asked off the UI thread, and its rows told when it answers (asking here, while each row is drawn, waited on the
+     * core, 2026-12-30).
+     */
     boolean fixing(String messageId) {
-        if (!Objects.equals(shownFor, chatId.get())) heard();
+        String chat = chatId.get();
+        if (!Objects.equals(shownFor, chat)) {
+            if (!Objects.equals(askedFor, chat)) ask(chat);
+            return false;
+        }
         return fixing.contains(messageId);
     }
 
@@ -45,15 +58,29 @@ final class MessageFixer {
 
     void removeListener(Runnable r) { listeners.remove(r); }
 
-    /** The core said what it corrects changed (any thread): asked again, and the rows told. */
+    /** The core said what it corrects changed (any thread, never the UI's): asked again, and the rows told. */
     void changed() {
-        heard();
-        for (Runnable r : listeners) r.run();
+        String chat = chatId.get();
+        long n = asks.incrementAndGet();
+        askedFor = chat;
+        Set<String> ids = Set.copyOf(writing.view(chat).fixing());
+        heard(n, chat, ids);
     }
 
-    private void heard() {
-        String chat = chatId.get();
-        fixing = Set.copyOf(writing.view(chat).fixing());
-        shownFor = chat;
+    private void ask(@Nullable String chat) {
+        long n = asks.incrementAndGet();
+        askedFor = chat;
+        FxAsk.then(() -> Set.copyOf(writing.view(chat).fixing()), ids -> heard(n, chat, ids),
+                e -> System.err.println("What the AI corrects wasn't had from the core: " + e)); // asked again when it tells
+    }
+
+    /** Ask {@code n}'s answer: kept, and the rows told, while it's the latest. */
+    private void heard(long n, @Nullable String chat, Set<String> ids) {
+        synchronized (this) {
+            if (n != asks.get()) return;
+            fixing = ids;
+            shownFor = chat;
+        }
+        for (Runnable r : listeners) r.run();
     }
 }
