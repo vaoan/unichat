@@ -16,17 +16,14 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -278,14 +275,17 @@ public final class EmojiGrid extends javafx.scene.layout.VBox {
             });
             // The core's keys to choose (Enter, Space): a button alone fires on Space only. A filter, before the button
             // arms on Space; a key held down repeats its press, and picks once, at the first, until it's let go.
-            Set<KeyCode> held = new HashSet<>();
+            boolean[] held = {false};
             b.addEventFilter(KeyEvent.KEY_PRESSED, ev -> {
                 if (Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE)) != KeyAction.CHOOSE) return;
                 ev.consume();
-                if (held.add(ev.getCode())) b.fire();
+                if (!held[0]) b.fire();
+                held[0] = true;
             });
-            b.addEventFilter(KeyEvent.KEY_RELEASED, ev -> held.remove(ev.getCode()));
-            b.focusedProperty().addListener((o, was, is) -> held.clear()); // let go elsewhere (the panel closed on the pick)
+            b.addEventFilter(KeyEvent.KEY_RELEASED, ev -> {
+                if (Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE)) == KeyAction.CHOOSE) held[0] = false;
+            });
+            b.focusedProperty().addListener((o, was, is) -> held[0] = false); // let go elsewhere (the panel closed on the pick)
             b.setOnKeyPressed(ev -> {
                 KeyAction a = Shortcuts.action(ev, KeyState.of(KeyState.Zone.CHOICE));
                 if (move(getIndex(), col, a)) ev.consume();
