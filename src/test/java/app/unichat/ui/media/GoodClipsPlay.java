@@ -46,6 +46,29 @@ import java.util.stream.Stream;
     final class Tries implements TestTemplateInvocationContextProvider, BeforeTestExecutionCallback,
             AfterTestExecutionCallback, TestExecutionExceptionHandler {
         private static final ExtensionContext.Namespace NS = ExtensionContext.Namespace.create(Tries.class);
+        /** Whether the test itself is making a player end early now ({@link #forced}): not the platform's failure. FX thread. */
+        private static volatile boolean forcing;
+
+        /** Failures the test itself brings about in this run ({@link #expect}): not the platform's. */
+        private static final java.util.Set<String> EXPECTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+        /** The test makes a player fail with {@code why} in this run (a stall it causes, say): not the platform's failure. */
+        static void expect(String why) {
+            EXPECTED.add(why);
+        }
+
+        /**
+         * Runs {@code end} (a player's end or loop handler the test calls to make it end early), which isn't the
+         * platform failing a clip. FX thread.
+         */
+        static void forced(Runnable end) {
+            forcing = true;
+            try {
+                end.run();
+            } finally {
+                forcing = false;
+            }
+        }
 
         @Override public boolean supportsTestTemplate(ExtensionContext context) {
             return context.getTestMethod().map(m -> m.isAnnotationPresent(GoodClipsPlay.class)).orElse(false);
@@ -67,7 +90,10 @@ import java.util.stream.Stream;
             template.put("spoiled", false);
             template.put("run", template.getOrDefault("run", Integer.class, 0) + 1);
             context.getStore(NS).put("why", why);
-            MediaPlayers.whenFailing(w -> why.compareAndSet(null, w));
+            EXPECTED.clear();
+            MediaPlayers.whenFailing(w -> {
+                if (!forcing && !EXPECTED.contains(w)) why.compareAndSet(null, w);
+            });
             FxWait.spoiledBy(() -> {
                 String w = why.get();
                 return w == null ? null : new PlatformFailed(w);

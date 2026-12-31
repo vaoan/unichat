@@ -25,9 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,23 +72,13 @@ class MovingPictureUiTest {
     void letGo() throws Exception {
         MediaLog.sendTo(System.err::println);
         MediaPlayers.beforeDisposing(p -> { });
+        PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
         OwnPlayers.letGo(dir);
     }
 
     /** A JCodec MP4 of {@code frames} at 25 a second: what WhatsApp's and Telegram's GIFs are (H.264). */
     private Path mp4(String name, int frames) throws IOException {
-        Path f = dir.resolve(name);
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
-        for (int i = 0; i < frames; i++) {
-            BufferedImage img = new BufferedImage(160, 120, BufferedImage.TYPE_3BYTE_BGR);
-            Graphics2D g = img.createGraphics();
-            g.setColor(new Color(i * 5 % 256, 80, 160));
-            g.fillRect(0, 0, 160, 120);
-            g.dispose();
-            enc.encodeImage(img);
-        }
-        enc.finish();
-        return f;
+        return TestClips.mp4(dir.resolve(name), 160, 120, frames);
     }
 
     /** A GIF as WhatsApp and Telegram send it: a silent H.264 MP4, made by ffmpeg (skipped without one). */
@@ -236,9 +223,13 @@ class MovingPictureUiTest {
         }
     }
 
+    /** Fresh players a moment apart, then a copy ffmpeg makes (which fails here), then the file, each failure logged. */
     @Test
-    void aClipWhosePlayerFailsGetsOneMoreThenItsFileAndBothAreLogged() throws Exception {
+    void aClipWhosePlayerFailsGetsFreshOnesThenACopyThenItsFileAndEachIsLogged() throws Exception {
         Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
+        PlayableCopy.convertingWith((video, installing) -> {
+            throw new IOException("ffmpeg can't read it either");
+        });
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(bad);
         StackPane root = FxWait.fx(StackPane::new);
         Stage stage = window(root);
@@ -250,9 +241,13 @@ class MovingPictureUiTest {
         });
         try {
             FxWait.until("fallback shown", () -> video.getChildren().contains(fallback));
-            assertEquals(2, logged.size(), "a failure each: " + logged);
-            assertTrue(logged.get(0).contains("inline video") && logged.get(0).endsWith("trying a new player"), logged.get(0));
-            assertTrue(logged.get(1).endsWith("file chip"), logged.get(1));
+            assertEquals(PlayerTries.TRIES + 1, logged.size(), "a failure each, and the copy's: " + logged);
+            for (int i = 0; i < PlayerTries.TRIES - 1; i++) {
+                String next = "trying a new player in " + Math.round(PlayerTries.waitAfter(i + 1).toMillis()) + " ms";
+                assertTrue(logged.get(i).contains("inline video") && logged.get(i).endsWith(next), logged.get(i));
+            }
+            assertTrue(logged.get(PlayerTries.TRIES - 1).endsWith("converting it"), logged.toString());
+            assertTrue(logged.getLast().contains("not converted (IOException)") && logged.getLast().endsWith("file chip"), logged.toString());
             for (String line : logged) {
                 assertTrue(line.contains(".mp4") && line.contains(" ms"), line);
                 assertFalse(line.contains(dir.toString()) || line.contains("roto"), "never the file's path or name: " + line);
@@ -262,9 +257,12 @@ class MovingPictureUiTest {
         }
     }
 
-    /** A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still). */
+    /**
+     * A loop that came before half the clip was seen to play (Windows: "end" every 30 ms, the picture still): a fresh
+     * player ({@code PlayerTriesUiTest}: how many, then what).
+     */
     @GoodClipsPlay
-    void aClipThatEndsEarlyGetsANewPlayerOnceThenItsFile() throws Exception {
+    void aClipThatEndsEarlyGetsANewPlayer() throws Exception {
         Path clip = mp4("clip.mp4", 250);
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(clip);
         StackPane root = FxWait.fx(StackPane::new);
@@ -278,13 +276,11 @@ class MovingPictureUiTest {
         try {
             FxWait.until("plays", () -> playing(video, null));
             MediaPlayer first = Present.of(FxWait.fx(video::player));
-            FxWait.onFx(() -> Present.of(first.getOnRepeat()).run());
+            FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnRepeat())));
             FxWait.until("a new player plays", () -> playing(video, first));
-            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player"), logged.toString());
-            MediaPlayer second = Present.of(FxWait.fx(video::player));
-            FxWait.onFx(() -> Present.of(second.getOnRepeat()).run());
-            FxWait.until("its file instead", () -> video.getChildren().contains(fallback));
-            assertTrue(logged.get(1).endsWith("file chip"), logged.toString());
+            assertEquals(1, logged.size(), logged.toString());
+            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player in 150 ms"), logged.toString());
+            assertFalse(FxWait.fx(() -> video.getChildren().contains(fallback)));
         } finally {
             FxWait.onFx(stage::close);
         }
@@ -301,7 +297,7 @@ class MovingPictureUiTest {
                     && p.getStatus() == MediaPlayer.Status.PLAYING);
             MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
             VideoControls firstBar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
-            FxWait.onFx(() -> Present.of(first.getOnEndOfMedia()).run());
+            FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia())));
             FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
                     && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
             assertNotSame(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
@@ -550,14 +546,14 @@ class MovingPictureUiTest {
             VideoControls bar = FxWait.fx(() -> (VideoControls) ((BorderPane) viewer.getScene().getRoot()).getBottom());
             FxWait.onFx(() -> {
                 bar.seekTo(1);
-                Present.of(first.getOnEndOfMedia()).run();
+                GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia()));
             });
             FxWait.until("watch again", () -> viewer.getScene().getRoot().lookup(".video-replay") != null);
             assertEquals(first, FxWait.fx(() -> viewer.getProperties().get(VideoViewer.PLAYER)));
             assertEquals(List.of(), logged);
             FxWait.onFx(() -> {
                 bar.replay(); // watch again: an end now, before half, is early again
-                Present.of(first.getOnEndOfMedia()).run();
+                GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia()));
             });
             FxWait.until("made again", () -> viewer.getProperties().get(VideoViewer.PLAYER) != first);
         } finally {

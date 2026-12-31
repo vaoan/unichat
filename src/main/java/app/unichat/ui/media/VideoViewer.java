@@ -7,7 +7,6 @@ import app.unichat.ui.Theme;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import app.unichat.support.I18n;
-import app.unichat.codec.VideoTranscoder;
 import app.unichat.codec.WebmStickers;
 import javafx.scene.Scene;
 import javafx.scene.image.ImageView;
@@ -32,10 +31,10 @@ import java.util.function.Consumer;
 
 /**
  * Video window: opens at once with a spinner while the file downloads, and plays it with its controls
- * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails or ends far too early
- * gets one more ({@link PlayerTries}); what JavaFX still can't play goes through ffmpeg; failing that, it offers the
- * system's player. A moving picture (a GIF however it came, a video sticker) loops drawn frame by frame, with no video
- * controls and no native player.
+ * ({@link VideoControls}: the keys too). Esc leaves full screen, then closes. A player that fails, ends far too early or
+ * stalls gets fresh ones a moment apart ({@link PlayerTries}); what JavaFX still can't play goes through ffmpeg
+ * ({@link PlayableCopy}); failing that, it offers the system's player. A moving picture (a GIF however it came, a video
+ * sticker) loops drawn frame by frame, with no video controls and no native player.
  */
 final class VideoViewer {
     static final String PLAYER = "video-player";
@@ -169,11 +168,14 @@ final class VideoViewer {
         long mine = generation;
         Consumer<String> failed = why -> {
             if (!stage.isShowing() || mine != generation) return;
-            boolean again = tries.failed(why, mayConvert ? "converting it" : "failure screen");
             release();
-            if (again) playVideo(file, mayConvert, tries);
-            else if (mayConvert) convertAndPlay(file);
-            else fail(I18n.t("video.unsupported"), file);
+            long after = generation;
+            tries.failed(why, mayConvert ? "converting it" : "failure screen", () -> {
+                if (stage.isShowing() && after == generation) playVideo(file, mayConvert, tries);
+            }, () -> {
+                if (mayConvert) convertAndPlay(file);
+                else fail(I18n.t("video.unsupported"), file);
+            });
         };
         MediaPlayer p = MediaPlayers.open(file, failed);
         if (mine != generation) return; // failed at once: tried again or fell back meanwhile
@@ -187,7 +189,7 @@ final class VideoViewer {
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
-        bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
+        bar.onSeek(MediaPlayers.endsEarlyOrStalls(p, failed));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
         MediaPlayers.play(p); // not ready yet: JavaFX plays it at READY
@@ -202,21 +204,9 @@ final class VideoViewer {
         box.setAlignment(Pos.CENTER);
         screen.getChildren().setAll(box);
         ((BorderPane) stage.getScene().getRoot()).setBottom(null);
-        long since = System.nanoTime();
-        WebmStickers.WORKER.execute(() -> {
-            try {
-                Path playable = VideoTranscoder.toPlayable(file, done ->
-                        Platform.runLater(() -> what.setText(I18n.t("video.installingConverter", (int) (done * 100)))));
-                Platform.runLater(() -> {
-                    if (stage.isShowing()) playVideo(playable, false);
-                });
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } catch (IOException e) {
-                MediaLog.failed(WHERE, "not converted (" + e.getClass().getSimpleName() + ")", file, since, "failure screen");
-                fail(I18n.t("video.unsupported"), file);
-            }
-        });
+        PlayableCopy.make(WHERE, file, done -> what.setText(I18n.t("video.installingConverter", (int) (done * 100))), copy -> {
+            if (stage.isShowing()) playVideo(copy, false);
+        }, "failure screen", () -> fail(I18n.t("video.unsupported"), file));
     }
 
     /** Esc leaves full screen, then closes; the rest are the player's ({@link VideoControls#key}). */

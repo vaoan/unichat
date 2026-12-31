@@ -4,11 +4,13 @@ import app.unichat.ui.Showing;
 import app.unichat.ui.Icons;
 import app.unichat.ui.Theme;
 import app.unichat.service.MediaSource;
+import app.unichat.support.I18n;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
@@ -39,6 +41,10 @@ final class InlineVideo extends StackPane {
     private final Runnable coverChanged = this::followVisibility;
     private @Nullable MediaPlayer player;
     private @Nullable PlayerTries tries;
+    /** Whether it plays the copy ffmpeg made ({@link PlayableCopy}): its players failing, the file chip comes. */
+    private boolean copied;
+    /** Shown while the copy is being made. */
+    private final ProgressIndicator converting = new ProgressIndicator();
     private long generation;
 
     /** @param onFailure what to show instead when the video can't play (it replaces the video) */
@@ -50,6 +56,8 @@ final class InlineVideo extends StackPane {
         view.setFitHeight(height);
         view.setPreserveRatio(true);
         getChildren().add(view);
+        converting.setMaxSize(28, 28);
+        converting.setAccessibleText(I18n.t("video.preparing"));
         visibility.setCycleCount(Timeline.INDEFINITE);
         start.setOnFinished(e -> load());
         if (Theme.reduceMotion()) {
@@ -72,6 +80,7 @@ final class InlineVideo extends StackPane {
                 failed();
             } else {
                 tries = new PlayerTries(WHERE, p);
+                copied = false;
                 play(p);
             }
         }));
@@ -87,8 +96,8 @@ final class InlineVideo extends StackPane {
         if (p == null) return;
         p.setMute(true);
         p.setCycleCount(MediaPlayer.INDEFINITE);
-        MediaPlayers.endsEarly(p, () -> {
-            if (mine == generation) didntPlay(file, "ended early");
+        MediaPlayers.endsEarlyOrStalls(p, why -> {
+            if (mine == generation) didntPlay(file, why);
         });
         view.setMediaPlayer(p);
         MediaPlayers.play(p);
@@ -105,17 +114,36 @@ final class InlineVideo extends StackPane {
         else if (!shown && playing) player.pause();
     }
 
-    /** Its player failed: a new one once, then the fallback. */
+    /** Its player failed: fresh ones a moment apart ({@link PlayerTries}), then a copy ffmpeg made, then the fallback. */
     private void didntPlay(Path file, String why) {
         PlayerTries t = tries;
-        boolean again = t != null && t.failed(why, "file chip");
-        if (!again) {
-            failed();
-            return;
-        }
+        if (t == null) return;
+        boolean copy = copied;
         release();
         tries = t;
-        play(file);
+        copied = copy;
+        long mine = generation;
+        t.failed(why, copy ? "file chip" : "converting it", () -> {
+            if (mine == generation && getScene() != null) play(file);
+        }, () -> {
+            if (copy) failed();
+            else convert(file);
+        });
+    }
+
+    /** Its players kept failing: a copy ffmpeg made plays instead, with players of its own ({@link PlayableCopy}). */
+    private void convert(Path file) {
+        long mine = generation;
+        getChildren().add(converting);
+        PlayableCopy.make(WHERE, file, d -> { }, copy -> {
+            if (mine != generation || getScene() == null) return; // released meanwhile
+            getChildren().remove(converting);
+            tries = new PlayerTries(WHERE, copy);
+            copied = true;
+            play(copy);
+        }, "file chip", () -> {
+            if (mine == generation) failed();
+        });
     }
 
     private void failed() {
@@ -126,6 +154,8 @@ final class InlineVideo extends StackPane {
     private void release() {
         generation++;
         tries = null;
+        copied = false;
+        getChildren().remove(converting);
         start.stop();
         visibility.stop();
         AnimatedImage.unwatchCover(coverChanged);

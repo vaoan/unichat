@@ -18,8 +18,6 @@ import org.junit.jupiter.api.io.TempDir;
 import app.unichat.Present;
 import org.jspecify.annotations.Nullable;
 
-import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +52,7 @@ class VideoUiTest {
      */
     @org.junit.jupiter.api.AfterEach
     void everyPlayerLetGo() throws Exception {
+        PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
         OwnPlayers.letGo(dir);
     }
 
@@ -66,18 +65,7 @@ class VideoUiTest {
     }
 
     private Path mp4(int width, int height) throws IOException {
-        Path f = dir.resolve("clip-" + width + "x" + height + ".mp4");
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
-        for (int i = 0; i < 50; i++) {
-            BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
-            Graphics2D g = img.createGraphics();
-            g.setColor(new Color(i * 5, 80, 160));
-            g.fillRect(0, 0, width, height);
-            g.dispose();
-            enc.encodeImage(img);
-        }
-        enc.finish();
-        return f;
+        return TestClips.mp4(dir.resolve("clip-" + width + "x" + height + ".mp4"), width, height, 50);
     }
 
     private static app.unichat.model.MediaLibrary library() throws IOException {
@@ -147,6 +135,9 @@ class VideoUiTest {
     @Test
     void whatCantPlayShowsTheFallbackInstead() throws Exception {
         Path bad = Files.writeString(dir.resolve("roto.mp4"), "esto no es un video");
+        PlayableCopy.convertingWith((video, installing) -> {
+            throw new IOException("ffmpeg can't read it either");
+        });
         MediaSource source = (url, w, h) -> CompletableFuture.completedFuture(bad);
         StackPane root = fx(StackPane::new);
         Stage stage = window(root);

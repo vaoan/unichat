@@ -60,18 +60,7 @@ class GoodClipsPlayUiTest {
 
     /** A real clip: two seconds of colour. */
     private Path good() throws java.io.IOException {
-        Path f = dir.resolve("good.mp4");
-        var enc = org.jcodec.api.awt.AWTSequenceEncoder.createSequenceEncoder(f.toFile(), 25);
-        for (int i = 0; i < 50; i++) {
-            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(64, 48, java.awt.image.BufferedImage.TYPE_3BYTE_BGR);
-            java.awt.Graphics2D g = img.createGraphics();
-            g.setColor(new java.awt.Color(i * 5, 80, 160));
-            g.fillRect(0, 0, 64, 48);
-            g.dispose();
-            enc.encodeImage(img);
-        }
-        enc.finish();
-        return f;
+        return TestClips.mp4(dir.resolve("good.mp4"), 64, 48, 50);
     }
 
     /** Its first run's player fails (as Windows' does a good clip): the wait for it to play ends then, and it runs again. */
