@@ -35,7 +35,7 @@ class ControlCoverageTest {
         try (Stream<Path> files = Files.walk(root)) {
             classes = files.filter(p -> p.toString().endsWith(".class")).sorted().toList();
         }
-        ClassLoader loader = ControlCoverageTest.class.getClassLoader();
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
         for (Path c : classes) {
             String rel = root.relativize(c).toString().replace('\\', '/');
             String name = rel.substring(0, rel.length() - ".class".length()).replace('/', '.');

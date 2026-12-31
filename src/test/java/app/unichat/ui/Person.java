@@ -161,9 +161,10 @@ public final class Person {
      * 1.14 of 10). This is that drag with the button's mask, to the window the robot is over, the robot's pointer moved
      * along; nothing else of the platform's is skipped.
      */
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // the platform's own view and robot: nothing public sends a held drag
     private void held(double x, double y) {
         try {
-            Object glass = field(robot, javafx.scene.robot.Robot.class, "peer");
+            Object glass = field(robot, Robot.class, "peer");
             set(glass, "mouseX", x);
             set(glass, "mouseY", y);
             com.sun.glass.ui.Window w = (com.sun.glass.ui.Window) field(glass, glass.getClass(), "activeWindow");
@@ -177,12 +178,14 @@ public final class Person {
         }
     }
 
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // held's way into the headless robot
     private static Object field(Object of, Class<?> in, String name) throws ReflectiveOperationException {
         java.lang.reflect.Field f = in.getDeclaredField(name);
         f.setAccessible(true);
         return Present.of(f.get(of));
     }
 
+    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // held's way into the headless robot
     private static void set(Object of, String name, double value) throws ReflectiveOperationException {
         java.lang.reflect.Field f = of.getClass().getDeclaredField(name);
         f.setAccessible(true);

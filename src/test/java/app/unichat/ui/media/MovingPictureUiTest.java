@@ -123,7 +123,7 @@ class MovingPictureUiTest {
     }
 
     /** Whether {@code v}'s player, another than {@code not}, plays. */
-    private static boolean playing(InlineVideo v, @org.jspecify.annotations.Nullable MediaPlayer not) {
+    private static boolean playing(InlineVideo v, @Nullable MediaPlayer not) {
         MediaPlayer p = v.player();
         return p != null && p != not && p.getStatus() == MediaPlayer.Status.PLAYING;
     }

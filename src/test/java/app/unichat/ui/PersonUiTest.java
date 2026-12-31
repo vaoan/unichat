@@ -63,9 +63,9 @@ class PersonUiTest {
             // A button below what a small scroll pane shows: only the wheel brings it into sight.
             Button fa = new Button("Far");
             fa.setOnAction(e -> pressed.addAndGet(100));
-            javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(new VBox(new javafx.scene.layout.Region() {
-                { setPrefHeight(300); }
-            }, fa));
+            javafx.scene.layout.Region above = new javafx.scene.layout.Region();
+            above.setPrefHeight(300);
+            javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(new VBox(above, fa));
             scroll.setPrefHeight(60);
             javafx.scene.control.Slider sl = new javafx.scene.control.Slider(0, 100, 0);
             javafx.scene.layout.Pane pd = new javafx.scene.layout.Pane();

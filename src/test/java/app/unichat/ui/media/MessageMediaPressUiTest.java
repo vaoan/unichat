@@ -45,10 +45,10 @@ class MessageMediaPressUiTest {
     /** Transcripts the test decides: none yet, each asked for written down. */
     private final class Asked implements Transcription {
         @Override public @Nullable Transcript state(@Nullable String mediaUrl) { return null; }
-        @Override public void addListener(Runnable l) { } // nothing loads in this fake
-        @Override public void removeListener(Runnable l) { } // nothing loads in this fake
+        @Override public void addListener(Runnable l) { /* nothing loads in this fake */ }
+        @Override public void removeListener(Runnable l) { /* nothing loads in this fake */ }
         @Override public void request(String mediaUrl) { transcribing.add(mediaUrl); }
-        @Override public void requestAhead(String mediaUrl) { } // nothing to fetch ahead
+        @Override public void requestAhead(String mediaUrl) { /* nothing to fetch ahead */ }
         @Override public @Nullable String await(String mediaUrl, java.time.Duration timeout) { return null; }
     }
 
@@ -99,7 +99,7 @@ class MessageMediaPressUiTest {
     }
 
     /** Pressed as a person does, and until {@code effect}: when it never comes, what the windows heard of the press. */
-    private void pressUntil(Node n, String effect, java.util.concurrent.Callable<Boolean> done) throws Exception {
+    private void pressUntil(Node n, String effect, java.util.concurrent.Callable<Boolean> done) throws InterruptedException {
         List<String> heard = Waits.mouseHeard();
         Present.of(w).person.press(n);
         Waits.until(effect, done, () -> "pressed " + n.localToScreen(n.getBoundsInLocal()) + ", heard " + heard + ", windows "

@@ -31,6 +31,9 @@ final class Waits {
             });
         } catch (AssertionError timedOut) {
             throw new AssertionError(timedOut.getMessage() + "; seen: " + last.get(), timedOut);
+        } catch (InterruptedException outOfTime) { // JUnit's limit: said before the test's thread ends, nothing asked of the UI thread
+            System.err.println("Never came: " + what + "; seen: " + last.get());
+            throw outOfTime;
         }
     }
 

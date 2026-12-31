@@ -108,7 +108,7 @@ class FormatMenuPressUiTest {
         assertEquals("mundo", selected(b()));
         Person.Opened m = menu();
         Person.Opened formats = m.submenu(I18n.t("composer.menu.format"));
-        assertTrue(FxWait.fx(formats::texts).contains(I18n.t("composer.format.bold")), "" + FxWait.fx(formats::texts));
+        assertTrue(FxWait.fx(formats::texts).contains(I18n.t("composer.format.bold")), String.valueOf(FxWait.fx(formats::texts)));
         formats.choose(I18n.t("composer.format.bold"));
         m.closed();
         String expected = app.unichat.service.WindowViews.of(w().svc).composing().box("format-menu-press")

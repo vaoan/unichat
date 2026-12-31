@@ -9,7 +9,6 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.image.Image;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DataFormat;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
@@ -36,9 +35,7 @@ final class Drops {
     static Dropped of(Node target, List<File> files) throws InterruptedException {
         return FxWait.fx(() -> {
             Dragboard board = DragboardHelper.createDragboard(new Carried());
-            ClipboardContent content = new ClipboardContent();
-            content.putFiles(files);
-            board.setContent(content);
+            board.setContent(Map.of(DataFormat.FILES, files));
             DragEvent over = deliver(target, DragEvent.DRAG_OVER, board);
             DragEvent drop = deliver(target, DragEvent.DRAG_DROPPED, board);
             return new Dropped(over.isAccepted(), drop.isDropCompleted());

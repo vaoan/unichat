@@ -56,9 +56,9 @@ class MessageExtrasPressUiTest {
 
         @Override public @Nullable Loading loading() { return null; }
 
-        @Override public void addLoadingListener(Runnable l) { } // nothing loads in this fake
+        @Override public void addLoadingListener(Runnable l) { /* nothing loads in this fake */ }
 
-        @Override public void removeLoadingListener(Runnable l) { } // nothing loads in this fake
+        @Override public void removeLoadingListener(Runnable l) { /* nothing loads in this fake */ }
     }
 
     /** Transcripts the test decides, telling the window as the core would. */
@@ -71,7 +71,7 @@ class MessageExtrasPressUiTest {
         @Override public void addListener(Runnable l) { listeners.add(l); }
         @Override public void removeListener(Runnable l) { listeners.remove(l); }
         @Override public void request(String mediaUrl) { requested.add(mediaUrl); }
-        @Override public void requestAhead(String mediaUrl) { } // nothing to fetch ahead
+        @Override public void requestAhead(String mediaUrl) { /* nothing to fetch ahead */ }
         @Override public @Nullable String await(String mediaUrl, java.time.Duration timeout) { return null; }
     }
 

@@ -123,26 +123,7 @@ final class ControlInventory {
     }
 
     static List<Control> sites(String name, List<String> lines, List<Factory> factories) {
-        List<Factory> own = factories.stream().filter(f -> f.file().equals(name)).toList();
-        Map<String, Factory> called = new HashMap<>();
-        StringBuilder calls = new StringBuilder("(?!)");
-        for (Factory f : factories) {
-            boolean here = f.file().equals(name);
-            String call = here ? f.name() : f.owner() + "." + f.name();
-            String ref = (here ? "this" : f.owner()) + "::" + f.name();
-            called.put(call, f);
-            called.put(ref, f);
-            calls.append(here ? "|(?<![\\w.:])" : "|\\b").append(Pattern.quote(call)).append("(?=\\()")
-                    .append("|\\b").append(Pattern.quote(ref)).append("\\b"); // a call, or the method handed on (this::place)
-        }
-        Pattern call = Pattern.compile(calls.toString());
-        Set<String> inputs = new HashSet<>();
-        Set<String> imported = new HashSet<>();
-        for (String l : lines) {
-            for (Matcher m = INPUT.matcher(l); m.find();) inputs.add(m.group(1));
-            Matcher m = IMPORTED.matcher(l);
-            if (m.find()) imported.add(m.group(1));
-        }
+        FileScan scan = new FileScan(name, lines, factories);
         Map<String, Integer> seen = new HashMap<>();
         List<Control> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
@@ -150,33 +131,77 @@ final class ControlInventory {
             String code = line.strip();
             if (code.startsWith("*") || code.startsWith("/*") || code.startsWith("//") || FACTORY.matcher(line).find()) continue;
             String in = member(lines, i);
-            @Nullable Factory making = own.stream().filter(f -> f.name().equals(in)).findFirst().orElse(null);
-            boolean site = false;
-            for (Matcher m = NEW.matcher(line); m.find();) {
-                boolean javafx = m.group(1) != null || imported.contains(m.group(2)) || imported.contains("*");
-                // What a factory makes and hands back is its callers' control, not one here.
-                if (javafx && !(making != null && making.kind().equals(m.group(2)))) site = true;
-            }
-            @Nullable String factory = null;
-            for (Matcher m = call.matcher(line); m.find();) {
-                Factory f = Present.of(called.get(m.group()));
-                if (making != null && f.kind().equals(making.kind())) continue;
-                Matcher kept = KEPT.matcher(line.substring(0, m.start()));
-                factory = kept.find() ? kept.group(1) : f.name(); // the name it's kept under, else the factory's
-                site = true;
-            }
-            Matcher action = ACTION.matcher(line);
-            site |= HANDLED.matcher(line).find() || (action.find() && inputs.contains(action.group(1)));
-            if (!site) continue;
-            String label = label(line);
-            if (factory != null && label.equals("site")) label = factory;
-            label = (in.isEmpty() ? "" : in + ".") + label;
-            int n = seen.getOrDefault(label, 0) + 1;
-            seen.put(label, n);
-            String key = name + ":" + label + (n > 1 ? "#" + n : "");
+            @Nullable String label = scan.label(line, in);
+            if (label == null) continue;
+            String named = in.isEmpty() ? label : in + "." + label;
+            int n = seen.merge(named, 1, Integer::sum);
+            String key = name + ":" + named + (n > 1 ? "#" + n : "");
             if (!NOT_CONTROLS.containsKey(key)) out.add(new Control(key, name + ":" + (i + 1)));
         }
         return out;
+    }
+
+    /** What one file's lines are read with: the factories it may call, its text fields, what it imports of JavaFX's controls. */
+    private static final class FileScan {
+        private final List<Factory> own;
+        private final Map<String, Factory> called = new HashMap<>();
+        private final Pattern call;
+        private final Set<String> inputs = new HashSet<>();
+        private final Set<String> imported = new HashSet<>();
+
+        FileScan(String name, List<String> lines, List<Factory> factories) {
+            own = factories.stream().filter(f -> f.file().equals(name)).toList();
+            StringBuilder calls = new StringBuilder("(?!)");
+            for (Factory f : factories) calls.append(callOf(f, f.file().equals(name)));
+            call = Pattern.compile(calls.toString());
+            for (String l : lines) {
+                for (Matcher m = INPUT.matcher(l); m.find();) inputs.add(m.group(1));
+                Matcher m = IMPORTED.matcher(l);
+                if (m.find()) imported.add(m.group(1));
+            }
+        }
+
+        /** {@code f}'s call as this file writes it, or the method handed on ({@code this::place}): one alternative of {@link #call}. */
+        private String callOf(Factory f, boolean here) {
+            String name = here ? f.name() : f.owner() + "." + f.name();
+            String ref = (here ? "this" : f.owner()) + "::" + f.name();
+            called.put(name, f);
+            called.put(ref, f);
+            return (here ? "|(?<![\\w.:])" : "|\\b") + Pattern.quote(name) + "(?=\\()|\\b" + Pattern.quote(ref) + "\\b";
+        }
+
+        /** What names the control {@code line} makes (in method {@code in}), or null when it makes none. */
+        @Nullable String label(String line, String in) {
+            @Nullable Factory making = own.stream().filter(f -> f.name().equals(in)).findFirst().orElse(null);
+            @Nullable String factory = factoryCalled(line, making);
+            Matcher action = ACTION.matcher(line);
+            boolean site = makesOne(line, making) || factory != null || HANDLED.matcher(line).find()
+                    || (action.find() && inputs.contains(action.group(1)));
+            if (!site) return null;
+            String label = ControlInventory.label(line);
+            return factory != null && label.equals("site") ? factory : label;
+        }
+
+        /** Whether {@code line} makes a JavaFX control of its own: not the one a factory makes and hands back (its callers'). */
+        private boolean makesOne(String line, @Nullable Factory making) {
+            for (Matcher m = NEW.matcher(line); m.find();) {
+                boolean javafx = m.group(1) != null || imported.contains(m.group(2)) || imported.contains("*");
+                if (javafx && (making == null || !making.kind().equals(m.group(2)))) return true;
+            }
+            return false;
+        }
+
+        /** The factory {@code line} calls for a control, by the name it's kept under if any; null when it calls none. */
+        private @Nullable String factoryCalled(String line, @Nullable Factory making) {
+            @Nullable String factory = null;
+            for (Matcher m = call.matcher(line); m.find();) {
+                Factory f = Present.of(called.get(m.group()));
+                if (making != null && f.kind().equals(making.kind())) continue; // a factory building on another
+                Matcher kept = KEPT.matcher(line.substring(0, m.start()));
+                factory = kept.find() ? kept.group(1) : f.name();
+            }
+            return factory;
+        }
     }
 
     /** The method or constructor line {@code i} is in ("" for a field's own initializer). */

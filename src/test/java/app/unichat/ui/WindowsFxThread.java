@@ -58,7 +58,7 @@ public final class WindowsFxThread implements InvocationInterceptor {
         try {
             result = LeftoverWindows.onFx(() -> Ole32.LIB.OleInitialize(Pointer.NULL));
         } catch (java.util.concurrent.ExecutionException e) {
-            throw new IllegalStateException("OleInitialize on the UI thread threw", e.getCause());
+            throw new IllegalStateException("OleInitialize on the UI thread threw", e);
         }
         if (result == null) return; // no UI thread yet: the next step tries again
         DONE.set(true);
