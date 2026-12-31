@@ -192,7 +192,7 @@ class VideoControlsPressUiTest {
     }
 
     @Test
-    @Covers({"media/VideoControls.java:saveButton.video.save", "media/VideoControls.java:VideoControls.video.openElsewhere", "media/VideoControls.java:VideoControls.video.saveFrame"})
+    @Covers({"media/VideoControls.java:VideoControls.site", "media/VideoControls.java:VideoControls.video.openElsewhere", "media/VideoControls.java:VideoControls.video.saveFrame"})
     void saveOpenElsewhereAndSaveTheFrame() throws Exception {
         playing();
         press(I18n.t("video.save"));

@@ -83,7 +83,7 @@ class HoverBarPressUiTest {
         menu = w().person.opens(Rows.barButton(w(), m, "message.more"));
         menu.choose(I18n.t("message.reply"));
         menu.closed();
-        assertEquals(Rows.replying(m), Rows.banner(w()), "the menu's Reply answers it");
+        assertEquals(Rows.replying(m), ComposerHands.banner(w()), "the menu's Reply answers it");
     }
 
     @Test
@@ -93,8 +93,8 @@ class HoverBarPressUiTest {
         Node reply = Rows.barButton(w(), m, "message.reply");
         Person.accessible(reply);
         w().person.press(reply);
-        assertEquals(Rows.replying(m), Rows.banner(w()));
-        assertTrue(FxWait.fx(Rows.box(w())::isFocused), "the box has the keyboard to write the answer");
+        assertEquals(Rows.replying(m), ComposerHands.banner(w()));
+        assertTrue(FxWait.fx(ComposerHands.box(w())::isFocused), "the box has the keyboard to write the answer");
     }
 
     @Test
@@ -158,7 +158,7 @@ class HoverBarPressUiTest {
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("message.reply")), "its menu: " + FxWait.fx(menu::texts));
         menu.dismiss();
         w().person.keys(KeyCode.R);
-        assertEquals(Rows.replying(m), Rows.banner(w()));
-        assertFalse(Rows.banner(w()).isEmpty());
+        assertEquals(Rows.replying(m), ComposerHands.banner(w()));
+        assertFalse(ComposerHands.banner(w()).isEmpty());
     }
 }

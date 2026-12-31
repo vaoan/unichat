@@ -10,20 +10,22 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** The shortcut with ` (or the key beside Z) goes from one of Unichat's windows to the next, pressed on the keyboard. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class WindowCyclePressUiTest {
     /** The window keys are watched once for the whole run, as the app does at its start. */
-    private static final AtomicBoolean INSTALLED = new AtomicBoolean();
 
     private @Nullable PersonWindow w;
     private @Nullable Stage photo;
+    private Runnable uninstall = () -> { };
 
     @AfterEach
     void close() throws Exception {
-        FxWait.onFx(() -> { if (photo != null) photo.close(); });
+        FxWait.onFx(() -> {
+            uninstall.run(); // the next tests' windows and menus aren't watched by this one's
+            if (photo != null) photo.close();
+        });
         if (w != null) w.close();
     }
 
@@ -33,7 +35,7 @@ class WindowCyclePressUiTest {
         PersonWindow pw = PersonWindow.open();
         w = pw;
         Stage other = FxWait.fx(() -> {
-            if (INSTALLED.compareAndSet(false, true)) AppWindows.install(pw.stage);
+            uninstall = AppWindows.install(pw.stage);
             Stage s = new Stage();
             s.setOpacity(0);
             s.setScene(new Scene(new StackPane(), 300, 200));

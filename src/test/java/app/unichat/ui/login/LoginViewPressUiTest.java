@@ -5,11 +5,10 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -24,34 +23,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** The first screen's buttons and link, pressed as a person does: each asks the core's {@code Welcome}, or opens its help. */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class LoginViewPressUiTest {
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage shown;
 
     private LoginView open(LoginViewUiTest.Fake welcome, Consumer<String> openLink) throws InterruptedException {
         PersonWindow.toolkit();
-        LoginView v = FxWait.fx(() -> {
-            LoginView view = new LoginView(welcome, openLink);
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(view, 700, 800));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            stage = s;
-            return view;
-        });
-        FxWait.settled();
-        person = new Person();
+        LoginView v = FxWait.fx(() -> new LoginView(welcome, openLink));
+        shown = PersonStage.show(v, 700, 800);
         return v;
     }
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> { if (stage != null) stage.close(); });
-        }
+        if (shown != null) shown.close();
     }
 
     private static Node labeled(LoginView v, String text) throws InterruptedException {
@@ -59,7 +42,7 @@ class LoginViewPressUiTest {
                 .findFirst().orElseThrow());
     }
 
-    private Person p() { return Present.of(person); }
+    private Person p() { return Present.of(shown).person; }
 
     @Test
     @Covers("login/LoginView.java:LoginView.login.signIn")

@@ -211,9 +211,9 @@ class MessageExtrasPressUiTest {
         PersonWindow w = open(ANDRES);
         Message theirs = Rows.newest(w, ANDRES, m -> !m.outgoing() && m.type() == MessageType.TEXT);
         Rows.choose(w, theirs, I18n.t("message.replyWithAi"));
-        javafx.scene.control.TextArea box = Rows.box(w);
+        javafx.scene.control.TextArea box = ComposerHands.box(w);
         FxWait.until("the draft in the box", () -> box.getText().equals("Claro, el sábado sí"));
-        assertEquals(Rows.replying(theirs), Rows.banner(w), "an answer to it");
+        assertEquals(Rows.replying(theirs), ComposerHands.banner(w), "an answer to it");
 
         Message mine = Rows.newest(w, ANDRES, m -> m.outgoing() && m.type() == MessageType.TEXT);
         Rows.choose(w, mine, I18n.t("message.fix"));

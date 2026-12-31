@@ -7,20 +7,15 @@ import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
 import app.unichat.ui.PersonWindow;
-import javafx.scene.Node;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
-import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import java.util.List;
 
 import static app.unichat.ui.timeline.ComposerHands.box;
 import static app.unichat.ui.timeline.ComposerHands.selected;
@@ -105,36 +100,20 @@ class FormatMenuPressUiTest {
     }
 
     @Test
-    @Covers("timeline/FormatMenu.java:of.m")
+    @Covers({"timeline/FormatMenu.java:of.composer.menu.format", "timeline/FormatMenu.java:of.m"})
     void aFormatFromTheSubmenuWrapsWhatsSelectedAsTheCoreDoes() throws Exception {
         FxWait.onFx(() -> Present.of(w().svc.chat(PersonWindow.FAMILY)).setFeatures(RoomFeatures.parse(new com.fasterxml.jackson.databind.ObjectMapper()
                 .readTree("{\"formatting\":{\"bold\":2,\"italic\":2,\"strikethrough\":2}}"))));
         for (int i = 0; i < "mundo".length(); i++) p().keys(KeyCode.SHIFT, KeyCode.LEFT);
         assertEquals("mundo", selected(b()));
         Person.Opened m = menu();
-        p().hover(item(I18n.t("composer.menu.format"))); // the submenu opens beside it
-        String bold = I18n.t("composer.format.bold");
-        FxWait.until("the formats' submenu", () -> itemOrNull(bold) != null);
-        p().press(item(bold));
+        Person.Opened formats = m.submenu(I18n.t("composer.menu.format"));
+        assertTrue(FxWait.fx(formats::texts).contains(I18n.t("composer.format.bold")), "" + FxWait.fx(formats::texts));
+        formats.choose(I18n.t("composer.format.bold"));
         m.closed();
         String expected = app.unichat.service.WindowViews.of(w().svc).composing().box("format-menu-press")
                 .format(PersonWindow.FAMILY, "BOLD", "hola mundo", 5, 10).text();
-        assertEquals(expected, text(b()));
         assertNotEquals("hola mundo", expected, "bold is offered here");
-    }
-
-    private Node item(String text) throws InterruptedException {
-        return Present.of(FxWait.<@Nullable Node, RuntimeException>fx(() -> itemOrNull(text)));
-    }
-
-    /** The drawn item {@code text} of any menu showing (the box's or its submenu). */
-    private static @Nullable Node itemOrNull(String text) {
-        for (Window win : List.copyOf(Window.getWindows())) {
-            if (!(win instanceof ContextMenu c) || !c.isShowing()) continue;
-            for (Node n : c.getScene().getRoot().lookupAll(".menu-item")) {
-                if (n.getProperties().get(MenuItem.class) instanceof MenuItem mi && text.equals(mi.getText())) return n;
-            }
-        }
-        return null;
+        assertEquals(expected, text(b()), "the box's text changed as the core formats it");
     }
 }

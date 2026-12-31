@@ -15,8 +15,8 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.StackPane;
@@ -70,7 +70,7 @@ class SignInPressUiTest {
     private Person p() { return Present.of(person); }
 
     private static Node choice(SignInStage s, String id) throws InterruptedException {
-        FxWait.until(id + " offered", () -> FxWait.fx(() -> s.choice(id) != null && !Present.of(s.choice(id)).isDisabled()));
+        FxWait.until(id + " offered", () -> s.choice(id) != null && !Present.of(s.choice(id)).isDisabled());
         return Present.of(FxWait.fx(() -> s.choice(id)));
     }
 
@@ -155,7 +155,7 @@ class SignInPressUiTest {
 
         p().press(choice(s, "flow:phone"));
         s.until(SignIns.Screen.STEP);
-        FxWait.until("the code", () -> FxWait.fx(() -> s.button(I18n.t("common.copy")) != null));
+        FxWait.until("the code", () -> s.button(I18n.t("common.copy")) != null);
         Button copy = Present.of(FxWait.fx(() -> s.button(I18n.t("common.copy"))));
         Person.reachable(copy);
         FxWait.onFx(() -> Clipboard.getSystemClipboard().clear());
@@ -168,30 +168,21 @@ class SignInPressUiTest {
     void theSitesCancelClosesItAndSaysSo() throws Exception {
         SignInStage.toolkit();
         AtomicInteger cancelled = new AtomicInteger();
-        Stage owner = FxWait.fx(() -> {
-            Stage o = new Stage();
-            o.setOpacity(0);
-            o.setScene(new Scene(new StackPane(), 600, 800));
-            o.setX(0);
-            o.setY(100);
-            o.show();
-            SignIns.Embed blank = new SignIns.Embed(SignIns.Embed.Mode.CAPTURE, Network.LINKEDIN, null, 0, "about:blank", "UA", "", 60_000);
-            LoginWebView.open(o, blank, seen -> false, cancelled::incrementAndGet);
-            return o;
-        });
+        PersonStage owner = PersonStage.show(FxWait.fx(StackPane::new), 600, 800);
         try {
-            person = new Person();
+            SignIns.Embed blank = new SignIns.Embed(SignIns.Embed.Mode.CAPTURE, Network.LINKEDIN, null, 0, "about:blank", "UA", "", 60_000);
+            FxWait.onFx(() -> LoginWebView.open(owner.stage, blank, seen -> false, cancelled::incrementAndGet));
             FxWait.until("the site's window", LoginWebView::isOpen);
             FxWait.settled();
-            Node cancel = FxWait.fx(() -> Window.getWindows().stream().filter(w -> w instanceof Stage st && st != owner && st.isShowing())
+            Node cancel = FxWait.fx(() -> Window.getWindows().stream().filter(w -> w instanceof Stage st && st != owner.stage && st.isShowing())
                     .flatMap(w -> w.getScene().getRoot().lookupAll(".button").stream())
                     .filter(n -> n instanceof Button b && I18n.t("common.cancel").equals(b.getText())).findFirst().orElseThrow());
             Person.reachable(cancel);
-            p().press(cancel);
+            owner.person.press(cancel);
             FxWait.until("closed", () -> !LoginWebView.isOpen());
             assertEquals(1, cancelled.get(), "the sign-in is told it was cancelled");
         } finally {
-            FxWait.onFx(owner::close);
+            owner.close();
         }
     }
 }

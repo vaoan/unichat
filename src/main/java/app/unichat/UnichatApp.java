@@ -132,7 +132,7 @@ public final class UnichatApp extends Application {
         }
         Tray here = tray;
         OneInstance.whenAsked(openedAgain(here == null ? null : here::bringHere, target -> Platform.runLater(() -> life.bring(target))));
-        app.unichat.ui.desktop.AppWindows.install(stage);
+        var _ = app.unichat.ui.desktop.AppWindows.install(stage); // for the app's whole life
         // macOS "Salir" (⌘Q, app menu, Dock, logout) ends the whole Unichat: the core first.
         MacQuit.install(quitting);
 

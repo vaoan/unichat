@@ -14,7 +14,7 @@ final class ComposerHands {
 
     /** The open chat's message box. */
     static TextArea box(PersonWindow w) throws InterruptedException {
-        return (TextArea) w.find(".composer-row .text-area");
+        return (TextArea) w.find(".composer-input");
     }
 
     /** What the box holds now. */
@@ -47,12 +47,16 @@ final class ComposerHands {
         return w.svc.messages(PersonWindow.FAMILY).stream().filter(m -> text.equals(m.body())).findFirst().orElse(null);
     }
 
-    /** Whether the box's banner (replying, editing) shows. */
-    static boolean bannerShown(PersonWindow w) throws InterruptedException {
-        return FxWait.fx(() -> {
-            Node banner = w.view.lookup(".composer-banner");
-            return banner != null && banner.isVisible();
-        });
+    /** The box's banner title (replying to, editing), or "" when it's hidden. */
+    static String banner(PersonWindow w) throws InterruptedException {
+        return FxWait.fx(() -> bannerNow(w));
+    }
+
+    /** The same as it is now, on the UI thread: for an until's condition, which may only look. */
+    static String bannerNow(PersonWindow w) {
+        Node b = w.view.lookup(".composer-banner");
+        if (b == null || !b.isVisible()) return "";
+        return ((javafx.scene.control.Label) Present.of(b.lookup(".banner-title"))).getText();
     }
 
     /** The banner's ✕. */

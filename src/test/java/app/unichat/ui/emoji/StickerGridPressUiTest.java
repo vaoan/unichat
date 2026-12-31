@@ -10,14 +10,13 @@ import app.unichat.service.MockChatService;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.Person;
+import app.unichat.ui.PersonStage;
 import app.unichat.ui.PersonWindow;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,8 +40,7 @@ class StickerGridPressUiTest {
     @TempDir Path dir;
     private final List<String> toasts = new CopyOnWriteArrayList<>();
     private @Nullable StickerGrid grid;
-    private @Nullable Stage stage;
-    private @Nullable Person person;
+    private @Nullable PersonStage shown;
     private @Nullable MediaLibrary library;
     /** The same sticker of Telegram's set (its id), as the set has it now. */
     private final MediaLibrary.Item fresh = sticker("mxc://media-telegram.localhost/new", "video/webm");
@@ -77,32 +75,19 @@ class StickerGridPressUiTest {
         // A favourite from Telegram's set, as it was: the tab offers to bring it again from its set.
         lib.toggleFavorite(sticker("mxc://media-telegram.localhost/old", "image/gif"));
         library = lib;
-        FxWait.onFx(() -> {
-            StickerGrid g = new StickerGrid(svc, TestPicks.of(svc, lib, toasts::add), () -> chat, toasts::add);
-            Stage s = new Stage();
-            s.setOpacity(0);
-            s.setScene(new Scene(g, 400, 700));
-            s.setX(0);
-            s.setY(100);
-            s.show();
-            g.refresh();
-            grid = g;
-            stage = s;
-        });
+        StickerGrid g = FxWait.fx(() -> new StickerGrid(svc, TestPicks.of(svc, lib, toasts::add), () -> chat, toasts::add));
+        grid = g;
+        shown = PersonStage.show(g, 400, 700);
+        FxWait.onFx(g::refresh);
         FxWait.settled();
-        person = new Person();
     }
 
     @AfterEach
     void close() throws Exception {
-        try {
-            if (person != null) person.close();
-        } finally {
-            FxWait.onFx(() -> { if (stage != null) stage.close(); });
-        }
+        if (shown != null) shown.close();
     }
 
-    private Person p() { return Present.of(person); }
+    private Person p() { return Present.of(shown).person; }
 
     private List<Node> content() throws InterruptedException {
         return FxWait.fx(() -> List.copyOf(((VBox) Present.of(grid).getContent()).getChildren()));

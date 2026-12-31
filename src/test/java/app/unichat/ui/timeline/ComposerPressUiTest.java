@@ -135,17 +135,17 @@ class ComposerPressUiTest {
 
         p().keys(KeyCode.UP);
         FxWait.until("↑ in the empty box: the last one sent, to edit", () -> "para editar".equals(box.getText()));
-        assertTrue(ComposerHands.bannerShown(w()), "the banner says it's an edit");
+        assertFalse(ComposerHands.banner(w()).isEmpty(), "the banner says it's an edit");
         p().keys(KeyCode.ESCAPE);
-        FxWait.until("Esc leaves the edit", () -> !ComposerHands.bannerShown(w()));
+        FxWait.until("Esc leaves the edit", () -> ComposerHands.bannerNow(w()).isEmpty());
         assertEquals("", text(box), "and empties the box");
 
         p().keys(KeyCode.UP);
-        FxWait.until("editing again", () -> ComposerHands.bannerShown(w()));
+        FxWait.until("editing again", () -> !ComposerHands.bannerNow(w()).isEmpty());
         Node cross = ComposerHands.bannerClose(w());
         Person.accessible(cross);
         p().press(cross);
-        FxWait.until("the ✕ leaves the edit", () -> !ComposerHands.bannerShown(w()));
+        FxWait.until("the ✕ leaves the edit", () -> ComposerHands.bannerNow(w()).isEmpty());
         assertEquals("", text(box));
     }
 
