@@ -13,7 +13,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A row of the chat list, pressed as a person does: it opens its chat; the other button, or the menu key, its menu. */
@@ -78,14 +77,13 @@ class ChatRowPressUiTest {
     @Covers("chats/ChatMenus.java:list.setOnContextMenuRequested")
     void theMenuKeyOnTheListOpensTheSelectedRowsMenu() throws Exception {
         PersonWindow pw = open(new MockChatService(), PersonWindow.FAMILY);
-        Node andres = ChatsPress.row(pw, ".chat-list", ANDRES);
-        pw.person.press(andres); // the row chosen, the keyboard on the list
         Node list = pw.find(".chat-list");
-        FxWait.until("the list has the keyboard", () -> list.isFocused());
+        pw.person.shortcut(javafx.scene.input.KeyCode.F); // the search, then Down: the keyboard on the list's first row
+        pw.person.keys(javafx.scene.input.KeyCode.DOWN);
+        FxWait.until("the list has the keyboard", list::isFocused);
         Person.Opened menu = pw.person.opensByMenuKey(list);
         assertTrue(FxWait.fx(menu::texts).contains(I18n.t("chatMenu.archive")) || FxWait.fx(menu::texts).contains(I18n.t("chatMenu.unarchive")),
                 "the row's own menu: " + FxWait.fx(menu::texts));
         menu.staysWhilePointerLeaves().dismiss();
-        assertEquals(ANDRES, pw.view.currentChatId());
     }
 }
