@@ -5,6 +5,7 @@ import javafx.application.Platform;
 import javafx.scene.media.MediaPlayer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GoodClipsPlayUiTest {
     private static final AtomicInteger RUNS = new AtomicInteger();
+    /** How many times the platform was probed when the last {@code @BeforeEach} began, and when the first run's did. */
+    private static final AtomicInteger PROBED_AT_BEFORE_EACH = new AtomicInteger();
+    private static final AtomicInteger PROBED_AT_FIRST_RUN = new AtomicInteger();
     /** The window the spoiled run opened and never closed, and whether it still showed when its @AfterEach began. */
     private static final java.util.concurrent.atomic.AtomicReference<javafx.stage.@org.jspecify.annotations.Nullable Stage> LEFT =
             new java.util.concurrent.atomic.AtomicReference<>();
@@ -52,6 +56,11 @@ class GoodClipsPlayUiTest {
         Platform.setImplicitExit(false);
     }
 
+    @BeforeEach
+    void seeTheProbes() {
+        PROBED_AT_BEFORE_EACH.set(PlatformPlays.probes());
+    }
+
     @AfterEach
     void letGo() throws Exception {
         javafx.stage.Stage left = LEFT.getAndSet(null);
@@ -69,7 +78,12 @@ class GoodClipsPlayUiTest {
     @GoodClipsPlay
     @Order(1)
     void aRunThePlayerSpoiledEndsAtOnceAndRunsAgain() throws Exception {
-        if (RUNS.incrementAndGet() > 1) return; // the second run: here at all is the point
+        if (RUNS.incrementAndGet() > 1) {
+            assertEquals(PROBED_AT_FIRST_RUN.get() + 1, PROBED_AT_BEFORE_EACH.get(),
+                    "the platform was probed before this run's @BeforeEach set what the test sets (a clock of its own)");
+            return; // the second run: here at all is the point
+        }
+        PROBED_AT_FIRST_RUN.set(PROBED_AT_BEFORE_EACH.get());
         LEFT.set(FxWait.fx(() -> { // a viewer that a run stopped half-way never closes
             javafx.stage.Stage s = new javafx.stage.Stage();
             s.setScene(new javafx.scene.Scene(new javafx.scene.layout.StackPane(), 100, 100));

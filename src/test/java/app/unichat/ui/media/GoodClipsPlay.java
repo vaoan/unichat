@@ -5,6 +5,7 @@ import app.unichat.ui.LeftoverWindows;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
+import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -56,7 +57,7 @@ import java.util.stream.Stream;
     }
 
     /** Runs the test again while the platform spoils its runs; hears that through {@link MediaPlayers#whenFailing}. */
-    final class Tries implements TestTemplateInvocationContextProvider, BeforeTestExecutionCallback,
+    final class Tries implements TestTemplateInvocationContextProvider, BeforeEachCallback, BeforeTestExecutionCallback,
             AfterTestExecutionCallback, TestExecutionExceptionHandler {
         private static final ExtensionContext.Namespace NS = ExtensionContext.Namespace.create(Tries.class);
         /** Whether the test itself is making a player end early now ({@link #forced}): not the platform's failure. FX thread. */
@@ -107,9 +108,16 @@ import java.util.stream.Stream;
                     });
         }
 
+        /**
+         * A run after the first waits for the platform to play again ({@link PlatformPlays}) before the test's own
+         * {@code @BeforeEach}: what that sets (StallsUiTest's own clock) would count the probe's players as the test's.
+         */
+        @Override public void beforeEach(ExtensionContext context) {
+            if (template(context).getOrDefault("run", Integer.class, 0) > 0) PlatformPlays.again(); // a cluster of failures over first
+        }
+
         @Override public void beforeTestExecution(ExtensionContext context) {
             ExtensionContext.Store template = template(context);
-            if (template.getOrDefault("run", Integer.class, 0) > 0) PlatformPlays.again(); // a cluster of failures over first
             AtomicReference<@Nullable String> why = new AtomicReference<>();
             template.put("spoiled", false);
             template.put("run", template.getOrDefault("run", Integer.class, 0) + 1);

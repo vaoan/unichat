@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
@@ -26,17 +27,22 @@ final class PlatformPlays {
     static final Duration AT_MOST = Duration.ofSeconds(90);
 
     private static @Nullable Path clip;
+    private static final AtomicInteger PROBES = new AtomicInteger();
 
     private PlatformPlays() {}
 
     /** Until {@link #IN_A_ROW} fresh players in a row play a good clip; fails past {@link #AT_MOST}. Not the FX thread. */
     static void again() {
+        PROBES.incrementAndGet();
         assertTimeoutPreemptively(AT_MOST, () -> {
             Path good = clip();
             int inARow = 0;
             while (inARow < IN_A_ROW) inARow = plays(good) ? inARow + 1 : 0;
         }, "JavaFX's player didn't play a good clip " + IN_A_ROW + " times in a row again");
     }
+
+    /** How many times {@link #again} was asked (its test: before a run's own {@code @BeforeEach}). */
+    static int probes() { return PROBES.get(); }
 
     /** One good clip for the whole run of tests, in its temp folder (left there: a player's file can't go on Windows at once). */
     private static synchronized Path clip() throws IOException {
