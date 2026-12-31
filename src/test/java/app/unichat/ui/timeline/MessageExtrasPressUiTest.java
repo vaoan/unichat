@@ -144,7 +144,10 @@ class MessageExtrasPressUiTest {
         Message said = Rows.newest(w, ANDRES, m -> m.body().equals("mañana no puedo ir"));
         Rows.show(w, said);
         svc.rewrite(ANDRES, said.id(), (java.util.function.Consumer<Message>) Message::markDeleted);
-        FxWait.until("shown as deleted", () -> Rows.cell(w, said) instanceof javafx.scene.control.ListCell<?> c && c.lookup(".deleted-text") != null);
+        FxWait.until("shown as deleted", () -> {
+            javafx.scene.control.ListCell<?> c = Rows.cell(w, said);
+            return c != null && c.lookup(".deleted-text") != null;
+        });
         Rows.choose(w, said, I18n.t("message.savedText"));
         Node sheet = w.find(".saved-text-sheet");
         Node copy = w.find("the version's copy", n -> n instanceof javafx.scene.control.Button b && I18n.t("common.copy").equals(b.getText()));
