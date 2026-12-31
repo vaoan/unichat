@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,7 +63,7 @@ class CloudFirstRoundTest {
         assertTrue(done.connected());
         assertNotNull(done.lastSync(), "now it has synced");
         assertNull(done.now());
-        assertTrue(!done.checking(), "its first round over");
+        assertFalse(done.checking(), "its first round over");
         assertEquals(done, desk.cloud.status());
     }
 

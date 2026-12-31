@@ -154,7 +154,7 @@ class ContractTest {
     }
 
     /** What git says, or null when it fails (no repository, no tag). */
-    private static @Nullable String git(String... args) throws Exception {
+    private static @Nullable String git(String... args) throws java.io.IOException, InterruptedException {
         List<String> command = new java.util.ArrayList<>(List.of("git"));
         command.addAll(List.of(args));
         Process git = new ProcessBuilder(command).redirectErrorStream(true).start(); // lgtm[java/relative-path-command] git from PATH, as the person and CI run it; a test only
