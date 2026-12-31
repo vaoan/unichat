@@ -2,6 +2,7 @@ package app.unichat.cloud;
 
 import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
+import app.unichat.support.Requests;
 import app.unichat.support.Urls;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.jspecify.annotations.Nullable;
@@ -82,7 +83,7 @@ public final class WebDav implements Storage {
 
     /** What the server says of {@code path} (its PROPFIND answer), or null when there's nothing there. */
     private @Nullable String properties(String path) throws IOException {
-        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(uri(path)).timeout(answer).header("Authorization", auth)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(uri(path)).timeout(answer).header("Authorization", auth)
                 .header("Depth", "0").method("PROPFIND", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 404) return null;
         if (r.statusCode() != 207 && r.statusCode() != 200) throw failure(r.statusCode());
@@ -98,7 +99,7 @@ public final class WebDav implements Storage {
     @Override
     public java.util.List<String> list(String dir) throws IOException {
         URI self = uri(dir);
-        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(URI.create(self + "/")).timeout(answer).header("Authorization", auth)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(URI.create(self + "/")).timeout(answer).header("Authorization", auth)
                 .header("Depth", "1").method("PROPFIND", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() == 404) return java.util.List.of();
         if (r.statusCode() != 207 && r.statusCode() != 200) throw failure(r.statusCode());
@@ -154,7 +155,7 @@ public final class WebDav implements Storage {
     public void move(String from, String to) throws IOException {
         Storage.deletable(from);
         Storage.deletable(to);
-        HttpRequest r = HttpRequest.newBuilder(uri(from)).timeout(answer).header("Authorization", auth)
+        HttpRequest r = Requests.to(uri(from)).timeout(answer).header("Authorization", auth)
                 .header("Destination", uri(to).toString()).header("Overwrite", "F").method("MOVE", HttpRequest.BodyPublishers.noBody()).build();
         int code = Http.send(HttpClients.Kind.SIGNED.client(), r, HttpResponse.BodyHandlers.discarding()).statusCode();
         if (code == 412) throw new IOException(I18n.t("cloud.error.moveTaken", to));
@@ -201,14 +202,14 @@ public final class WebDav implements Storage {
     }
 
     private HttpResponse<Void> send(String method, String path, HttpRequest.BodyPublisher body, boolean depth0) throws IOException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(uri(path)).header("Authorization", auth).method(method, body);
+        HttpRequest.Builder b = Requests.to(uri(path)).header("Authorization", auth).method(method, body);
         if (!method.equals("PUT")) b.timeout(answer); // a file going up: as long as its size takes at the slowest (Http.bounded)
         if (depth0) b.header("Depth", "0");
         return Http.send(HttpClients.Kind.SIGNED.client(), b.build(), HttpResponse.BodyHandlers.discarding());
     }
 
     private <T> HttpResponse<T> download(String path, HttpResponse.BodyHandler<T> body) throws IOException {
-        return Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(uri(path)).header("Authorization", auth).GET().build(), body);
+        return Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(uri(path)).header("Authorization", auth).GET().build(), body);
     }
 
     private URI uri(String path) {

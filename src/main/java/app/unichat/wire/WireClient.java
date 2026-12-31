@@ -2,6 +2,7 @@ package app.unichat.wire;
 
 import app.unichat.support.HttpClients;
 
+import app.unichat.support.Requests;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -187,7 +188,7 @@ public final class WireClient implements AutoCloseable {
         ArrayNode values = call.putArray("args");
         Type[] params = m.getGenericParameterTypes();
         for (int i = 0; i < args.length; i++) values.add(argument(role, args[i], params[i]));
-        HttpRequest.Builder asked = HttpRequest.newBuilder(base.resolve("rpc")).header("Authorization", "Bearer " + token)
+        HttpRequest.Builder asked = Requests.to(base.resolve("rpc")).header("Authorization", "Bearer " + token)
                 .header(WireServer.WINDOW, window).header(WireServer.CONTRACT, Contract.CURRENT.toString()).header(WireServer.FILES, "paths").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(call)));
         boolean future = m.getReturnType() == CompletableFuture.class;
         // A plain call waits for its answer so long; a future's job takes what it takes (the core's own patience).
@@ -343,7 +344,7 @@ public final class WireClient implements AutoCloseable {
 
     /** Hears the core's events, and tells each to its callback in order. */
     private void listen() throws IOException {
-        HttpRequest request = HttpRequest.newBuilder(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token)
+        HttpRequest request = Requests.to(base.resolve("events?window=" + window)).header("Authorization", "Bearer " + token)
                 .header(WireServer.CONTRACT, Contract.CURRENT.toString()).GET().build();
         CountDownLatch ready = new CountDownLatch(1);
         HttpResponse<Stream<String>> r;

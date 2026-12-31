@@ -181,6 +181,13 @@ jobs:
         shell: bash
         timeout-minutes: 20
         run: ./mvnw -B test -Dtest='BridgedAndLeftAcrossComputersTest,KeptAcrossComputersTest'
+      # As the person's PC runs them: Maven from PowerShell 7, the UI tests' profile on. There every WebDAV request
+      # offering HTTP/2 over plain http waited 30 s and failed (WebDavTest.everyRequestIsPlainHttp11).
+      - name: The cloud between two computers, from PowerShell with the UI profile
+        if: success() || failure()
+        shell: pwsh
+        timeout-minutes: 20
+        run: ./mvnw.cmd -B test -Pheadless-ui "-Dtest=BridgedAndLeftAcrossComputersTest,KeptAcrossComputersTest" "-Dsurefire.failIfNoSpecifiedTests=false"
       - name: Install WiX 3 (for the .msi)
         continue-on-error: true
         shell: pwsh

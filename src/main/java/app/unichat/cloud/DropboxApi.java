@@ -2,6 +2,7 @@ package app.unichat.cloud;
 
 import app.unichat.support.HttpClients;
 import app.unichat.support.I18n;
+import app.unichat.support.Requests;
 import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -215,14 +216,14 @@ public final class DropboxApi implements Storage {
     }
 
     private HttpRequest.Builder download(String path) throws IOException {
-        return HttpRequest.newBuilder(URI.create(content + "/2/files/download"))
+        return Requests.to(URI.create(content + "/2/files/download"))
                 .header("Dropbox-API-Arg", arg(JSON.createObjectNode().put("path", abs(path))))
                 .POST(HttpRequest.BodyPublishers.noBody());
     }
 
     /** A call with JSON in and out (or no arguments: {@code null}). */
     private JsonNode rpc(String endpoint, @Nullable ObjectNode args) throws IOException {
-        byte[] out = call(HttpRequest.newBuilder(URI.create(api + endpoint)).timeout(WebDav.ANSWER)
+        byte[] out = call(Requests.to(URI.create(api + endpoint)).timeout(WebDav.ANSWER)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(args == null ? "null" : JSON.writeValueAsString(args))),
                 HttpResponse.BodyHandlers.ofByteArray());
@@ -231,7 +232,7 @@ public final class DropboxApi implements Storage {
 
     /** A content call: the arguments in the header, the file in the body. */
     private JsonNode send(String url, ObjectNode args, HttpRequest.BodyPublisher body) throws IOException {
-        byte[] out = call(HttpRequest.newBuilder(URI.create(url)).header("Dropbox-API-Arg", arg(args))
+        byte[] out = call(Requests.to(URI.create(url)).header("Dropbox-API-Arg", arg(args))
                 .header("Content-Type", "application/octet-stream").POST(body), HttpResponse.BodyHandlers.ofByteArray());
         return JSON.readTree(out);
     }
@@ -273,7 +274,7 @@ public final class DropboxApi implements Storage {
         if (access != null && !fresh) return access;
         String form = "grant_type=refresh_token&refresh_token=" + app.unichat.support.Urls.enc(refresh)
                 + "&client_id=" + app.unichat.support.Urls.enc(appKey);
-        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(WebDav.ANSWER)
+        HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(URI.create(tokenUrl)).timeout(WebDav.ANSWER)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
         String t = r.statusCode() == 200 ? JSON.readTree(r.body()).path("access_token").asText(null) : null;

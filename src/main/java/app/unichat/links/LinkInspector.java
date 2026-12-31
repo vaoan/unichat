@@ -3,6 +3,7 @@ package app.unichat.links;
 import app.unichat.support.BoundedBody;
 import app.unichat.support.BoundedMap;
 import app.unichat.support.CheckedFetch;
+import app.unichat.support.Requests;
 import app.unichat.support.Threads;
 import app.unichat.model.LinkMedia;
 import app.unichat.model.LinkPreview;
@@ -15,7 +16,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -192,6 +192,6 @@ public final class LinkInspector {
     /** Follows redirects by hand: each hop is checked before anything is sent to it. */
     private CheckedFetch.Answer open(String url) throws IOException, InterruptedException {
         return CheckedFetch.open(URI.create(url), WEB, allowed,
-                uri -> HttpRequest.newBuilder(uri).timeout(TIMEOUT).header("User-Agent", AGENT).GET().build());
+                uri -> Requests.to(uri).timeout(TIMEOUT).header("User-Agent", AGENT).GET().build());
     }
 }

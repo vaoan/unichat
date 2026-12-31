@@ -29,7 +29,7 @@ final class Http {
         if (r.timeout().isPresent()) return r;
         long bytes = r.bodyPublisher().map(HttpRequest.BodyPublisher::contentLength).orElse(0L);
         Duration going = bytes < 0 ? UNKNOWN_SIZE : Duration.ofSeconds(bytes / SLOWEST_BYTES_PER_SECOND);
-        return HttpRequest.newBuilder(r, (name, value) -> true).timeout(WebDav.ANSWER.plus(going)).build();
+        return HttpRequest.newBuilder(r, (name, value) -> true).timeout(WebDav.ANSWER.plus(going)).build(); // lesson-ok: plain-http-request a copy keeps its version
     }
 
     /**

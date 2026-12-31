@@ -4,6 +4,7 @@ import app.unichat.support.AppVersion;
 import app.unichat.support.BoundedBody;
 import app.unichat.support.HttpClients;
 
+import app.unichat.support.Requests;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -31,7 +32,7 @@ final class GitHubLatest {
 
     /** GitHub's answer to {@code api}: its body, or an exception for anything but 200 or a body too big or too slow. */
     static String fetch(URI api) throws IOException, InterruptedException {
-        HttpRequest req = HttpRequest.newBuilder(api).timeout(HEADERS)
+        HttpRequest req = Requests.to(api).timeout(HEADERS)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .header("User-Agent", "Unichat/" + AppVersion.current())
