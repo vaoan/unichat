@@ -49,6 +49,8 @@ final class VideoViewer {
     private @Nullable Runnable onSave;
     /** The players being tried for what shows now: an older one's failures are nobody's. */
     private @Nullable PlayerTries<MediaPlayer> tries;
+    /** "Repeat" as chosen on this video's bar: a player made again (it failed, it ended far too early) keeps it. */
+    private boolean repeating;
 
     private VideoViewer(Consumer<Path> openElsewhere) {
         this.openElsewhere = openElsewhere;
@@ -181,6 +183,7 @@ final class VideoViewer {
         view.setAccessibleText(I18n.t("video.title"));
         screen.getChildren().setAll(view);
         VideoControls bar = new VideoControls(p, stage, view, screen, onSave, () -> openElsewhere.accept(file));
+        bar.repeat(repeating);
         bar.onSeek(MediaPlayers.endsEarly(p, () -> failed.accept("ended early")));
         controls = bar;
         ((BorderPane) stage.getScene().getRoot()).setBottom(bar);
@@ -250,7 +253,10 @@ final class VideoViewer {
 
     private void release() {
         VideoControls c = controls;
-        if (c != null) c.dispose();
+        if (c != null) {
+            repeating = c.repeats(); // a player made again for this video keeps it
+            c.dispose();
+        }
         controls = null;
         MediaPlayer p = player;
         if (p == null) return;

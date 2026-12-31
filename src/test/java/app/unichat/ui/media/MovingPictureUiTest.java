@@ -320,6 +320,38 @@ class MovingPictureUiTest {
         }
     }
 
+    /** "Repeat" chosen, then the player made again (it looped far too early): the new one repeats too, and says so. */
+    @Test
+    void aPlayerMadeAgainKeepsTheRepeatChosen() throws Exception {
+        Path clip = mp4("clip.mp4", 250);
+        StackPane root = FxWait.fx(StackPane::new);
+        Stage owner = window(root);
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer first = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            FxWait.onFx(() -> repeatButton(viewer, "video.repeat").fire());
+            assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(first::getCycleCount), "repeats");
+            FxWait.onFx(() -> Present.of(first.getOnRepeat()).run()); // looped far too early: made again
+            FxWait.until("a new player plays", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p != first && p.getStatus() == MediaPlayer.Status.PLAYING);
+            MediaPlayer now = Present.of(FxWait.fx(() -> (MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER)));
+            assertEquals(MediaPlayer.INDEFINITE, (int) FxWait.fx(now::getCycleCount), "the new one repeats too");
+            assertNotNull(FxWait.fx(() -> repeatButton(viewer, "video.repeatOff")), "and its button says so");
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    private static javafx.scene.control.Button repeatButton(Stage viewer, String key) {
+        return (javafx.scene.control.Button) viewer.getScene().getRoot().lookupAll(".button").stream()
+                .filter(n -> app.unichat.support.I18n.t(key).equals(n.getAccessibleText())).findFirst().orElseThrow();
+    }
+
     /**
      * Disposed off the FX thread while JavaFX's timer still updated its time there, a player threw "this.gstMedia is
      * null" on the FX thread (the person's Windows log): it's stopped, and heard stopped, before it's disposed.
