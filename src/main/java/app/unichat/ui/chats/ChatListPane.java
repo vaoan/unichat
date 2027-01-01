@@ -42,6 +42,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 /**
  * Left column: the chat list as the core draws it ({@link ChatList}): title, search, quick filters ({@link FilterBar}),
@@ -82,8 +83,11 @@ public final class ChatListPane extends VBox {
     private final FolderView folderView;
     /** The drawing asked for: once per change, whatever asked (the core, a move told, the window's own redraw). */
     private final FxCoalescer redraw = new FxCoalescer(this::refresh);
-    /** What to do once the next drawing is on screen (focus where the person went). */
-    private @Nullable Runnable afterDrawn;
+    /**
+     * What to do once a drawing shows where the person went (focus there). The core hears a move after the draws already
+     * asked, so a draw of the place before it (a change of the core's, the window's own redraw) doesn't use it up.
+     */
+    private @Nullable AfterDrawn afterDrawn;
     private Runnable onDrawn = () -> { };
     /** The core's choice of the folders (the rail's). */
     private static final String FOLDERS = "view:" + View.FOLDERS.name();
@@ -112,7 +116,7 @@ public final class ChatListPane extends VBox {
         folderView = new FolderView(menus, this::newCell, this::openRow, this::arrowOnto,
                 id -> kept.move(s -> s.openFolder(id)), this::rowMenu);
         folderView.setOnLeave(() -> {
-            afterDrawn = list::requestFocus;
+            afterDrawn = new AfterDrawn(() -> !foldersOpen(), list::requestFocus);
             kept.move(s -> s.show(View.INBOX));
         });
         setVgrow(folderView, Priority.ALWAYS);
@@ -240,7 +244,7 @@ public final class ChatListPane extends VBox {
 
     /** Tells the core choice {@code id} (a filter, an account, new chat, recover; a rail button): the folders chosen get the keyboard once drawn. */
     public void choose(String id) {
-        if (FOLDERS.equals(id)) afterDrawn = folderView::focus;
+        if (FOLDERS.equals(id)) afterDrawn = new AfterDrawn(this::foldersOpen, folderView::focus);
         kept.ask(() -> chatList.choose(id));
     }
 
@@ -323,9 +327,11 @@ public final class ChatListPane extends VBox {
         tiles.draw(favorites, v.favorites());
         Nodes.show(list, server == null && !folders);
         Nodes.show(folderView, folders && server == null);
-        Runnable after = afterDrawn;
-        afterDrawn = null;
-        if (after != null) after.run();
+        AfterDrawn after = afterDrawn;
+        if (after != null && after.shown().getAsBoolean()) {
+            afterDrawn = null;
+            after.then().run();
+        }
         onDrawn.run();
     }
 
@@ -392,14 +398,27 @@ public final class ChatListPane extends VBox {
     /** Shows a server's channels over the list, the keyboard on them once drawn. */
     private void openSpace(String id) {
         arrowedRow = id;
-        afterDrawn = channels::focusList;
+        afterDrawn = channelsShown(id);
         kept.move(s -> s.openSpace(id));
+    }
+
+    /** What {@link #afterDrawn} waits for ({@code shown}, asked of each drawing) and does then. */
+    private record AfterDrawn(BooleanSupplier shown, Runnable then) {}
+
+    /** The keyboard on server {@code id}'s channels, once a drawing shows them. */
+    private AfterDrawn channelsShown(String id) {
+        return new AfterDrawn(() -> id.equals(channels.openId()), channels::focusList);
+    }
+
+    /** The keyboard in folder {@code id}, once a drawing shows it. */
+    private AfterDrawn folderShown(String id) {
+        return new AfterDrawn(() -> id.equals(folderView.openId()), folderView::focus);
     }
 
     /** Back to the list, on the server you came from. */
     private void closeSpace() {
         String was = channels.openId();
-        afterDrawn = () -> backOn(was);
+        afterDrawn = new AfterDrawn(() -> !channels.isOpen(), () -> backOn(was));
         kept.move(s -> s.openSpace(null));
     }
 
@@ -432,14 +451,14 @@ public final class ChatListPane extends VBox {
 
     /** Shows the list of folders (the core's: over an unfiltered inbox, unsearched), the keyboard on it once drawn. */
     public void showFolders() {
-        afterDrawn = folderView::focus;
+        afterDrawn = new AfterDrawn(this::foldersOpen, folderView::focus);
         kept.move(s -> s.show(View.FOLDERS));
     }
 
     /** Goes into the folder called {@code name} (snapshot diagnostics). */
     public void showFolder(String name) {
         svc.folders().stream().filter(f -> f.name().equals(name)).findFirst().ifPresent(f -> {
-            afterDrawn = folderView::focus;
+            afterDrawn = folderShown(f.id());
             kept.move(s -> s.openFolder(f.id()));
         });
     }
@@ -500,9 +519,9 @@ public final class ChatListPane extends VBox {
         switch (kind) {
             case SERVER -> {
                 arrowedRow = id;
-                afterDrawn = channels::focusList;
+                afterDrawn = channelsShown(id);
             }
-            case FOLDER -> afterDrawn = folderView::focus;
+            case FOLDER -> afterDrawn = folderShown(id);
             case CHAT -> {
                 selectedId = id;
                 onChatAsked.accept(id);
