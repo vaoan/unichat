@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestTemplate;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -101,6 +102,7 @@ class VideoControlsPressUiTest {
         OwnPlayers.playing(v, "the video plays");
         FxWait.until("its length known", () -> p().getTotalDuration().toSeconds() > SECONDS - 1);
         FxWait.settled();
+        GoodClipsPlay.Tries.holding(); // the player it presses: one made in its place (Windows) spoils the run
     }
 
     /** The viewer's player now (UI thread): never one held from the start, which Windows may have replaced. */
@@ -108,9 +110,37 @@ class VideoControlsPressUiTest {
         return OwnPlayers.current(Present.of(viewer));
     }
 
-    private Button button(String text) throws InterruptedException {
+    /**
+     * The viewer's node that {@code is} picks, found now, inside {@link OwnPlayers#until}: a player made again (Windows'
+     * early ends, #32's tries) takes the last one's picture and bar down, so what's pressed is found again before each
+     * press, never held across a wait ("not on screen"), and a viewer that gave up fails with what it showed.
+     */
+    private <N extends Node> N onViewer(String what, Class<N> type, java.util.function.Predicate<Node> is) throws InterruptedException {
         Stage v = Present.of(viewer);
-        return (Button) PersonWindow.control(FxWait.fx(() -> v.getScene().getRoot()), text);
+        List<N> found = new CopyOnWriteArrayList<>();
+        OwnPlayers.until(v, what + " on the viewer", () -> {
+            found.clear();
+            v.getScene().getRoot().lookupAll("*").stream().filter(n -> type.isInstance(n) && PersonWindow.shown(n) && is.test(n))
+                    .findFirst().ifPresent(n -> found.add(type.cast(n)));
+            return !found.isEmpty();
+        });
+        return found.getFirst();
+    }
+
+    private Button button(String text) throws InterruptedException {
+        return onViewer("\"" + text + "\"", Button.class, n -> PersonWindow.says(n, text));
+    }
+
+    private Slider slider(String text) throws InterruptedException {
+        return onViewer("\"" + text + "\"", Slider.class, n -> PersonWindow.says(n, text));
+    }
+
+    private javafx.scene.media.MediaView picture() throws InterruptedException {
+        return onViewer("its picture", javafx.scene.media.MediaView.class, n -> true);
+    }
+
+    private Node speed() throws InterruptedException {
+        return onViewer("its speed button", Node.class, n -> n.getStyleClass().contains("video-speed"));
     }
 
     /** Pressed as a person does, after checking it says what it is and the keyboard can reach it. */
@@ -134,15 +164,16 @@ class VideoControlsPressUiTest {
         return FxWait.fx(() -> p().getTotalDuration().toSeconds() * tenths / 10);
     }
 
-    /** The play/pause button: the first of the bar's, whatever it says now. */
-    private Button toggle() {
-        return (Button) Present.of(viewer).getScene().getRoot().lookupAll(".button").stream()
-                .filter(n -> n instanceof Button b && List.of(I18n.t("video.play"), I18n.t("video.pause"), I18n.t("video.replay"))
-                        .contains(b.getAccessibleText())).findFirst().orElseThrow();
+    /** What the play/pause button says now, the first of the bar's; none while no bar shows (a player made again). UI thread. */
+    private @Nullable String toggleSays() {
+        return Present.of(viewer).getScene().getRoot().lookupAll(".button").stream()
+                .map(Node::getAccessibleText)
+                .filter(t -> List.of(I18n.t("video.play"), I18n.t("video.pause"), I18n.t("video.replay")).contains(t))
+                .findFirst().orElse(null);
     }
 
     private boolean toggleSays(String text) {
-        return text.equals(toggle().getAccessibleText());
+        return text.equals(toggleSays());
     }
 
     private void paused() throws InterruptedException {
@@ -150,7 +181,8 @@ class VideoControlsPressUiTest {
         FxWait.until("paused", () -> p().getStatus() == MediaPlayer.Status.PAUSED);
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"media/VideoControls.java:VideoControls.video.pause", "media/VideoControls.java:VideoControls.video.back10", "media/VideoControls.java:VideoControls.video.forward10",
             "media/VideoControls.java:VideoControls.view.setOnMouseClicked"})
     void playPauseAndTheTenSecondJumps() throws Exception {
@@ -164,15 +196,14 @@ class VideoControlsPressUiTest {
         reaches(t + 10, "ten seconds on");
         press(I18n.t("video.back10"));
         reaches(t, "ten seconds back");
-        Node picture = FxWait.fx(() -> Present.of(viewer).getScene().getRoot().lookupAll("*").stream()
-                .filter(javafx.scene.media.MediaView.class::isInstance).findFirst().orElseThrow());
-        person().press(picture);
+        person().press(picture());
         FxWait.until("a click on the picture plays", () -> p().getStatus() == MediaPlayer.Status.PLAYING);
-        person().press(picture);
+        person().press(picture());
         FxWait.until("and pauses", () -> p().getStatus() == MediaPlayer.Status.PAUSED);
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"media/VideoControls.java:VideoControls.video.mute", "media/VideoControls.java:VideoControls.video.repeat", "media/VideoControls.java:VideoControls.video.onTop",
             "media/VideoControls.java:VideoControls.video.fullScreen"})
     void theTogglesTurnOnAndOff() throws Exception {
@@ -202,7 +233,8 @@ class VideoControlsPressUiTest {
         FxWait.until("a window again", () -> !v.isFullScreen());
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"media/VideoControls.java:VideoControls.saveButton", "media/VideoControls.java:VideoControls.video.openElsewhere", "media/VideoControls.java:VideoControls.video.saveFrame"})
     void saveOpenElsewhereAndSaveTheFrame() throws Exception {
         playing();
@@ -218,41 +250,41 @@ class VideoControlsPressUiTest {
         assertTrue(thrown.stream().allMatch(e -> e instanceof UnsupportedOperationException), "only the missing dialog: " + thrown);
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"media/VideoControls.java:speed", "media/VideoControls.java:speedMenu.item"})
     void theSpeedMenuStaysOpenWhileThePointerGoesToItAndSetsTheSpeed() throws Exception {
         playing();
-        Node speed = FxWait.fx(() -> Present.of(viewer).getScene().getRoot().lookup(".video-speed"));
-        Person.reachable(speed);
+        Person.reachable(speed());
         Person pp = person();
         try {
-            Person.Opened menu = pp.opens(speed).staysWhilePointerLeaves();
+            Person.Opened menu = pp.opens(speed()).staysWhilePointerLeaves();
             assertEquals(java.util.Arrays.stream(VideoControls.RATES).mapToObj(VideoControls::rateLabel).toList(), FxWait.fx(menu::texts));
             menu.choose(VideoControls.rateLabel(1.5));
             menu.closed();
             assertEquals(1.5, FxWait.fx(() -> p().getRate()), 1e-6, "the speed chosen");
-            pp.opens(speed).dismiss();
+            pp.opens(speed()).dismiss();
             assertEquals(1.5, FxWait.fx(() -> p().getRate()), 1e-6, "Esc chose nothing");
         } finally {
-            Person.Opened back = pp.opens(speed);
+            Person.Opened back = pp.opens(speed());
             back.choose(VideoControls.rateLabel(1)); // the next video starts at the speed last chosen: leave it at 1×
             back.closed();
         }
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"media/VideoControls.java:replayButton.video.replay", "key:TO_END", "key:TO_START"})
     void atTheEndWatchAgainPlaysItFromTheStart() throws Exception {
         playing();
         Person pp = person();
         pp.keys(KeyCode.END);
-        FxWait.until("watch again shows at the end", () -> Present.of(viewer).getScene().getRoot().lookup(".video-replay") != null);
-        Button replay = FxWait.fx(() -> (Button) Present.of(viewer).getScene().getRoot().lookup(".video-replay"));
+        Button replay = onViewer("watch again, at the end", Button.class, n -> n.getStyleClass().contains("video-replay"));
         Person.accessible(replay);
         pp.press(replay);
         Waits.until("plays from the start, and its button says so", () -> p().getStatus() == MediaPlayer.Status.PLAYING
                 && Present.of(viewer).getScene().getRoot().lookup(".video-replay") == null && toggleSays(I18n.t("video.pause")),
-                () -> p().getStatus() + ", the toggle says " + toggle().getAccessibleText());
+                () -> p().getStatus() + ", the toggle says " + toggleSays());
         paused();
         pp.keys(KeyCode.DIGIT5);
         reaches(tenths(5), "halfway");
@@ -260,7 +292,8 @@ class VideoControlsPressUiTest {
         reaches(0, "Home: the start");
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"key:PLAY_PAUSE", "key:SEEK_0", "key:SEEK_10", "key:SEEK_20", "key:SEEK_30", "key:SEEK_40", "key:SEEK_50",
             "key:SEEK_60", "key:SEEK_70", "key:SEEK_80", "key:SEEK_90", "key:SEEK_BACK", "key:SEEK_FORWARD", "key:SKIP_BACK",
             "key:SKIP_FORWARD"})
@@ -290,7 +323,8 @@ class VideoControlsPressUiTest {
         FxWait.until("K plays", () -> p().getStatus() == MediaPlayer.Status.PLAYING);
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers({"key:MUTE", "key:LOUDER", "key:QUIETER", "key:FASTER", "key:SLOWER", "key:FRAME_NEXT", "key:FRAME_PREVIOUS"})
     void theKeysChangeTheSoundTheSpeedAndStepFrames() throws Exception {
         playing();
@@ -325,7 +359,8 @@ class VideoControlsPressUiTest {
      * the step took the clip's own running for its landing, stopped there, and macOS's paused seek put it on the key
      * frame before, up to 2 s behind where it was paused.
      */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void aFrameStepPressedWhileItPlaysLandsPastWhereItPaused() throws Exception {
         playing(TestClips.sparseKeyFrames(dir.resolve("keys.mp4"), SECONDS));
         // Well between two key frames (one every 2 s), so the one before is far behind where it pauses.
@@ -335,19 +370,20 @@ class VideoControlsPressUiTest {
             return p().getStatus() == MediaPlayer.Status.PLAYING && before[0] > 2 && before[0] % 2 > 0.5 && before[0] % 2 < 1;
         }, () -> "at " + before[0] + ", " + p().getStatus());
         person().keys(KeyCode.PERIOD);
-        Waits.until("the step done, paused", () -> !controls().stepping() && p().getStatus() == MediaPlayer.Status.PAUSED,
+        Waits.until("the step done, paused", () -> !stepping() && p().getStatus() == MediaPlayer.Status.PAUSED,
                 () -> "at " + p().getCurrentTime().toSeconds() + ", " + p().getStatus());
         double landed = at();
         assertTrue(landed > before[0], "a frame on from where it paused, not the key frame before: from " + before[0] + " to " + landed);
     }
 
     /** Playing again ends a frame step still on its way: one going further would move the clip as it plays. */
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     void playingAgainEndsAFrameStepOnItsWay() throws Exception {
         playing();
         paused();
         assertEquals(List.of(true, false), FxWait.fx(() -> {
-            VideoControls c = controls();
+            VideoControls c = Present.of(controls());
             c.frameStep(1);
             boolean was = c.stepping();
             c.togglePlay();
@@ -355,12 +391,34 @@ class VideoControlsPressUiTest {
         }), "a step on its way, then none once it plays");
     }
 
-    /** The viewer's bar (UI thread). */
-    private VideoControls controls() {
+    /**
+     * A player made again mid-test (Windows: it ended early; forced here) takes the old picture down: a press finds the
+     * new one ({@link #onViewer}), where the one found before said "not on screen" (CI run 53111371578).
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void aPressAfterThePlayerIsMadeAgainReachesTheNewOne() throws Exception {
+        playing();
+        MediaPlayer first = FxWait.fx(this::p);
+        FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnEndOfMedia()))); // ended far too early: made again
+        FxWait.until("a new player plays", () -> p() != first && p().getStatus() == MediaPlayer.Status.PLAYING);
+        person().press(picture());
+        FxWait.until("the click on the new picture pauses it", () -> p() != first && p().getStatus() == MediaPlayer.Status.PAUSED);
+    }
+
+    /** Whether the bar now has a frame step on its way; none while no bar shows (a player made again). UI thread. */
+    private boolean stepping() {
+        VideoControls c = controls();
+        return c != null && c.stepping();
+    }
+
+    /** The viewer's bar now, or null while none shows (a player made again). UI thread. */
+    private @Nullable VideoControls controls() {
         return (VideoControls) ((javafx.scene.layout.BorderPane) Present.of(viewer).getScene().getRoot()).getBottom();
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers("media/VideoControls.java:position.position")
     void theSeekBarDraggedOrMovedWithTheArrowsMovesThroughTheVideo() throws Exception {
         playing();
@@ -368,7 +426,7 @@ class VideoControlsPressUiTest {
         Person pp = person();
         pp.keys(KeyCode.HOME);
         reaches(0, "the start");
-        Slider bar = (Slider) PersonWindow.control(FxWait.fx(() -> Present.of(viewer).getScene().getRoot()), I18n.t("video.position"));
+        Slider bar = slider(I18n.t("video.position"));
         Person.reachable(bar);
         double width = FxWait.fx(bar::getWidth);
         pp.drag(Sliders.thumb(bar), width / 2, 0);
@@ -376,8 +434,8 @@ class VideoControlsPressUiTest {
         Waits.until("the thumb dragged half the bar: about halfway in", () -> {
             double now = p().getCurrentTime().toSeconds();
             return now > total * 0.4 && now < total * 0.7;
-        }, () -> "at " + p().getCurrentTime().toSeconds() + " of " + total + ", the bar at " + bar.getValue());
-        pp.tabTo(bar);
+        }, () -> "at " + p().getCurrentTime().toSeconds() + " of " + total);
+        pp.tabTo(slider(I18n.t("video.position")));
         double t = at();
         pp.keys(KeyCode.RIGHT);
         reaches(t + 5, "→ on the bar: five on");
@@ -385,21 +443,23 @@ class VideoControlsPressUiTest {
         reaches(t, "← on the bar: five back");
     }
 
-    @Test
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @Covers("media/VideoControls.java:volume")
     void theVolumeDraggedOrMovedWithTheArrowsChangesTheSoundAStepAtATime() throws Exception {
         playing();
         Person pp = person();
-        Slider volume = (Slider) PersonWindow.control(FxWait.fx(() -> Present.of(viewer).getScene().getRoot()), I18n.t("video.volume"));
-        Person.reachable(volume);
-        double width = FxWait.fx(volume::getWidth);
+        Slider found = slider(I18n.t("video.volume"));
+        Person.reachable(found);
+        double width = FxWait.fx(found::getWidth);
         try {
-            pp.drag(Sliders.thumb(volume), -Sliders.fromStart(volume), 0);
+            pp.drag(Sliders.thumb(found), -Sliders.fromStart(found), 0);
             assertEquals(0, FxWait.fx(() -> p().getVolume()), 1e-6, "dragged all the way left: silent");
+            Slider volume = slider(I18n.t("video.volume"));
             pp.drag(Sliders.thumb(volume), width / 2, 0);
             double half = FxWait.fx(() -> p().getVolume());
             assertTrue(half > 0.25 && half < 0.85, "dragged half its length: about half the sound, not " + half);
-            pp.tabTo(volume);
+            pp.tabTo(slider(I18n.t("video.volume")));
             pp.keys(KeyCode.RIGHT);
             assertEquals(half + 0.1, FxWait.fx(() -> p().getVolume()), 1e-6, "→ on it: a step louder, as ↑ is elsewhere");
             pp.keys(KeyCode.LEFT);
@@ -409,7 +469,7 @@ class VideoControlsPressUiTest {
             pp.keys(KeyCode.DOWN);
             assertEquals(half, FxWait.fx(() -> p().getVolume()), 1e-6, "↓ a step quieter");
         } finally {
-            FxWait.onFx(() -> volume.setValue(1)); // the next video starts at the volume last set: leave it whole
+            FxWait.onFx(VideoControls::forgetWhatCarriesOver); // the next video starts at the volume last set: leave it whole
         }
     }
 
