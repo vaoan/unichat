@@ -218,7 +218,8 @@ class WebBarsUiTest {
      * Changes of the bars told in a row have the page ask for them one call at a time, and once more after, never once each.
      * Its asks are counted while held, so other news (the disk, the update check, the demo's own) can't add one meanwhile:
      * news coming while an ask is on its way only asks once more after it, however many (CI: one late news merged into the
-     * held ask made the count one short of one ask a news).
+     * held ask made the count one short of one ask a news). The hold starts only while no ask is on its way: one already
+     * going came back held, counted as none.
      */
     @Test
     void barChangesInARowAskForTheBarsOneAtATime() throws Exception {
@@ -226,9 +227,12 @@ class WebBarsUiTest {
             p.beforeEachLoad(WebSteps.WATCH + "window.banners = watch('bars', 'banner');");
             ready(p, core);
             settled(p);
-            // Held from now, its count read in the same turn of the page: no ask can start in between.
-            int asked = Integer.parseInt(Present.of(p.eval("Object.assign(window.banners, {holding: true, most: 0}) && String(window.banners.asked)")));
-            int heard = Integer.parseInt(Present.of(p.eval("String(window.heard.bars ?? 0)")));
+            // Held from a look that sees no ask on its way, its counts kept in that same turn of the page: an ask of other
+            // news already going when the hold began came back held though it never counted as one (at most 0, CI).
+            p.waitFor("window.banners.now === 0 && Object.assign(window.banners, {holding: true, most: 0, from: window.banners.asked,"
+                    + " heardFrom: window.heard.bars ?? 0})");
+            int asked = Integer.parseInt(Present.of(p.eval("String(window.banners.from)")));
+            int heard = Integer.parseInt(Present.of(p.eval("String(window.banners.heardFrom)")));
             for (ConnectionState s : List.of(ConnectionState.CONNECTING, ConnectionState.ONLINE, ConnectionState.CONNECTING)) svc.connection(s, true);
             p.waitFor("window.heard.bars >= " + (heard + 3) + " && window.banners.held.length === 1");
             assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
