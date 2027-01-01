@@ -10,7 +10,9 @@ import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.media.MediaView;
@@ -44,8 +46,8 @@ final class InlineVideo extends StackPane {
     private @Nullable PlayerTries tries;
     /** Whether it plays the copy ffmpeg made ({@link PlayableCopy}): its players failing, the file chip comes. */
     private boolean copied;
-    /** Shown while the copy is being made. */
-    private final ProgressIndicator converting = new ProgressIndicator();
+    /** "Preparing the video…", shown while its next player is waited for or its copy made, until one plays. */
+    private final VBox preparing = preparingBox();
     /** The copy being made: stopped when it's let go. */
     private @Nullable Future<?> copying;
     private long generation;
@@ -59,8 +61,6 @@ final class InlineVideo extends StackPane {
         view.setFitHeight(height);
         view.setPreserveRatio(true);
         getChildren().add(view);
-        converting.setMaxSize(28, 28);
-        converting.setAccessibleText(I18n.t("video.preparing"));
         visibility.setCycleCount(Timeline.INDEFINITE);
         start.setOnFinished(e -> load());
         if (Theme.reduceMotion()) {
@@ -102,6 +102,9 @@ final class InlineVideo extends StackPane {
         MediaPlayers.endsEarlyOrStalls(p, why -> {
             if (mine == generation) didntPlay(file, why);
         });
+        MediaPlayers.onStatus(p, st -> {
+            if (st == MediaPlayer.Status.PLAYING && mine == generation) getChildren().remove(preparing);
+        });
         view.setMediaPlayer(p);
         MediaPlayers.play(p);
         visibility.playFromStart();
@@ -126,6 +129,7 @@ final class InlineVideo extends StackPane {
         tries = t;
         copied = copy;
         long mine = generation;
+        getChildren().add(preparing); // the next player, or the copy: either says so until it plays
         t.failed(why, copy ? "file chip" : "converting it", () -> {
             if (mine == generation && getScene() != null) play(file);
         }, () -> {
@@ -137,10 +141,9 @@ final class InlineVideo extends StackPane {
     /** Its players kept failing: a copy ffmpeg made plays instead, with players of its own ({@link PlayableCopy}). */
     private void convert(Path file) {
         long mine = generation;
-        getChildren().add(converting);
+        if (!getChildren().contains(preparing)) getChildren().add(preparing);
         copying = PlayableCopy.make(PlayableCopy.For.CHAT, WHERE, file, d -> { }, copy -> {
             if (mine != generation || getScene() == null) return; // released meanwhile
-            getChildren().remove(converting);
             tries = new PlayerTries(WHERE, copy);
             copied = true;
             play(copy);
@@ -158,7 +161,7 @@ final class InlineVideo extends StackPane {
         generation++;
         tries = null;
         copied = false;
-        getChildren().remove(converting);
+        getChildren().remove(preparing);
         if (copying != null) copying.cancel(true);
         copying = null;
         start.stop();
@@ -167,5 +170,18 @@ final class InlineVideo extends StackPane {
         view.setMediaPlayer(null);
         if (player != null) MediaPlayers.letGo(player);
         player = null;
+    }
+
+    /** A spinner and "Preparing the video…", over the clip's place. */
+    private static VBox preparingBox() {
+        ProgressIndicator spin = new ProgressIndicator();
+        spin.setMaxSize(28, 28);
+        spin.setAccessibleText(I18n.t("video.preparing"));
+        Label what = new Label(I18n.t("video.preparing"));
+        what.setWrapText(true);
+        VBox box = new VBox(6, spin, what);
+        box.setAlignment(javafx.geometry.Pos.CENTER);
+        box.setMouseTransparent(true); // a press still opens the clip
+        return box;
     }
 }

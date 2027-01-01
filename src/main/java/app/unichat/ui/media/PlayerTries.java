@@ -10,13 +10,16 @@ import java.nio.file.Path;
  * is made a moment later, the wait doubling each time, up to {@link #TRIES} players; then the fallback (a copy ffmpeg
  * made, a file chip, the failure screen). Each failure is said in the log ({@link MediaLog}). JavaFX's player on Windows
  * fails about one good clip in ten, several in a row now and then (CI: one clip three times running), and plays the
- * same file the next time: a race in it, not the file. One more player wasn't enough.
+ * same file the next time: a race in it, not the file. One more player wasn't enough, nor four within a second: its
+ * failures come in bursts of seconds (CI, 2027-01-01: half of all fresh players, every one for several seconds), so
+ * the tries are spread over about 8 s ({@link #waitAfter}), the video and the chat's tile saying "preparing the video…"
+ * meanwhile.
  */
 final class PlayerTries {
     /** Players made for one file before its fallback. */
-    static final int TRIES = 4;
-    /** The wait before the second player; each after it waits twice the one before. */
-    static final Duration FIRST_WAIT = Duration.millis(150);
+    static final int TRIES = 6;
+    /** The wait before the second player; each after it waits twice the one before: 7.75 s from the first to the last. */
+    static final Duration FIRST_WAIT = Duration.millis(250);
 
     /** How a wait is waited: {@code then} runs on the FX thread once it's over. */
     @FunctionalInterface
