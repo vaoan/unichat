@@ -218,11 +218,6 @@ final class SavedMedia {
         stopped = true;
     }
 
-    /** Whether {@link #stop} was called. */
-    boolean stopped() {
-        return stopped;
-    }
-
     private synchronized Set<String> current() {
         return wanted;
     }

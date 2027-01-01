@@ -199,13 +199,16 @@ class SavedMediaTest {
         assertNull(s.find("a"));
     }
 
-    /** The Matrix session stops its favourites' copies with everything else it runs. */
+    /**
+     * The Matrix session stops its favourites' copies with everything else it runs: once stopped (its work threads gone
+     * too, here), a keep asks them for nothing (one that did would be refused, {@link java.util.concurrent.RejectedExecutionException}).
+     */
     @Test
     void aSessionStoppedStopsItsFavouritesCopies() {
         MatrixChatService svc = new MatrixChatService("http://127.0.0.1:9", "@me:x", "t");
-        assertFalse(svc.media().stopped());
         svc.stop();
-        assertTrue(svc.media().stopped());
+        svc.core().io.shutdown();
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> svc.keepSaved(Set.of("mxc://localhost/favourite")), "a keep of a session that ended");
     }
 
     @Test

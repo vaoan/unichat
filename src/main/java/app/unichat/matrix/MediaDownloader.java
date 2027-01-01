@@ -250,11 +250,6 @@ final class MediaDownloader {
         saved.stop();
     }
 
-    /** Whether {@link #stop} was called. */
-    boolean stopped() {
-        return saved.stopped();
-    }
-
     /** The favourites from now on, each with its own copy. */
     void save(java.util.Collection<String> urls) {
         saved.keep(urls);

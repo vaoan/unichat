@@ -57,17 +57,17 @@ public final class Person {
     }
 
     /**
-     * Whether {@code e} came from the headless platform itself, not from what it draws: its first frame past the JDK is in
-     * {@code com.sun.glass.ui.headless} (JavaFX 27's {@code HeadlessWindow.blit} copying a frame into a buffer of another
-     * size now and then, CI 2026-12-31). A window's own error always has a frame of its own, or of JavaFX's controls, first.
+     * Whether {@code e} is the headless platform's one known fault, not the window's: JavaFX 27's {@code HeadlessWindow.blit}
+     * copying a frame into a buffer of another size now and then (an {@link IndexOutOfBoundsException} whose first frame
+     * past the JDK is {@code blit}, CI 2026-12-31). Anything else, whichever class threw it, fails the test.
      */
     static boolean headlessPlatforms(Throwable e) {
-        for (StackTraceElement f : e.getStackTrace()) {
-            String c = f.getClassName();
-            if (c.startsWith("java.") || c.startsWith("jdk.")) continue;
-            return c.startsWith("com.sun.glass.ui.headless.");
-        }
-        return false;
+        if (!(e instanceof IndexOutOfBoundsException)) return false;
+        return java.util.Arrays.stream(e.getStackTrace())
+                .filter(f -> !f.getClassName().startsWith("java.") && !f.getClassName().startsWith("jdk."))
+                .findFirst()
+                .map(f -> f.getClassName().equals("com.sun.glass.ui.headless.HeadlessWindow") && f.getMethodName().equals("blit"))
+                .orElse(false);
     }
 
     /** The pointer onto {@code n}'s middle, from wherever it was (it passes into it as a hand does: entered, moved). */
@@ -492,14 +492,21 @@ public final class Person {
 
     /** What {@code owner} opened, which {@code from} was pressed for (the pointer leaves {@code from}). */
     private Opened opened(Node owner, Node from, List<Window> before) throws InterruptedException {
-        FxWait.until("something opens from " + owner + ", or it leaves its window", () -> openedBy(owner, before) != null || owner.getScene() == null);
+        FxWait.until("something opens from " + owner + ", or it leaves its window", () -> openedBy(owner, before) != null || offScreen(owner));
         if (FxWait.fx(() -> openedBy(owner, before)) == null) {
             FxWait.settled(); // a row drawn again as its menu opens: the menu may come a pulse after
             if (FxWait.fx(() -> openedBy(owner, before)) == null) {
-                throw new AssertionError(owner + " left its window before anything opened from it: what showed it was drawn again or taken down");
+                throw new AssertionError(owner + " left its window before anything opened from it: what showed it was drawn again or taken down, or its window closed");
             }
         }
         return new Opened(from, Present.of(FxWait.<@Nullable PopupWindow, RuntimeException>fx(() -> openedBy(owner, before))), before);
+    }
+
+    /** {@code n} is in no window that shows: taken out of its scene, or its window closed. */
+    private static boolean offScreen(Node n) {
+        javafx.scene.Scene s = n.getScene();
+        Window w = s == null ? null : s.getWindow();
+        return w == null || !w.isShowing();
     }
 
     /**

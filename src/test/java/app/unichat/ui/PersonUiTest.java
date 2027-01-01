@@ -209,6 +209,53 @@ class PersonUiTest {
         assertTrue(String.valueOf(caught.getMessage()).contains("IndexOutOfBounds"), caught.getMessage());
     }
 
+    /** A row drawn again as its menu opens, the menu coming a frame after: it's still what the press opened. */
+    @Test
+    void aMenuThatComesAFrameAfterItsOpenerWasDrawnAgainIsWhatItOpened() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> {
+            javafx.geometry.Bounds b = a.localToScreen(a.getBoundsInLocal());
+            javafx.stage.Window w = a.getScene().getWindow();
+            ((javafx.scene.layout.Pane) a.getParent()).getChildren().remove(a);
+            new javafx.animation.AnimationTimer() {
+                private int frames;
+
+                @Override public void handle(long now) {
+                    if (++frames < 4) return; // after the press has settled: only the second look sees it
+                    stop();
+                    menu("late").show(w, b.getMinX(), b.getMaxY());
+                }
+            }.start();
+        }));
+        Person.Opened menu = p().opens(a);
+        assertEquals(List.of("late one", "late two"), FxWait.fx(menu::texts));
+        menu.dismiss();
+    }
+
+    /** The window closing as its button is pressed, nothing opening: it fails at once, not at JUnit's limit. */
+    @Test
+    void anOpenerWhoseWindowClosesBeforeAnythingOpensFailsAtOnce() throws Exception {
+        Button a = java.util.Objects.requireNonNull(anchored);
+        FxWait.onFx(() -> a.setOnAction(e -> a.getScene().getWindow().hide()));
+        AssertionError e = assertThrows(AssertionError.class, () -> p().opens(a));
+        assertTrue(String.valueOf(e.getMessage()).contains("its window closed"), e.getMessage());
+    }
+
+    /** Only that one fault is the platform's: another error from its classes, or another error from blit, is a window's to answer for. */
+    @Test
+    void anyOtherErrorFromTheHeadlessPlatformStillFails() {
+        StackTraceElement blit = new StackTraceElement("com.sun.glass.ui.headless.HeadlessWindow", "blit", "HeadlessWindow.java", 333);
+        StackTraceElement view = new StackTraceElement("com.sun.glass.ui.headless.HeadlessView", "_uploadPixels", "HeadlessView.java", 95);
+        assertTrue(Person.headlessPlatforms(thrown(new IndexOutOfBoundsException(), blit)));
+        assertFalse(Person.headlessPlatforms(thrown(new IllegalStateException(), blit)), "another kind of error from blit");
+        assertFalse(Person.headlessPlatforms(thrown(new IndexOutOfBoundsException(), view)), "the same kind from another of its classes");
+    }
+
+    private static Throwable thrown(Throwable e, StackTraceElement first) {
+        e.setStackTrace(new StackTraceElement[] {new StackTraceElement("java.nio.Buffer", "checkIndex", "Buffer.java", 767), first});
+        return e;
+    }
+
     /** What moves into place a frame after it's found (a panel laid out late) is pressed where it ends, not where it was. */
     @Test
     void aPressWaitsForWhatMovesIntoPlace() throws Exception {

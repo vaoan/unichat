@@ -41,7 +41,7 @@ class TasksTest {
     private final ManualLater later = new ManualLater();
     private final MovingClock clock = new MovingClock();
     private final AtomicInteger told = new AtomicInteger();
-    private final Sender sender = new Sender();
+    private final FakeSender sender = new FakeSender();
     /** The queue's own waits (between files, before a retry), run when the test says. */
     private final List<Runnable> queueWaits = new CopyOnWriteArrayList<>();
     private final UploadQueue queue = new UploadQueue(sender.messaging(), (ms, r) -> queueWaits.add(r), null);
@@ -72,35 +72,6 @@ class TasksTest {
         @Override public Clock withZone(ZoneId zone) { return this; }
 
         @Override public Instant instant() { return Instant.ofEpochMilli(at.get()); }
-    }
-
-    /** Sends that wait until the test ends them. */
-    private static final class Sender {
-        final List<CompletableFuture<Void>> sends = new CopyOnWriteArrayList<>();
-        /** Held here: the queue only holds its service weakly, so a proxy nobody keeps goes at the next GC and nothing is sent. */
-        private @Nullable ChatMessaging messaging;
-
-        ChatMessaging messaging() {
-            if (messaging == null) messaging = proxy();
-            return messaging;
-        }
-
-        private ChatMessaging proxy() {
-            return (ChatMessaging) java.lang.reflect.Proxy.newProxyInstance(ChatMessaging.class.getClassLoader(), // NOPMD: UseProperClassLoader, the proxy is made where its interface was loaded
-                    new Class<?>[]{ChatMessaging.class}, (proxy, method, args) -> {
-                        if (method.getDeclaringClass() == Object.class) {
-                            return switch (method.getName()) {
-                                case "hashCode" -> System.identityHashCode(proxy);
-                                case "equals" -> proxy == args[0];
-                                default -> "sender";
-                            };
-                        }
-                        if (!method.getName().equals("sendQueuedFile")) throw new UnsupportedOperationException(method.getName());
-                        CompletableFuture<Void> f = new CompletableFuture<>();
-                        sends.add(f);
-                        return f;
-                    });
-        }
     }
 
     private static final class FakeWaking implements ArchiveWaking {
@@ -289,7 +260,7 @@ class TasksTest {
     void aRetryCountsDownEachSecond() throws Exception {
         tasks.follow();
         queue.addAll(List.of(file("a.txt")));
-        sender.sends.getFirst().completeExceptionally(new IOException("offline"));
+        sender.futures.getFirst().completeExceptionally(new IOException("offline"));
         String first = java.util.Objects.requireNonNull(line(TaskLines.UPLOADS)).stage();
         assertTrue(first.contains("reintento en"), first);
         later.runDue(Tasks.COALESCE_MS); // what changing told (runAll would count down for good)
@@ -309,7 +280,7 @@ class TasksTest {
     void aBatchThatWentFineGoesAfterFiveSeconds() throws Exception {
         tasks.follow();
         queue.addAll(List.of(file("a.txt")));
-        sender.sends.getFirst().complete(null);
+        sender.futures.getFirst().complete(null);
         assertEquals(List.of("close"), java.util.Objects.requireNonNull(line(TaskLines.UPLOADS)).actions().stream().map(app.unichat.api.Bars.TaskAction::id).toList());
         later.runDue(Tasks.DONE_SHOWN_MS - 1);
         assertTrue(ids().contains(TaskLines.UPLOADS), "said for a moment");
@@ -323,7 +294,7 @@ class TasksTest {
         queue.addAll(List.of(file("a.txt"), file("b.txt")));
         tasks.act(TaskLines.UPLOADS, "cancel").get();
         assertEquals(1, queue.status().total(), "the ones left are dropped");
-        sender.sends.getFirst().completeExceptionally(new IOException("gone"));
+        sender.futures.getFirst().completeExceptionally(new IOException("gone"));
         assertTrue(queue.status().finished());
         tasks.act(TaskLines.UPLOADS, "close").get();
         assertTrue(queue.status().idle(), "closed");
@@ -406,7 +377,7 @@ class TasksTest {
         try {
             tasks.follow();
             queue.addAll(List.of(file("a.txt")));
-            sender.sends.getFirst().completeExceptionally(new IOException("offline"));
+            sender.futures.getFirst().completeExceptionally(new IOException("offline"));
             later.runDue(Tasks.COALESCE_MS);
             app.unichat.support.Seen.reset(false); // every window minimised, or the screen locked
             later.runDue(Tasks.TICK_MS); // the second due looks, and nobody sees it
@@ -444,7 +415,7 @@ class TasksTest {
         queue.addAll(List.of(file("a.txt"), file("b.txt")));
         for (int i = 0; i < 3; i++) tasks.lines(); // three redraws of the same file going up
         assertEquals(1, asked.get(), "the system is asked once for the file going up");
-        sender.sends.getFirst().complete(null);
+        sender.futures.getFirst().complete(null);
         queueWaits.forEach(Runnable::run); // the breath between files
         assertEquals("b.txt", String.valueOf(java.util.Objects.requireNonNull(queue.status().current()).file().getFileName()));
         tasks.lines();
