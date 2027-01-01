@@ -578,9 +578,14 @@ class VideoUiTest {
         Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(webm), "video", null, elsewhere::add));
         OwnPlayers.playing(viewer, "plays converted");
         // The person's own file goes to the system's player, never the viewer's converted stand-in for it.
-        javafx.scene.control.Button open = (javafx.scene.control.Button) app.unichat.ui.PersonWindow.control(
-                fx(() -> viewer.getScene().getRoot()), app.unichat.support.I18n.t("video.openElsewhere"));
-        FxWait.onFx(open::fire);
+        // Found and pressed in the turn it's seen: a player made again takes its bar down, and the one held would be gone.
+        String open = app.unichat.support.I18n.t("video.openElsewhere");
+        OwnPlayers.until(viewer, "\"" + open + "\" pressed", () -> viewer.getScene().getRoot().lookupAll(".button").stream()
+                .filter(n -> n instanceof javafx.scene.control.Button && app.unichat.ui.PersonWindow.shown(n) && app.unichat.ui.PersonWindow.says(n, open))
+                .findFirst().map(n -> {
+                    ((javafx.scene.control.Button) n).fire();
+                    return true;
+                }).orElse(false));
         FxWait.until("handed to the system's player", () -> elsewhere.size() == 1);
         assertEquals(webm, elsewhere.getFirst(), "its own file, not the converted copy");
         FxWait.onFx(() -> {
