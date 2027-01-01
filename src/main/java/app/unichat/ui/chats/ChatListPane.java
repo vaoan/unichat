@@ -382,17 +382,13 @@ public final class ChatListPane extends VBox {
             }
         }
         channels.select(selectedId);
-        if (selectedId == null) {
-            list.getSelectionModel().clearSelection();
-            return;
-        }
-        for (int i = 0; i < items.size(); i++) {
+        for (int i = 0; selectedId != null && i < items.size(); i++) {
             if (items.get(i).id().equals(selectedId)) {
                 list.getSelectionModel().select(i);
                 return;
             }
         }
-        list.getSelectionModel().clearSelection();
+        if (!KeyedSelection.held(list)) list.getSelectionModel().clearSelection(); // the row the keyboard is on stays
     }
 
     /** Shows a server's channels over the list, the keyboard on them once drawn. */

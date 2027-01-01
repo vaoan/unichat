@@ -120,9 +120,14 @@ final class SpaceChannelsView extends VBox {
     /** The rows on show. */
     List<ChatList.Row> rows() { return items; }
 
+    /**
+     * Selects row {@code rowId} (the open chat), or none when it isn't here; a row the person is on while the list has the
+     * keyboard (a first one to start from, one arrowed onto) stays, whatever the core redraws meanwhile.
+     */
     void select(@Nullable String rowId) {
         int si = -1;
         for (int i = 0; i < items.size(); i++) if (items.get(i).id().equals(rowId)) si = i;
+        if (si < 0 && KeyedSelection.held(list)) return;
         updating = true; // NOPMD: UnusedAssignment, read by the listeners the change below fires
         try {
             if (si >= 0) list.getSelectionModel().select(si);
