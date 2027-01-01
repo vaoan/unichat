@@ -8,6 +8,7 @@ import app.unichat.support.I18n;
 import app.unichat.ui.Covers;
 import app.unichat.ui.FxWait;
 import app.unichat.ui.PersonWindow;
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,7 +52,9 @@ class ListArrowsPressUiTest {
     private static void downOpensTheNext(PersonWindow pw, String what, Predicate<Node> is) throws InterruptedException {
         ListView<ChatList.Row> list = (ListView<ChatList.Row>) pw.find(what, n -> n instanceof ListView<?> && is.test(n));
         for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) pw.person.keys(KeyCode.F6);
-        FxWait.until(what + " has the keyboard", list::isFocused);
+        within(pw, list, what + " has the keyboard, a row chosen to start from",
+                () -> list.isFocused() && !list.getSelectionModel().isEmpty());
+        FxWait.settled(); // what the list does as it takes the keyboard (a server's channels choose their start row) done
         int[] downs = {0};
         String expected = FxWait.fx(() -> {
             List<ChatList.Row> rows = List.copyOf(list.getItems());
@@ -61,10 +65,23 @@ class ListArrowsPressUiTest {
             throw new AssertionError("no chat below the one chosen in " + rows);
         });
         for (int i = 0; i < downs[0]; i++) pw.person.keys(KeyCode.DOWN);
-        FxWait.until("the chat below opens: " + expected, () -> expected.equals(pw.view.currentChatId()));
+        within(pw, list, "the chat below opens: " + expected, () -> expected.equals(pw.view.currentChatId()));
         FxWait.settled(); // the chat drawn, and whatever it does with the keyboard done
         assertTrue(FxWait.fx(list::isFocused), "the keyboard stays in the list, to arrow on: it went to "
                 + FxWait.fx(() -> list.getScene().getFocusOwner()));
+    }
+
+    /**
+     * Until {@code met}: while not yet, each look says where the keyboard is, what {@code list} has chosen and which chat
+     * is open, so a wait that never ends says what it saw last.
+     */
+    private static void within(PersonWindow pw, ListView<ChatList.Row> list, String what, java.util.concurrent.Callable<Boolean> met) {
+        FxWait.until(what, () -> {
+            if (met.call()) return true;
+            throw new IllegalStateException("the keyboard on " + pw.stage.getScene().getFocusOwner() + ", the list chose "
+                    + list.getSelectionModel().getSelectedIndex() + " of " + list.getItems().stream().map(ChatList.Row::id).toList()
+                    + ", open " + pw.view.currentChatId() + ", place " + pw.view.list().placeProperty().get());
+        });
     }
 
     @Test
@@ -249,6 +266,48 @@ class ListArrowsPressUiTest {
     @Covers("chats/FolderView.java:configureChats.chatList.getSelectionModel")
     void downInAFolderOpensTheChatBelow() throws Exception {
         downOpensTheNext(inAFolder(), "the folder's chats", n -> n.getStyleClass().contains("folder-chats"));
+    }
+
+    /**
+     * The window's list role with the list drawn again once before the core hears a server opened (a change of the core,
+     * or the window's own redraw, queued ahead of it), the rest passed on as they are.
+     */
+    private static ChatList drawnFirst(ChatList real, String server) {
+        java.util.concurrent.atomic.AtomicReference<Runnable> changed = new java.util.concurrent.atomic.AtomicReference<>();
+        return (ChatList) java.lang.reflect.Proxy.newProxyInstance(ChatList.class.getClassLoader(),
+                new Class<?>[] {ChatList.class}, (proxy, m, args) -> {
+                    if (m.getName().equals("onChanged")) changed.set((Runnable) args[0]);
+                    if (m.getName().equals("open") && server.equals(args[0]) && changed.get() != null) {
+                        changed.get().run();
+                        java.util.concurrent.CompletableFuture<Void> drawn = new java.util.concurrent.CompletableFuture<>();
+                        Platform.runLater(() -> drawn.complete(null)); // after the redraw just asked
+                        drawn.get();
+                    }
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        Throwable cause = e.getCause();
+                        throw cause == null ? e : cause;
+                    }
+                });
+    }
+
+    /** A server pressed while the list draws again before the core moves: its channels still take the keyboard once shown. */
+    @Test
+    void aServerPressedTakesTheKeyboardToItsChannelsThoughAnotherDrawComesFirst() throws Exception {
+        PersonWindow pw = PersonWindow.open(new MockChatService(), PersonWindow.FAMILY,
+                r -> new app.unichat.api.WindowRoles(r.place(), r.bars(), drawnFirst(r.list(), ChatColumnPressUiTest.SERVER), r.settings(),
+                        r.look(), r.signIns(), r.newChat(), r.older(), r.commands(), r.timeline(), r.messageBox(), r.writing(), r.forwards(),
+                        r.picks()));
+        w = pw;
+        pw.person.press(ChatsPress.row(pw, ".chat-list", ChatColumnPressUiTest.SERVER));
+        FxWait.until("its channels show", () -> ChatColumnPressUiTest.SERVER.equals(ChatsPress.place(pw).spaceId()));
+        FxWait.settled();
+        @SuppressWarnings("unchecked") // the channels are the core's rows
+        ListView<ChatList.Row> channels = (ListView<ChatList.Row>) pw.find("the channels",
+                n -> n instanceof ListView<?> && n.getStyleClass().contains("space-list"));
+        assertTrue(FxWait.fx(channels::isFocused), "the channels have the keyboard, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
+        assertFalse(FxWait.fx(() -> channels.getSelectionModel().isEmpty()), "a channel chosen to arrow on from");
     }
 
     @Test
