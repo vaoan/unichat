@@ -331,6 +331,9 @@ public final class WindowStates {
         scrolledHere = l;
     }
 
+    /** Whether anyone hears scrolls now (tests: a listener gone left). */
+    boolean scrollHeard() { return scrolledHere != NOBODY_SCROLLS; }
+
     /** {@code l} hears no more (what it told is gone): nobody hears from now, unless another took its place since. */
     public synchronized void scrolledGone(BiConsumer<String, String> l) {
         if (scrolledHere == l) scrolledHere = NOBODY_SCROLLS;

@@ -66,11 +66,12 @@ final class ListChanges {
         this.states = states;
         this.later = later;
         this.followers = List.copyOf(followers);
-        this.onPlace = app.unichat.support.WeakListener.two(this, ListChanges::moved, states::removePlaceListener);
+        this.onPlace = app.unichat.support.WeakListener.<ListChanges, String, WindowState.Place>two(this, (c, window, place) -> c.moved(window),
+                states::removePlaceListener);
     }
 
     /** {@code window} moved: told whatever the list reads, as the window draws its place from it. */
-    private void moved(String window, WindowState.Place place) {
+    private void moved(String window) {
         Listening l = listening.get(window);
         if (l != null) l.told().run();
     }

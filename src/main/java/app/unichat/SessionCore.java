@@ -43,7 +43,7 @@ public final class SessionCore implements Session {
     private volatile Shown system = NOBODY;
     private volatile Runnable afterLogout = () -> { };
     /** Where the core's transcripts download this session's notes: taken back when it ends, or they held it for good. */
-    private final java.util.function.Function<String, java.util.concurrent.CompletableFuture<java.nio.file.Path>> notes;
+    private final java.util.function.Function<String, CompletableFuture<java.nio.file.Path>> notes;
 
     private SessionCore(ChatService svc) {
         this.svc = svc;

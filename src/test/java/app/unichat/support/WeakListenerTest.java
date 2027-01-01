@@ -55,6 +55,26 @@ class WeakListenerTest {
         assertTrue(ones.isEmpty() && twos.isEmpty(), "each left where it listened");
     }
 
+    @Test
+    void aHeldPartIsToldWhileItLivesAndLeavesOnceGone() {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        WeakListener.Held<Part> held = held();
+        assertTrue(Collected.collected(new WeakReference<>(new Object())), "a collection ran");
+        Part part = new Part();
+        WeakListener.Held<Part> alive = new WeakListener.Held<>(part);
+        alive.tell(p -> heard.add("told"), () -> heard.add("left"));
+        assertEquals(List.of("told"), heard, "told while it lives");
+        assertEquals(0, part.told.get(), "only what heard does");
+        WeakReference<Part> probe = new WeakReference<>(new Part());
+        assertTrue(Collected.collected(probe));
+        held.tell(p -> heard.add("told again"), () -> heard.add("left"));
+        assertEquals(List.of("told", "left"), heard, "once gone, the listener leaves");
+    }
+
+    private static WeakListener.Held<Part> held() {
+        return new WeakListener.Held<>(new Part());
+    }
+
     private static WeakReference<Part> told(List<String> heard, List<java.util.function.Consumer<String>> ones,
                                             List<java.util.function.BiConsumer<String, Integer>> twos) {
         Part part = new Part();
