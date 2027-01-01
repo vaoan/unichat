@@ -277,7 +277,7 @@ class MovingPictureUiTest {
             FxWait.onFx(() -> GoodClipsPlay.Tries.forced(Present.of(first.getOnRepeat())));
             FxWait.until("a new player plays", () -> playing(video, first));
             assertEquals(1, logged.size(), logged.toString());
-            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player in 150 ms"), logged.toString());
+            assertTrue(logged.getFirst().contains("ended early") && logged.getFirst().endsWith("trying a new player in " + Math.round(PlayerTries.FIRST_WAIT.toMillis()) + " ms"), logged.toString());
             assertFalse(FxWait.fx(() -> video.getChildren().contains(fallback)));
         } finally {
             FxWait.onFx(stage::close);
