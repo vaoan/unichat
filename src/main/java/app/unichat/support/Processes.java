@@ -97,7 +97,7 @@ public final class Processes {
      */
     @SuppressFBWarnings(value = "RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT", justification = "Process.destroyForcibly kills the process; the Process it returns is the same one")
     public static boolean read(ProcessBuilder command, long seconds, Reader reader) throws IOException, InterruptedException {
-        Process p = withoutJvmNotes(command).start();
+        Process p = start(command);
         closeInput(p);
         java.util.concurrent.ScheduledFuture<?> limit = LIMITS.schedule(() -> {
             p.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -110,6 +110,16 @@ public final class Processes {
             limit.cancel(false);
             if (p.isAlive()) stop(p);
         }
+    }
+
+    /**
+     * {@code command} started, unless this thread was interrupted: a video's copy cancelled (the person scrolled past,
+     * the window closed) before its ffmpeg started still started it, killed at once but open on the video for a moment,
+     * and on Windows that file couldn't be deleted (CI: a test's folder). The interrupt stays set for the caller.
+     */
+    private static Process start(ProcessBuilder command) throws IOException, InterruptedException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException("interrupted before " + command.command().getFirst() + " started");
+        return withoutJvmNotes(command).start();
     }
 
     /** The variables a JVM announces on its error stream ("Picked up JAVA_TOOL_OPTIONS: …") before anything of its own. */
@@ -131,7 +141,7 @@ public final class Processes {
 
     private static Ran run(ProcessBuilder command, Limit limit, @Nullable String input, @Nullable Consumer<String> eachLine)
             throws IOException, InterruptedException {
-        Process p = withoutJvmNotes(command).start();
+        Process p = start(command);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         AtomicLong heard = new AtomicLong(System.nanoTime());
         Thread reader = Thread.ofPlatform().daemon().name("process-output").start(() -> read(p, out, eachLine, heard));

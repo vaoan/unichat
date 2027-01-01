@@ -430,6 +430,40 @@ class VideoUiTest {
     }
 
     /**
+     * A test's cleanup waits for a copy still being made of its clip: cancelled as the clip was let go, its ffmpeg read
+     * the clip until its thread was done, and on Windows JUnit couldn't delete the folder ("clip-160x120.mp4 … being used
+     * by another process", a rerun of {@code aClipIsLetGoWhileNobodyCanSeeUnichatAndPlaysAgainOnceSeen}). The copy here
+     * ends only once cancelled, and it's cancelled only once the cleanup waits for it.
+     */
+    @Test
+    void theCleanupWaitsForACopyStillBeingMade() throws Exception {
+        Path clip = mp4();
+        java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
+        PlayableCopy.convertingWith((video, installing) -> {
+            try {
+                new java.util.concurrent.CountDownLatch(1).await(); // only its cancel ends it
+            } finally {
+                ended.set(true);
+            }
+            throw new IOException("never reached");
+        });
+        java.util.concurrent.Future<?> copy = fx(() -> PlayableCopy.make(PlayableCopy.For.CHAT, "test", clip, d -> { }, c -> { }, "nothing", () -> { }));
+        Thread cleanup = Thread.currentThread();
+        Thread canceller = Thread.ofVirtual().start(() -> { // interrupted at the end, its wait ends (never met: the test failed)
+            FxWait.until("the cleanup waits for the copy", () -> cleanup.getState() == Thread.State.WAITING
+                    && java.util.Arrays.stream(cleanup.getStackTrace()).anyMatch(f -> f.getMethodName().equals("settled")));
+            copy.cancel(true); // the clip let go, as a window closing does
+        });
+        try {
+            OwnPlayers.letGo(dir);
+            assertTrue(ended.get(), "the copy was over before the cleanup was");
+        } finally {
+            canceller.interrupt();
+            copy.cancel(true);
+        }
+    }
+
+    /**
      * While the converter installs, the viewer's label says how far it got ("video.installingConverter"), with the
      * failure's own label style: a play wait took that for the failure screen and gave up while it still converted. The
      * viewer's own screen, its copy held at 40 % (no player plays the clip: straight to the copy); let go, the copy
