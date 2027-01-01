@@ -73,11 +73,9 @@ public final class Composer extends VBox {
     /**
      * What this box hears of the app-wide properties, taken off at {@link #dispose}: a box let go still heard them until
      * it was collected and asked the core again (over the wire, a closed connection: an error on the UI thread). Weakly
-     * held there, so one never let go can still go; its listeners are held here, as long as the box.
+     * held there, so one never let go can still go; each listener is held by its own way off here, as long as the box.
      */
     private final List<Runnable> unlisten = new java.util.ArrayList<>();
-    @SuppressWarnings({"UnusedVariable", "MismatchedQueryAndUpdateOfCollection"}) // held, never read: it keeps the weak listeners' target alive
-    private final List<javafx.beans.InvalidationListener> heard = new java.util.ArrayList<>();
     /** Below this many characters' width the text goes on its own line (160 % text, a narrow window, the info panel). */
     private static final double MIN_INPUT_EM = 14;
     private final Button send;
@@ -630,8 +628,13 @@ public final class Composer extends VBox {
     private void hear(javafx.beans.Observable o, javafx.beans.InvalidationListener l) {
         javafx.beans.WeakInvalidationListener weak = new javafx.beans.WeakInvalidationListener(l);
         o.addListener(weak);
-        heard.add(l);
-        unlisten.add(() -> o.removeListener(weak));
+        unlisten.add(() -> {
+            try {
+                o.removeListener(weak);
+            } finally {
+                java.lang.ref.Reference.reachabilityFence(l); // l lives as long as its way off: the weak listener's target
+            }
+        });
     }
 
     private void stopTyping() {

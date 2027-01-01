@@ -1,8 +1,8 @@
 package app.unichat.ui.timeline;
 
 import app.unichat.ui.FxWait;
-import com.sun.javafx.scene.input.DragboardHelper;
-import com.sun.javafx.tk.TKClipboard;
+import com.sun.javafx.scene.input.DragboardHelper; // lgtm[java/jdk-internal-api-access] OpenJFX's, pinned in the pom, not the JDK's: nothing public makes a Dragboard
+import com.sun.javafx.tk.TKClipboard; // lgtm[java/jdk-internal-api-access] OpenJFX's, pinned in the pom, not the JDK's: nothing public makes a Dragboard
 import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
@@ -34,7 +34,7 @@ final class Drops {
 
     static Dropped of(Node target, List<File> files) throws InterruptedException {
         return FxWait.fx(() -> {
-            Dragboard board = DragboardHelper.createDragboard(new Carried());
+            Dragboard board = DragboardHelper.createDragboard(new Carried()); // lgtm[java/jdk-internal-api-access] OpenJFX's, pinned in the pom, not the JDK's: nothing public makes a Dragboard
             board.setContent(Map.of(DataFormat.FILES, files));
             DragEvent over = deliver(target, DragEvent.DRAG_OVER, board);
             DragEvent drop = deliver(target, DragEvent.DRAG_DROPPED, board);
@@ -82,7 +82,7 @@ final class Drops {
      * What a drag from another app carries, copied: the toolkit's own local clipboard can't stand in, it has no transfer
      * modes and says so by throwing when a target accepts the drag.
      */
-    private static final class Carried implements TKClipboard {
+    private static final class Carried implements TKClipboard { // lgtm[java/jdk-internal-api-access] OpenJFX's, pinned in the pom, not the JDK's: nothing public makes a Dragboard
         private final Map<DataFormat, Object> content = new HashMap<>();
         private @org.jspecify.annotations.Nullable Image view;
         private double viewX;

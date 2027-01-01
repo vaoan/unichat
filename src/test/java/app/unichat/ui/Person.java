@@ -224,7 +224,7 @@ public final class Person {
      * 1.14 of 10). This is that drag with the button's mask, to the window the robot is over, the robot's pointer moved
      * along; nothing else of the platform's is skipped.
      */
-    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // the platform's own view and robot: nothing public sends a held drag
+    @SuppressWarnings({"PMD.AvoidAccessibilityAlteration", "lgtm[java/jdk-internal-api-access]"}) // the platform's own view and robot: nothing public sends a held drag; com.sun.glass is OpenJFX's, pinned in the pom, not the JDK's, and a change fails here by name
     private void held(double x, double y) {
         try {
             Object glass = field(robot, Robot.class, "peer");
@@ -247,7 +247,7 @@ public final class Person {
      * the window's own (JavaFX 27's {@code HeadlessRobot.mouseWheel}), so it scrolled what lay a window's offset below
      * the pointer, and a scroll pane under it never moved.
      */
-    @SuppressWarnings("PMD.AvoidAccessibilityAlteration") // the platform's own view: nothing public sends a wheel there
+    @SuppressWarnings({"PMD.AvoidAccessibilityAlteration", "lgtm[java/jdk-internal-api-access]"}) // the platform's own view: nothing public sends a wheel there; com.sun.glass is OpenJFX's, pinned in the pom, not the JDK's, and a change fails here by name
     private void turned(int notches) {
         try {
             Object glass = field(robot, Robot.class, "peer");

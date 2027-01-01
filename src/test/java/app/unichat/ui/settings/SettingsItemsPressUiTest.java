@@ -136,7 +136,7 @@ class SettingsItemsPressUiTest {
         Node slider = control("slider");
         Person.reachable(slider);
         p().press(slider); // its middle: half way along
-        assertTrue(told().stream().anyMatch(t -> t.startsWith("set slider=") && Double.parseDouble(t.substring("set slider=".length())) > 2),
+        assertTrue(told().stream().anyMatch(t -> t.startsWith("set slider=") && setTo(t) > 2),
                 "the value where it was pressed told: " + told());
     }
 
@@ -178,10 +178,20 @@ class SettingsItemsPressUiTest {
                 + thumb.localToScene(thumb.getBoundsInLocal()).getCenterX() + (s.getScene() == null ? " (no longer drawn)" : "");
     }
 
+    /** The value a "set slider=…" the core was told carries; one that isn't a number fails the test, saying what came. */
+    private static double setTo(String told) {
+        String value = told.substring("set slider=".length());
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new AssertionError("the slider told the core something not a number: " + told, e);
+        }
+    }
+
     private double lastSet() {
         List<String> sets = told().stream().filter(t -> t.startsWith("set slider=")).toList();
         assertFalse(sets.isEmpty(), "told: " + told());
-        return Double.parseDouble(sets.getLast().substring("set slider=".length()));
+        return setTo(sets.getLast());
     }
 
     @Test

@@ -168,13 +168,22 @@ class WindowKeysPressUiTest {
         }
     }
 
+    /** The size a "Text size" toast says after {@code prefix}; a toast whose size isn't a number fails the test. */
+    private static int percent(String toast, String prefix) {
+        try {
+            return Integer.parseInt(toast.substring(prefix.length()).replace("%", "").strip());
+        } catch (NumberFormatException e) {
+            throw new AssertionError("a text size toast with no number: " + toast, e);
+        }
+    }
+
     /** The size the window's last "Text size" toast says, once it says one that {@code is}. */
     private static int textSize(PersonWindow pw, java.util.function.IntPredicate is) throws InterruptedException {
         String prefix = I18n.t("windowShortcuts.textSize", 0).replace("0 %", "");
         int[] got = {-1};
         FxWait.until("a text size the toast says", () -> pw.view.lookupAll(".toast").stream().anyMatch(n -> {
             if (!(n instanceof Label l) || !l.isVisible() || l.getText() == null || !l.getText().startsWith(prefix)) return false;
-            int size = Integer.parseInt(l.getText().substring(prefix.length()).replace("%", "").strip());
+            int size = percent(l.getText(), prefix);
             got[0] = size;
             return is.test(size);
         }));
