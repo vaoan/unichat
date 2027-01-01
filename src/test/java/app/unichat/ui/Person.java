@@ -62,8 +62,7 @@ public final class Person {
      * past the JDK is {@code blit}, CI 2026-12-31). Anything else, whichever class threw it, fails the test.
      */
     static boolean headlessPlatforms(Throwable e) {
-        if (!(e instanceof IndexOutOfBoundsException)) return false;
-        return java.util.Arrays.stream(e.getStackTrace())
+        return e instanceof IndexOutOfBoundsException && java.util.Arrays.stream(e.getStackTrace())
                 .filter(f -> !f.getClassName().startsWith("java.") && !f.getClassName().startsWith("jdk."))
                 .findFirst()
                 .map(f -> f.getClassName().equals("com.sun.glass.ui.headless.HeadlessWindow") && f.getMethodName().equals("blit"))

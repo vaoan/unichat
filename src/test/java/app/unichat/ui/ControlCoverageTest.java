@@ -84,7 +84,7 @@ class ControlCoverageTest {
         for (Method m : covering().keySet()) {
             Class<?> top = m.getDeclaringClass();
             while (top.getEnclosingClass() != null) top = top.getEnclosingClass();
-            if (!m.isAnnotationPresent(Test.class)) wrong.add(where(m) + ": not a @Test");
+            if (!isTest(m)) wrong.add(where(m) + ": not a test JUnit runs (@Test, or a template such as @GoodClipsPlay)");
             if (!top.getSimpleName().endsWith("PressUiTest")) wrong.add(where(m) + ": not in a *PressUiTest (headless, and on Windows)");
             if (!PERSON_USED.matcher(code(source(top))).find()) wrong.add(where(m) + ": its class never uses Person");
         }
@@ -183,6 +183,20 @@ class ControlCoverageTest {
     /** {@code source} without its comments and strings: what it runs, not what it says. */
     static String code(String source) {
         return source.replaceAll("\"(?:\\\\.|[^\"\\\\\\n])*\"", "\"\"").replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+    }
+
+    /** A test JUnit runs: {@code @Test}, or a template ({@code @RepeatedTest}, {@code @GoodClipsPlay}: each is {@code @Testable} through them). */
+    static boolean isTest(Method m) {
+        return org.junit.platform.commons.support.AnnotationSupport.isAnnotated(m, org.junit.platform.commons.annotation.Testable.class);
+    }
+
+    /** A cover on a test run again (a media test under {@code @GoodClipsPlay}) counts as one on a {@code @Test}; a method JUnit never runs doesn't. */
+    @Test
+    void aTemplateTestCountsAndAPlainMethodDoesnt() throws Exception {
+        assertTrue(isTest(ControlCoverageTest.class.getDeclaredMethod("aTemplateTestCountsAndAPlainMethodDoesnt")), "a @Test");
+        assertTrue(isTest(Class.forName("app.unichat.ui.media.VideoControlsPressUiTest").getDeclaredMethod("playPauseAndTheTenSecondJumps")), "a @GoodClipsPlay");
+        assertTrue(isTest(MediaLoadingUiTest.class.getDeclaredMethod("aStickerSetsTilesShowTheirLoadAndCanTryAgain")), "a @RepeatedTest");
+        assertFalse(isTest(ControlCoverageTest.class.getDeclaredMethod("isTest", Method.class)), "a helper");
     }
 
     @Test
