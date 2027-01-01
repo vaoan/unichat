@@ -6,6 +6,7 @@ import app.unichat.model.Network;
 import app.unichat.service.Handover;
 import app.unichat.settings.Settings;
 import app.unichat.support.Errors;
+import app.unichat.support.HandoffBox;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -134,6 +135,8 @@ final class TelegramHandoff {
             boolean asked = h.box().anyAsked();
             vaultSilent = false;
             return asked;
+        } catch (HandoffBox.NotNow e) {
+            return false; // not open yet, or busy with a round: looked at next pass, nothing failed
         } catch (IOException e) {
             if (!vaultSilent) System.err.println("Telegram for another computer: the vault didn't answer (" + e.getClass().getSimpleName() + ")");
             vaultSilent = true;

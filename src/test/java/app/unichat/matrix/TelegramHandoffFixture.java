@@ -61,6 +61,8 @@ class TelegramHandoffFixture {
         final AtomicInteger reads = new AtomicInteger();
         volatile boolean bridgeStarts = true;
         volatile boolean vaultOpen = true;
+        /** What every vault call fails with meanwhile (a round holding it, the account down); null: none. */
+        volatile @Nullable IOException vaultTrouble;
         final TelegramHandoff handoff;
         /** When each pass asked for the next, and the pass itself. */
         final List<Duration> waits = new CopyOnWriteArrayList<>();
@@ -122,7 +124,9 @@ class TelegramHandoffFixture {
                 private void open() throws IOException {
                     // As Handoffs waits for its vault job: an interrupted thread's call fails at once.
                     if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Interrupted");
-                    if (!vaultOpen) throw new IOException("The vault isn't open here");
+                    if (!vaultOpen) throw new HandoffBox.Closed(); // as Handoffs says it
+                    IOException trouble = vaultTrouble;
+                    if (trouble != null) throw trouble;
                 }
             };
         }
