@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -25,7 +26,7 @@ class LessonsTest {
     /** A line each lesson must catch, and the file it would be in. A new lesson comes with one. */
     private static final Map<String, String[]> CAUGHT = Map.ofEntries(
             Map.entry("fake-tool-skipped-on-windows", new String[] {"src/test/java/app/unichat/autosave/XTest.java", "    @org.junit.jupiter.api.condition.DisabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS) // the fake tool is a shell script"}), // lesson-ok: fake-tool-skipped-on-windows
-            Map.entry("map-read-then-put", new String[] {"src/main/java/app/unichat/service/X.java", "        counts.put(chatId, counts.getOrDefault(chatId, 0) + 1);"}), // lesson-ok: map-read-then-put
+            Map.entry("map-read-then-put", new String[] {"src/main/java/app/unichat/service/X.java", "        counts.put(m.id(), counts.getOrDefault(m.id(), 0) + 1);"}),
             Map.entry("row-menu-on-node", new String[] {"src/main/java/app/unichat/ui/timeline/ThreadPane.java", "                messageActions.messageMenu(m).show(cell, Side.BOTTOM, 40, -10);"}), // lesson-ok: row-menu-on-node
             Map.entry("weak-listener-never-removed", new String[] {"src/main/java/app/unichat/ui/X.java", "        Icons.SCALE.addListener(new javafx.beans.WeakInvalidationListener(fit));"}), // lesson-ok: weak-listener-never-removed
             Map.entry("focus-within-wait", new String[] {"src/test/java/app/unichat/ui/chats/XPressUiTest.java", "        FxWait.until(\"the list has the keyboard\", list::isFocusWithin);"}), // lesson-ok: focus-within-wait
@@ -146,6 +147,25 @@ class LessonsTest {
             Files.writeString(file, example[1] + " // lesson-ok: " + l.id() + "\n");
             assertTrue(lessons.check(file).isEmpty(), l.id() + ": lesson-ok should exempt the line");
         }
+    }
+
+    /** map-read-then-put sees the same map and key read and put back whatever the key's shape, a call's too. */
+    @Test
+    void aMapReadAndPutBackIsCaughtWithAnyKey(@TempDir Path root) throws IOException {
+        Files.createDirectories(root.resolve(".claude"));
+        Files.copy(ROOT.resolve(".claude/lessons.tsv"), root.resolve(".claude/lessons.tsv"));
+        Path file = root.resolve("src/main/java/app/unichat/service/X.java");
+        Files.createDirectories(PathParts.parent(file));
+        Files.writeString(file, """
+                        counts.put(chatId, counts.getOrDefault(chatId, 0) + 1);
+                        counts.put(m.id(), counts.getOrDefault(m.id(), 0) + 1);
+                        seen.put(m.id(), seen.get(m.id()) + 1);
+                        counts.put(a, other.getOrDefault(a, 0) + 1);
+                        counts.put(m.id(), counts.getOrDefault(m.idOf(), 0));
+                """);
+        var found = new Lessons(root).check(file).stream().filter(f -> f.lesson().id().equals("map-read-then-put"))
+                .map(Lessons.Finding::line).toList();
+        assertEquals(List.of(1, 2, 3), found, "the same map and key, a plain name or a call; never another map or key");
     }
 
     @Test
