@@ -1,6 +1,7 @@
 package app.unichat.cloud;
 
 import app.unichat.Present;
+import app.unichat.support.HandoffBox;
 import app.unichat.support.HandoffRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,11 +14,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static app.unichat.cloud.VaultFixture.HERE;
 import static app.unichat.cloud.VaultFixture.OTHER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -122,6 +125,45 @@ class HandoffsTest {
         assertEquals(URL, here.get(0).url());
         assertEquals(OTHER, here.get(0).machine());
         assertEquals("Escritorio", here.get(0).name(), "the vault's name of it, never what its file says");
+    }
+
+    /**
+     * A call whose turn doesn't come in time (a long round, jobs before it) is {@link HandoffBox.Busy} and never runs
+     * late: timed out by its caller but run anyway, the hand-over's listings piled up behind a round and every next one
+     * timed out behind them, "the vault didn't answer" again and again (2026-12-31). Not open here: {@link HandoffBox.Closed}.
+     */
+    @Test
+    void aCallWhoseTurnDoesntComeIsBusyAndNeverRunsLate() throws Exception {
+        assertThrows(HandoffBox.Closed.class, () -> account.cloud().handoffs().anyAsked(), "not open here: nothing now");
+        opened();
+        java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger ran = new java.util.concurrent.atomic.AtomicInteger();
+        CompletableFuture<Object> ahead = account.cloud().onWorker(dav -> {
+            holding.countDown();
+            try {
+                release.await(); // a long job ahead of it
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return true;
+        });
+        holding.await();
+        CompletableFuture<Object> late = account.cloud().onWorker(dav -> ran.incrementAndGet(), false, Duration.ZERO);
+        Handoffs soon = new Handoffs(account.cloud(), java.time.InstantSource.system(), Duration.ZERO);
+        CompletableFuture<Boolean> asked = CompletableFuture.supplyAsync(() -> {
+            try {
+                return soon.anyAsked();
+            } catch (IOException e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        });
+        release.countDown();
+        ahead.get();
+        assertInstanceOf(HandoffBox.Busy.class, assertThrows(java.util.concurrent.ExecutionException.class, late::get).getCause());
+        assertInstanceOf(HandoffBox.Busy.class, assertThrows(java.util.concurrent.ExecutionException.class, asked::get).getCause());
+        assertEquals(0, ran.get(), "never run, its turn having come late");
+        assertFalse(account.cloud().handoffs().anyAsked(), "with its turn in time, it reads as ever");
     }
 
     @Test

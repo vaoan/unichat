@@ -186,6 +186,38 @@ class TelegramHandoffTest extends TelegramHandoffFixture {
         assertEquals(2, laptop.requests("/v3/login/start/qr"), "asked again after the wait");
     }
 
+    /**
+     * A vault busy with a round or not open yet is "nothing now": no line in the log, looked at next pass. Only a real
+     * failure is said, once a spell (the person's Mac said "the vault didn't answer" 6 or 7 times a session, 2026-12-31).
+     */
+    @Test
+    void aVaultNotThereNowIsQuietAndOnlyAFailureIsLoggedOnce() throws Exception {
+        Side desk = desk(List.of(LAPTOP_WITHOUT));
+        java.io.PrintStream was = System.err; // NOPMD: CloseResource, the JVM's own stderr, put back below
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        try (java.io.PrintStream captured = new java.io.PrintStream(err, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setErr(captured);
+            desk.vaultTrouble = new HandoffBox.Busy();
+            desk.pass();
+            desk.pass();
+            desk.vaultTrouble = null;
+            desk.vaultOpen = false;
+            desk.pass();
+            desk.vaultOpen = true;
+            String quiet = err.toString(java.nio.charset.StandardCharsets.UTF_8);
+            assertFalse(quiet.contains("the vault didn't answer"), "busy or not open is no failure: " + quiet);
+            desk.vaultTrouble = new java.io.IOException("Connection reset");
+            desk.pass();
+            desk.pass();
+            desk.vaultTrouble = null;
+            desk.pass();
+        } finally {
+            System.setErr(was);
+        }
+        String said = err.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(1, said.split("the vault didn't answer", -1).length - 1, "a failure, once for its spell: " + said);
+    }
+
     @Test
     void aBridgeRestartingWhileAnAskIsOpenIsLookedAtAgainWithinSeconds() throws Exception {
         Side desk = desk(List.of(LAPTOP_WITHOUT));

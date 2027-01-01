@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.format.DateTimeParseException;
@@ -26,15 +27,23 @@ import java.util.List;
 final class Handoffs implements HandoffBox {
     static final String DIR = CloudAccount.ROOT + "/Handoff";
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** How long a call waits for its turn and the account's answer; a round's vault part is short, media never in the way. */
-    private static final long WAIT_SECONDS = 60;
+    /** How long a call waits for its turn (a round's vault part, other jobs); then it's {@link HandoffBox.Busy}. */
+    static final Duration TURN = Duration.ofSeconds(60);
+    /** Past its turn, how long its requests may take at most before the call says so (each has its own deadline). */
+    private static final Duration ANSWERED = Duration.ofMinutes(5);
 
     private final Cloud cloud;
     private final InstantSource clock;
+    private final Duration turn;
 
     Handoffs(Cloud cloud, InstantSource clock) {
+        this(cloud, clock, TURN);
+    }
+
+    Handoffs(Cloud cloud, InstantSource clock, Duration turn) {
         this.cloud = cloud;
         this.clock = clock;
+        this.turn = turn;
     }
 
     @FunctionalInterface
@@ -42,16 +51,20 @@ final class Handoffs implements HandoffBox {
         T run(Storage sealed, Storage plain) throws IOException;
     }
 
-    /** {@code job} over the vault while it's open here; an IOException otherwise. */
+    /**
+     * {@code job} over the vault while it's open here, once its turn comes within {@link #turn}; {@link HandoffBox.Closed}
+     * or {@link HandoffBox.Busy} when not now, an IOException when the account failed. Its wait is the turn's and then its
+     * requests' own deadlines.
+     */
     private <T> T inVault(Sealed<T> job) throws IOException {
         try {
             return cloud.<T>onWorker(dav -> {
                 try (VaultParts.Round vault = cloud.stateOf(dav)) {
                     Storage sealed = vault.open() ? vault.personal(dav) : null;
-                    if (sealed == null) throw new IOException("The vault isn't open here");
+                    if (sealed == null) throw new HandoffBox.Closed();
                     return job.run(sealed, dav);
                 }
-            }).get(WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            }, false, turn).get(turn.plus(ANSWERED).toNanos(), java.util.concurrent.TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             java.io.InterruptedIOException stopped = new java.io.InterruptedIOException("Interrupted");
@@ -59,8 +72,13 @@ final class Handoffs implements HandoffBox {
             throw stopped;
         } catch (java.util.concurrent.ExecutionException e) {
             Throwable cause = Errors.unwrap(e);
+            if (cause instanceof Cloud.NoAccount) {
+                HandoffBox.Closed closed = new HandoffBox.Closed();
+                closed.initCause(e);
+                throw closed;
+            }
             throw cause instanceof IOException io ? io : new IOException(cause);
-        } catch (java.util.concurrent.TimeoutException e) {
+        } catch (java.util.concurrent.TimeoutException e) { // its turn came, the account then never finished: a failure
             throw new IOException("The vault didn't answer in time", e);
         }
     }

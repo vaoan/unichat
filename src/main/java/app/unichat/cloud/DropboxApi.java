@@ -255,14 +255,38 @@ public final class DropboxApi implements Storage {
         return send(b, handler, token(true));
     }
 
-    /** What an answer other than 200 means: not there, already there, or why, in the person's words. */
-    private static IOException failure(int code, byte[] body) throws IOException {
-        String summary = code == 409 ? JSON.readTree(body).path("error_summary").asText("") : "";
+    /**
+     * What an answer other than 200 means: not there, already there, or why, in the person's words. A 401 says to connect
+     * again only when Dropbox says the token itself is no good (with a fresh one just made: the permission is gone); any
+     * other 401 (a proxy's page, a body cut short) is a passing failure, tried again at the next round.
+     */
+    private static IOException failure(int code, byte[] body) {
+        String summary = code == 409 || code == 401 ? summary(body) : "";
         if (summary.contains("not_found")) return new Missing();
         if (summary.contains("conflict")) return new Conflict();
-        return new IOException(code == 401 ? I18n.t("cloud.error.dropboxLogin")
+        return new IOException(code == 401 && (summary.startsWith("invalid_access_token") || summary.startsWith("expired_access_token")
+                || summary.startsWith("missing_scope")) // a scope the app uses now wasn't granted: only connecting again grants it
+                ? I18n.t("cloud.error.dropboxLogin")
                 : summary.contains("insufficient_space") ? I18n.t("cloud.error.full")
                 : I18n.t("cloud.error.server", code + (summary.isEmpty() ? "" : " " + summary)));
+    }
+
+    /** The longest {@code error_summary} said: a tag path ("path/not_found/.."), never a page. */
+    static final int SUMMARY_MOST = 120;
+
+    /**
+     * Dropbox's {@code error_summary}, or "" when the body isn't its JSON: only the characters of a tag path, at most
+     * {@link #SUMMARY_MOST} (whatever answered a 401 on the way, a proxy, puts no page or line breaks in a notice or a log).
+     */
+    static String summary(byte[] body) {
+        String s;
+        try {
+            s = JSON.readTree(body).path("error_summary").asText("");
+        } catch (IOException e) {
+            return "";
+        }
+        String kept = s.replaceAll("[^A-Za-z0-9_/.\\-]", "");
+        return kept.length() > SUMMARY_MOST ? kept.substring(0, SUMMARY_MOST) : kept;
     }
 
     private <T> HttpResponse<T> send(HttpRequest.Builder b, HttpResponse.BodyHandler<T> handler, String token) throws IOException {
@@ -277,10 +301,28 @@ public final class DropboxApi implements Storage {
         HttpResponse<String> r = Http.send(HttpClients.Kind.SIGNED.client(), Requests.to(URI.create(tokenUrl)).timeout(WebDav.ANSWER)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
-        String t = r.statusCode() == 200 ? JSON.readTree(r.body()).path("access_token").asText(null) : null;
-        if (t == null) throw new IOException(I18n.t("cloud.error.dropboxLogin"));
+        if (r.statusCode() != 200) throw new IOException(refused(r.body()) ? I18n.t("cloud.error.dropboxLogin")
+                : I18n.t("cloud.error.server", r.statusCode())); // a 429 or a 503 passes: the permission is still there
+        String t = JSON.readTree(r.body()).path("access_token").asText(null);
+        if (t == null) throw new IOException(I18n.t("cloud.error.server", r.statusCode()));
         access = t;
         return t;
+    }
+
+    /**
+     * Whether the token server said only connecting again helps: the lasting permission is gone (OAuth's invalid_grant:
+     * revoked or expired), or the app isn't one it takes (invalid_client: its key changed or the app disabled;
+     * unauthorized_client).
+     */
+    private static boolean refused(String body) {
+        try {
+            return switch (JSON.readTree(body).path("error").asText("")) {
+                case "invalid_grant", "invalid_client", "unauthorized_client" -> true;
+                default -> false;
+            };
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** Not there: an answer, not a failure. */

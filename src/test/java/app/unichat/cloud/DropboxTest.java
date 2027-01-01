@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -35,8 +36,14 @@ class DropboxTest {
     @TempDir
     Path dir;
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
     private static DropboxApi api(FakeDropbox fake, long single, int chunk) {
-        return new DropboxApi("APP", "REFRESH", fake.url(), fake.url(), fake.url() + "/oauth2/token", single, chunk);
+        return api(fake, "APP", single, chunk);
+    }
+
+    private static DropboxApi api(FakeDropbox fake, String appKey, long single, int chunk) {
+        return new DropboxApi(appKey, "REFRESH", fake.url(), fake.url(), fake.url() + "/oauth2/token", single, chunk);
     }
 
     @Test
@@ -104,6 +111,56 @@ class DropboxTest {
             fake.expire();
             api.check();
             assertEquals(2, fake.tokensMade.get(), "made again once it expired, and the call went through");
+        }
+    }
+
+    /**
+     * A busy Dropbox (429, 503) never says to connect again, nor does a token request that fails on the way: on the
+     * person's PC one did, in a stretch of 429s and a 503 that passed by itself (2026-12-31). The next round works.
+     */
+    @Test
+    void aBusySpellNeverSaysToConnectAgainAndPassesByItself() throws Exception {
+        String again = app.unichat.support.I18n.t("cloud.error.dropboxLogin");
+        try (FakeDropbox fake = new FakeDropbox("APP", "REFRESH")) {
+            DropboxApi api = api(fake, DropboxApi.SINGLE, 1024);
+            api.check();
+            fake.apiTrouble.addAll(List.of(429, 503));
+            for (int i = 0; i < 2; i++) assertNotEquals(again, assertThrows(IOException.class, api::check).getMessage());
+            fake.expire();
+            for (int status : new int[] {503, 429, 500}) {
+                fake.tokenTrouble.add(status);
+                IOException e = assertThrows(IOException.class, api::check);
+                assertNotEquals(again, e.getMessage(), "token request answered " + status);
+            }
+            fake.apiTrouble.addAll(List.of(401, 401)); // 401s that aren't Dropbox's (a proxy's page), even with a fresh token
+            assertNotEquals(again, assertThrows(IOException.class, api::check).getMessage());
+            api.check(); // passed by itself: the permission was there all along
+        }
+    }
+
+    /**
+     * Only connecting again helps when the app isn't one the token server takes (its key changed, the app disabled), or a
+     * scope the app uses now wasn't granted: those say so. What the 401 said reaches the message as a short tag path only.
+     */
+    @Test
+    void aKeyNoLongerTakenOrAScopeMissingSaysToConnectAgainAndA401SaysNoPage() throws Exception {
+        String again = app.unichat.support.I18n.t("cloud.error.dropboxLogin");
+        try (FakeDropbox fake = new FakeDropbox("APP", "REFRESH")) {
+            assertEquals(again, assertThrows(IOException.class, () -> api(fake, "OTHER-APP", DropboxApi.SINGLE, 1024).check()).getMessage(),
+                    "invalid_client");
+            DropboxApi api = api(fake, DropboxApi.SINGLE, 1024);
+            api.check();
+            fake.apiTrouble.addAll(List.of(401, 401));
+            fake.unauthorized.addAll(List.of("{\"error_summary\": \"missing_scope/..\"}", "{\"error_summary\": \"missing_scope/..\"}"));
+            assertEquals(again, assertThrows(IOException.class, api::check).getMessage(), "missing_scope");
+            String page = "user_suspended/" + "x".repeat(500) + "\n<script>alert(1)</script>";
+            fake.apiTrouble.addAll(List.of(401, 401));
+            fake.unauthorized.addAll(List.of(JSON.writeValueAsString(JSON.createObjectNode().put("error_summary", page)),
+                    JSON.writeValueAsString(JSON.createObjectNode().put("error_summary", page))));
+            String said = String.valueOf(assertThrows(IOException.class, api::check).getMessage());
+            assertNotEquals(again, said, "suspended: connecting again wouldn't help");
+            assertFalse(said.contains("\n") || said.contains("<"), said);
+            assertTrue(DropboxApi.summary(JSON.writeValueAsBytes(JSON.createObjectNode().put("error_summary", page))).length() <= DropboxApi.SUMMARY_MOST);
         }
     }
 
