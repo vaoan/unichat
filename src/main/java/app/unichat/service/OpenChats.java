@@ -44,8 +44,8 @@ final class OpenChats {
      * made with each would ask a missing original again at every redraw, without end.
      */
     private final Map<String, FarReplies> far = new ConcurrentHashMap<>();
-    /** One instance: removeListener takes away what addListener added. */
-    private final Consumer<String> onPins = this::pinsChanged;
+    /** One instance: removeListener takes away what addListener added. Holds this weakly: the pins are every session's. */
+    private final Consumer<String> onPins;
     private boolean hearingPins; // guarded by this
     private volatile boolean stopped;
     /** The older texts the person's computers kept, above each chat at its start. */
@@ -56,6 +56,7 @@ final class OpenChats {
         this.pins = pins;
         this.toast = toast;
         this.kept = new KeptTexts(svc, cloud, this::tellAll);
+        this.onPins = app.unichat.support.WeakListener.one(this, OpenChats::pinsChanged, pins::removeListener);
     }
 
     /** The kept texts above the chats. */

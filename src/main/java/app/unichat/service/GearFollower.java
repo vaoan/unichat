@@ -17,9 +17,14 @@ final class GearFollower<T> implements WindowFollower {
     private final BiConsumer<T, Runnable> add;
     private final BiConsumer<T, Runnable> remove;
     private final Set<String> listening = ConcurrentHashMap.newKeySet();
-    /** What hears it: one instance, so remove takes away what add added. */
+    /** What each change runs (the views' own: it holds them). */
     private final Runnable changed;
     private @Nullable T followed; // guarded by this
+    /**
+     * What hears {@link #followed}, holding this weakly: the bridges' releases are the core's and outlive every session, and
+     * held its views (and its service) while a window listened, ended or not. Guarded by this.
+     */
+    private @Nullable Runnable heard;
 
     GearFollower(Supplier<@Nullable T> source, BiConsumer<T, Runnable> add, BiConsumer<T, Runnable> remove, Runnable changed) {
         this.source = source;
@@ -50,8 +55,19 @@ final class GearFollower<T> implements WindowFollower {
         T want = listening.isEmpty() ? null : source.get();
         T was = followed;
         if (want == was) return;
-        if (was != null) remove.accept(was, changed);
+        Runnable before = heard;
+        if (was != null && before != null) remove.accept(was, before);
         followed = want;
-        if (want != null) add.accept(want, changed);
+        heard = null;
+        if (want != null) {
+            BiConsumer<T, Runnable> rm = remove; // the listener holds the source and how to leave it, never this
+            Runnable now = app.unichat.support.WeakListener.<GearFollower<T>>of(this, GearFollower::tell, l -> rm.accept(want, l));
+            heard = now;
+            add.accept(want, now);
+        }
+    }
+
+    private void tell() {
+        changed.run();
     }
 }

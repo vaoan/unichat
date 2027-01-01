@@ -60,6 +60,34 @@ class WindowViewsKeptTest {
         assertEquals(heardBefore, states.heard(), "the first thing heard takes it away, from the places and the windows going");
     }
 
+    /**
+     * A window that used the session's picks and listened to its list, chats, bars, settings and look never ties it to
+     * what every session shares: the media library of the data folder (held for the run by {@code Libraries}), the
+     * places, the pins and the bridges' releases (the core's).
+     * Their listeners held the session's picks and views, so every service a run made stayed (293 of 304 by class 80).
+     */
+    @Test
+    void picksAndAListHeardKeepNoSessionAlive() {
+        WeakReference<MockChatService> svc = used();
+        assertTrue(Collected.collected(svc), "what every session shares kept one never stopped");
+    }
+
+    private WeakReference<MockChatService> used() {
+        MockChatService s = new MockChatService();
+        Core.use(new MemoryPreferences(dir));
+        // Timers of its own: the test's would hold what the list asked to run later, as a real timer does until it runs.
+        app.unichat.api.WindowRoles roles = WindowViews.start(s, states, new ManualLater(), Clock.system(ZoneId.systemDefault()))
+                .roles("kept");
+        roles.picks().onChanged(() -> { });
+        var _ = roles.picks().groups();
+        roles.list().onChanged(() -> { });
+        roles.timeline().onChanged(chat -> { });
+        roles.bars().onChanged(() -> { });
+        roles.settings().onChanged(() -> { });
+        roles.look().onChanged(look -> { });
+        return new WeakReference<>(s);
+    }
+
     private WindowViews start(MockChatService svc) {
         Core.use(new MemoryPreferences(dir));
         return WindowViews.start(svc, states, later, Clock.system(ZoneId.systemDefault()));

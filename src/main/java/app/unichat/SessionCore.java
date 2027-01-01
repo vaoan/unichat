@@ -42,9 +42,12 @@ public final class SessionCore implements Session {
     /** The computer's side (the tray), told with a window or without: set by whoever runs the session. */
     private volatile Shown system = NOBODY;
     private volatile Runnable afterLogout = () -> { };
+    /** Where the core's transcripts download this session's notes: taken back when it ends, or they held it for good. */
+    private final java.util.function.Function<String, java.util.concurrent.CompletableFuture<java.nio.file.Path>> notes;
 
     private SessionCore(ChatService svc) {
         this.svc = svc;
+        this.notes = url -> svc.media(url, 0, 0);
     }
 
     /** The session saved in the settings, made again (the demo or a Matrix login), the local server started if it has one; null: none. */
@@ -85,7 +88,7 @@ public final class SessionCore implements Session {
         var _ = app.unichat.service.UploadQueue.of(svc, app.unichat.service.UploadQueue.keptFile(svc.demo()));
         core.system = system.apply(core); // before the first thing told: the cloud's first round, the first download
         AutoSave.of(svc).setProgress(core.saving());
-        app.unichat.stt.Transcripts.get().audioFrom(url -> svc.media(url, 0, 0)); // the core downloads what it transcribes
+        app.unichat.stt.Transcripts.get().audioFrom(core.notes); // the core downloads what it transcribes
         if (looksForUpdates(svc)) { // with the core's settings, a window alone or not
             app.unichat.update.UpdateChecker.get().start();
             app.unichat.update.BridgeChecker.get().start(app.unichat.server.InstalledBridges::here, app.unichat.server.InstalledBridges.repos());
@@ -135,9 +138,7 @@ public final class SessionCore implements Session {
         if (going != null) return going;
         CompletableFuture<Void> started = new CompletableFuture<>();
         loggingOut = started;
-        app.unichat.service.WindowViews.forget(svc); // the windows' bars hear nothing of a session signing out: their roles go with it
-        app.unichat.service.UploadQueue.forget(svc); // its batch is tried no more through the service going, and stays for the next start
-        stopCloud();
+        letGo();
         // What's still waiting to go is sent first (seconds at most), whoever asked to sign out.
         var _ = CompletableFuture.runAsync(app.unichat.service.SignOutWaits::finishAll, r -> Thread.ofVirtual().start(r))
                 .thenCompose(v -> svc.logout()).<@Nullable Void>handle((v, err) -> {
@@ -166,10 +167,16 @@ public final class SessionCore implements Session {
     @Override
     public void stop() {
         app.unichat.service.SignOutWaits.finishAll();
-        app.unichat.service.WindowViews.forget(svc);
-        app.unichat.service.UploadQueue.forget(svc);
-        stopCloud();
+        letGo();
         svc.stop();
+    }
+
+    /** What outlives the session lets it go, signed out or stopped: none of them keeps its service. */
+    private void letGo() {
+        app.unichat.service.WindowViews.forget(svc); // the windows' bars hear nothing of a session ending: their roles go with it
+        app.unichat.service.UploadQueue.forget(svc); // its batch is tried no more through the service going, and stays for the next start
+        app.unichat.stt.Transcripts.get().audioGone(notes);
+        stopCloud();
     }
 
     /** {@code what} told to the computer's side, then to the window watching (the one there now). */

@@ -173,6 +173,24 @@ class TranscriptsTest {
         runs.forEach((note, n) -> assertEquals(1, n.get(), note + " transcribed " + n.get() + " times"));
     }
 
+    /** A session that ended takes back where notes came from (the core held its service), never the next session's. */
+    @Test
+    void anEndedSessionsDownloadGoesAndTheNextOnesStays(@TempDir Path dir) throws Exception {
+        Transcripts t = new Transcripts(dir, (audio, status) -> { throw new AssertionError("not needed"); });
+        java.util.function.Function<String, CompletableFuture<Path>> first = TranscriptsTest::audio;
+        java.util.function.Function<String, CompletableFuture<Path>> next = u -> CompletableFuture.completedFuture(Path.of("next.ogg"));
+        t.audioFrom(first);
+        t.audioGone(first);
+        var failed = org.junit.jupiter.api.Assertions.assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> t.download("mxc://s/a").get());
+        assertInstanceOf(IllegalStateException.class, failed.getCause(), "no session to download from once it ended");
+
+        t.audioFrom(first);
+        t.audioFrom(next); // signed in again before the first ended
+        t.audioGone(first);
+        assertEquals(Path.of("next.ogg"), t.download("mxc://s/a").get(), "the session after it keeps saying where");
+    }
+
     @Test
     void whisperMarkersAreNotText() {
         assertEquals("Hola, ¿cómo estás?", Transcriber.clean(" Hola,\n ¿cómo estás?\n"));
