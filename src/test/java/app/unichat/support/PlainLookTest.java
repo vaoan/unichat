@@ -24,26 +24,26 @@ class PlainLookTest {
         assertEquals(3, PlainLook.ASKED.size(), "asked PlainLook, not the computer: " + PlainLook.ASKED);
     }
 
-    /** What a test before left (here: a computer that wants less motion) never reaches the next class's {@code @BeforeAll}. */
+    /** What a test before left (here: a computer that wants more contrast, "yes" in every system's words) never reaches the next class's {@code @BeforeAll}. */
     @Test
     @Order(2) // the last of this class's own, just before its nested class
-    void aTestLeavesAComputerThatWantsLessMotion() {
+    void aTestLeavesAComputerThatWantsMoreContrast() {
         SystemLook.probe(SystemLookAnswers::yes);
-        assertTrue(SystemLook.reducedMotion(), "left as it is");
+        assertTrue(SystemLook.highContrast(), "left as it is");
     }
 
     @Nested
     class AClassThatDrawsBeforeItsTests {
-        private static boolean reducedAtStart;
+        private static boolean contrastAtStart;
 
         @BeforeAll
         static void drawn() {
-            reducedAtStart = SystemLook.reducedMotion();
+            contrastAtStart = SystemLook.highContrast();
         }
 
         @Test
         void sawNoParticularLookBeforeItsTests() {
-            assertFalse(reducedAtStart, "its @BeforeAll heard the computer a test before left");
+            assertFalse(contrastAtStart, "its @BeforeAll heard the computer a test before left");
         }
     }
 }
