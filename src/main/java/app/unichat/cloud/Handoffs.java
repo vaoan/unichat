@@ -72,7 +72,11 @@ final class Handoffs implements HandoffBox {
             throw stopped;
         } catch (java.util.concurrent.ExecutionException e) {
             Throwable cause = Errors.unwrap(e);
-            if (cause instanceof Cloud.NoAccount) throw (HandoffBox.Closed) new HandoffBox.Closed().initCause(cause);
+            if (cause instanceof Cloud.NoAccount) {
+                HandoffBox.Closed closed = new HandoffBox.Closed();
+                closed.initCause(e);
+                throw closed;
+            }
             throw cause instanceof IOException io ? io : new IOException(cause);
         } catch (java.util.concurrent.TimeoutException e) { // its turn came, the account then never finished: a failure
             throw new IOException("The vault didn't answer in time", e);
