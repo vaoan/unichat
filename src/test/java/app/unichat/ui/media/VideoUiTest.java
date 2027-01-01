@@ -379,6 +379,38 @@ class VideoUiTest {
         assertTrue(played[0] / wall > 1.4, "after starting over it still plays at " + rate + "x, not " + played[0] / wall);
     }
 
+    /**
+     * At 2x the clip goes twice as far between two ticks of its time, so an end heard a tick after 0.84 s of a 2 s clip
+     * played its half: no early end, the same player, "watch again" (the person at 2x got tries and the converted copy).
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true) // until it holds the player playing
+    void atTwiceTheSpeedAnEndATickPastWhatWasHeardIsNoEarlyEnd() throws Exception {
+        Path clip = mp4();
+        Stage owner = window(fx(StackPane::new));
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", () -> { }, p -> { }));
+        try {
+            OwnPlayers.playing(viewer, "viewer plays");
+            GoodClipsPlay.Tries.holding();
+            MediaPlayer player = fx(() -> OwnPlayers.current(viewer));
+            FxWait.onFx(() -> { // one UI event: no tick of its time comes between
+                VideoControls bar = (VideoControls) ((javafx.scene.layout.BorderPane) viewer.getScene().getRoot()).getBottom();
+                player.pause();
+                bar.seekTo(0.42); // heard at 0.84 s of 2
+                player.setRate(2);
+                GoodClipsPlay.Tries.forced(Present.of(player.getOnEndOfMedia()));
+            });
+            OwnPlayers.until(viewer, "watch again", () -> viewer.getScene().getRoot().lookup(".video-replay") != null
+                    || OwnPlayers.current(viewer) != player);
+            assertEquals(player, fx(() -> OwnPlayers.current(viewer)), "the same player, not one made again");
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
     private static void key(Stage stage,javafx.scene.input.KeyCode code, String text) throws InterruptedException {
         key(stage, code, text, false);
     }

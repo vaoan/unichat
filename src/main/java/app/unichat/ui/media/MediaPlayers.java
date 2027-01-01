@@ -16,6 +16,8 @@ import java.util.function.Function;
 /** Makes a player for a file and says so when it can't play: a damaged file may report nothing and just never get ready. */
 final class MediaPlayers {
     private static final Duration READY_WITHIN = Duration.seconds(5);
+    /** How often JavaFX's player tells its time, in the clock's ms (measured on Windows and macOS: 100). */
+    static final double TICK_MS = 100;
     /** The platform's codes in an error's text: {@code ERROR_…} names, hex results. */
     private static final java.util.regex.Pattern CODE = java.util.regex.Pattern.compile("\\bERROR_[A-Z0-9_]{1,60}\\b|\\b0x[0-9A-Fa-f]{4,8}\\b");
     /** What names a file in an error's text (an address, a path): taken out before the codes are looked for. */
@@ -291,8 +293,9 @@ final class MediaPlayers {
      * {@code p}'s end, or a loop's, that comes before half of it was seen to play goes to {@code broke} ("ended early")
      * instead of the handlers it has now (call after setting them): on Windows JavaFX's player said "end" within a
      * second of 1 to 6 s clips with the picture nearly still, and one looped "end" every 30 ms. Its time is the most it
-     * was heard at this time round (a tick every 100 ms; a seek isn't heard: whoever seeks says so,
-     * {@link Reached#seekedTo}), measured against one time round ({@code getCycleDuration}: a looping player's total is
+     * was heard at this time round (a tick every {@link #TICK_MS} of the clock, so at 2x up to twice that of the clip goes
+     * by unheard before an end; a seek isn't heard: whoever seeks says so, {@link Reached#seekedTo}), measured against one
+     * time round ({@code getCycleDuration}: a looping player's total is
      * INDEFINITE). One that says PLAYING with its time standing still ({@link StallWatch}: Windows, a loop that never
      * started over) goes there too ("stalled"). Each is told to {@link #whenFailing}'s hook. FX thread.
      */
@@ -306,11 +309,11 @@ final class MediaPlayers {
         Runnable ended = p.getOnEndOfMedia();
         Runnable repeated = p.getOnRepeat();
         p.setOnEndOfMedia(() -> {
-            if (early(r.most, p.getCycleDuration())) broken.accept("ended early");
+            if (early(r.most, p.getCycleDuration(), p.getRate())) broken.accept("ended early");
             else if (ended != null) ended.run();
         });
         p.setOnRepeat(() -> {
-            boolean soon = early(r.most, p.getCycleDuration());
+            boolean soon = early(r.most, p.getCycleDuration(), p.getRate());
             r.most = 0;
             if (soon) broken.accept("ended early");
             else if (repeated != null) repeated.run();
@@ -319,9 +322,12 @@ final class MediaPlayers {
         return r;
     }
 
-    /** Whether an end after {@code playedMs} of {@code total} came early: before half of it, its length known. */
-    static boolean early(double playedMs, @Nullable Duration total) {
+    /**
+     * Whether an end after {@code playedMs} of {@code total} heard, played at {@code rate}, came early: before half of it,
+     * its length known. What played since the last tick wasn't heard: a tick's worth of the clip at its speed is counted.
+     */
+    static boolean early(double playedMs, @Nullable Duration total, double rate) {
         double ms = total == null ? Double.NaN : total.toMillis();
-        return ms > 0 && !Double.isInfinite(ms) && playedMs < ms / 2;
+        return ms > 0 && !Double.isInfinite(ms) && playedMs + TICK_MS * Math.max(0, rate) < ms / 2;
     }
 }

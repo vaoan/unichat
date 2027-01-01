@@ -753,12 +753,15 @@ class MovingPictureUiTest {
     }
 
     @Test
-    void anEndIsEarlyOnlyBeforeHalfOfAKnownLength() {
+    void anEndIsEarlyOnlyBeforeHalfOfAKnownLengthATickAtItsSpeedCounted() {
         javafx.util.Duration six = javafx.util.Duration.seconds(6);
-        assertTrue(MediaPlayers.early(900, six));
-        assertFalse(MediaPlayers.early(3000, six));
-        assertFalse(MediaPlayers.early(0, javafx.util.Duration.UNKNOWN));
-        assertFalse(MediaPlayers.early(0, javafx.util.Duration.INDEFINITE));
-        assertFalse(MediaPlayers.early(0, null));
+        assertTrue(MediaPlayers.early(900, six, 1));
+        assertFalse(MediaPlayers.early(3000, six, 1));
+        assertFalse(MediaPlayers.early(0, javafx.util.Duration.UNKNOWN, 1));
+        assertFalse(MediaPlayers.early(0, javafx.util.Duration.INDEFINITE, 1));
+        assertFalse(MediaPlayers.early(0, null, 1));
+        javafx.util.Duration two = javafx.util.Duration.seconds(2); // a tick after 0.84 s heard: 0.94 s at 1x, 1.04 s at 2x
+        assertTrue(MediaPlayers.early(840, two, 1));
+        assertFalse(MediaPlayers.early(840, two, 2));
     }
 }
