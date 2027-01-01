@@ -8,6 +8,7 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 import java.awt.Color;
@@ -79,13 +80,38 @@ final class TestClips { // NOPMD: TestClassWithoutTestCases, a helper for tests,
 
     /**
      * {@code p} paused: asked again while it still plays (Windows' player let a pause right after its PLAYING go
-     * unheard now and then, and the test waited out JUnit's limit). Not the FX thread (the check runs on it).
+     * unheard now and then, and the test waited out JUnit's limit). One that {@link #finished} (the platform ending a
+     * fresh player at once, Windows' bursts) still says PLAYING, and GStreamer (Windows, Linux) never pauses a finished
+     * player: that's the platform failing the clip ({@link GoodClipsPlay.PlatformFailed}, the run goes again), never a
+     * pause to wait for (it waited out JUnit's limit). Not the FX thread (the check runs on it).
      */
     static void pause(MediaPlayer p) {
-        FxWait.until("paused", () -> {
+        java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
+        FxWait.until("paused, or finished", () -> {
+            if (finished(p)) {
+                ended.set(true);
+                return true;
+            }
             if (p.getStatus() == MediaPlayer.Status.PLAYING) p.pause();
             return p.getStatus() == MediaPlayer.Status.PAUSED;
         });
+        if (ended.get()) throw new GoodClipsPlay.PlatformFailed("it finished at once, before its pause was heard");
+    }
+
+    /**
+     * Whether {@code p} finished and still says PLAYING, as JavaFX leaves one at its end: its time then is its end (its
+     * stop time, or its length if shorter), however soon the platform ended it. FX thread.
+     */
+    static boolean finished(MediaPlayer p) {
+        Duration stop = p.getStopTime();
+        Duration length = p.getMedia().getDuration();
+        if (!known(stop) || !known(length)) return false;
+        Duration end = stop.lessThan(length) ? stop : length;
+        return p.getStatus() == MediaPlayer.Status.PLAYING && !p.getCurrentTime().lessThan(end);
+    }
+
+    private static boolean known(@Nullable Duration d) {
+        return d != null && !d.isUnknown() && !d.isIndefinite();
     }
 
     /** Whether {@code p} plays {@code file}. FX thread. */

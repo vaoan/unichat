@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,6 +43,9 @@ class GoodClipsPlayUiTest {
     private static final java.util.concurrent.atomic.AtomicReference<javafx.stage.@org.jspecify.annotations.Nullable Stage> LEFT =
             new java.util.concurrent.atomic.AtomicReference<>();
     private static final java.util.List<Boolean> SHOWING_AT_AFTER_EACH = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Runs a player that finished spoiled, and runs after. */
+    private static final AtomicInteger FINISHED_SPOILED = new AtomicInteger();
+    private static final AtomicInteger AFTER_FINISHED = new AtomicInteger();
 
     @TempDir Path dir;
 
@@ -180,6 +184,48 @@ class GoodClipsPlayUiTest {
         }
     }
 
+    /**
+     * A player of the test's own that the platform ended at once (Windows' bursts: a fresh player ready at its end) still
+     * says PLAYING, no failure handler hears it, and GStreamer (Windows, Linux) never pauses a finished player:
+     * {@code MovingPictureUiTest.aPlayerLetGoPausedIsDisposedAtOnce} waited at its pause to JUnit's limit. The pause
+     * sees it finished and the run goes again. Seeked to its end, it finishes at once here.
+     */
+    @TestTemplate
+    @GoodClipsPlay
+    @Order(6)
+    void aPlayerThatFinishedAtOnceSpoilsItsRunRatherThanWaitForItsPause() throws Exception {
+        if (FINISHED_SPOILED.get() > 0) {
+            AFTER_FINISHED.incrementAndGet();
+            return; // the run again: here at all is the point
+        }
+        Path clip = TestClips.mp4(dir.resolve("long.mp4"), 64, 48, 250);
+        MediaPlayer p = app.unichat.Present.of(FxWait.fx(() -> MediaPlayers.open(clip, why -> { })));
+        try {
+            FxWait.until("ready", () -> p.getStatus() == MediaPlayer.Status.READY);
+            FxWait.onFx(() -> {
+                p.seek(p.getTotalDuration());
+                MediaPlayers.play(p);
+            });
+            FxWait.until("finished, still saying it plays", () -> TestClips.finished(p));
+            try {
+                TestClips.pause(p);
+            } catch (GoodClipsPlay.PlatformFailed seen) {
+                FINISHED_SPOILED.incrementAndGet();
+                throw seen;
+            }
+            throw new AssertionError("a finished player taken for paused");
+        } finally {
+            FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+    }
+
+    @Test
+    @Order(7)
+    void itRanAgainAfterItsPlayerFinished() {
+        assertEquals(1, FINISHED_SPOILED.get(), "the pause of a finished player spoiled its run");
+        assertEquals(1, AFTER_FINISHED.get(), "and it ran again");
+    }
+
     /** Before a run again: fresh players play a good clip, on a platform that plays them. */
     @Test
     void thePlatformPlayingAgainIsSeen() {
@@ -214,5 +260,14 @@ class GoodClipsPlayUiTest {
         assertInstanceOf(AssertionError.class, last, "the last run fails");
         assertTrue(String.valueOf(last.getMessage()).contains("each of " + GoodClipsPlay.TRIES + " runs; the last: never ready"), last.getMessage());
         assertEquals(own, last.getCause());
+    }
+
+    /** What spoiled a run: a failure heard first, else one the test saw itself and threw; neither, nothing. */
+    @Test
+    void aFailureTheTestSawItselfSpoilsTheRunAsOneHeard() {
+        GoodClipsPlay.PlatformFailed seen = new GoodClipsPlay.PlatformFailed("it finished at once");
+        assertEquals("it finished at once", GoodClipsPlay.Tries.spoiledBy(null, seen));
+        assertEquals("never ready", GoodClipsPlay.Tries.spoiledBy("never ready", seen), "the failure heard first");
+        assertNull(GoodClipsPlay.Tries.spoiledBy(null, new AssertionError("the test's own")));
     }
 }

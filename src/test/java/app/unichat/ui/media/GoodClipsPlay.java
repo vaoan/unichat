@@ -49,11 +49,21 @@ import java.util.stream.Stream;
      */
     boolean appTriesAgain() default false;
 
-    /** Why a run's waits ended: the platform's player failed one of its clips. */
+    /**
+     * Why a run's waits ended: the platform's player failed one of its clips. Thrown by a test's helper that saw it
+     * itself (a finished player {@link TestClips#pause} can't pause), it spoils the run as a failure heard does.
+     */
     final class PlatformFailed extends RuntimeException {
         private static final long serialVersionUID = 1L;
+        private final String why;
 
-        PlatformFailed(String why) { super("JavaFX's player failed a good clip: " + why); }
+        PlatformFailed(String why) {
+            super("JavaFX's player failed a good clip: " + why);
+            this.why = why;
+        }
+
+        /** What the platform did. */
+        String why() { return why; }
     }
 
     /** Runs the test again while the platform spoils its runs; hears that through {@link MediaPlayers#whenFailing}. */
@@ -159,9 +169,19 @@ import java.util.stream.Stream;
             @SuppressWarnings("unchecked") // the store holds what beforeTestExecution put there: an AtomicReference<String>
             AtomicReference<@Nullable String> why = context.getStore(NS).get("why", AtomicReference.class);
             int run = template(context).getOrDefault("run", Integer.class, 1);
-            Throwable verdict = verdict(run, why == null ? null : why.get(), thrown);
+            Throwable verdict = verdict(run, spoiledBy(why == null ? null : why.get(), thrown), thrown);
             if (verdict instanceof TestAbortedException) template(context).put("spoiled", true);
             throw verdict;
+        }
+
+        /**
+         * What spoiled a run that threw {@code thrown}: the failure its players were {@code heard} saying, or one of the
+         * platform's the test saw itself ({@link PlatformFailed}: a player that finished at once, which no failure
+         * handler hears and GStreamer never pauses), or null (none: what it threw is the test's own).
+         */
+        static @Nullable String spoiledBy(@Nullable String heard, Throwable thrown) {
+            if (heard != null) return heard;
+            return thrown instanceof PlatformFailed seen ? seen.why() : null;
         }
 
         /**
