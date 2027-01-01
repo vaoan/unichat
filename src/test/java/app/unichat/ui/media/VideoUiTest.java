@@ -58,11 +58,6 @@ class VideoUiTest {
         OwnPlayers.letGo(dir);
     }
 
-    /** An ffmpeg, or the test skipped: CI's Windows has none, and there it's the app's own pinned build, downloaded as the person's is ({@code -Dunichat.downloadTools}). */
-    private static Path ffmpeg() throws IOException, InterruptedException {
-        return Present.orSkip(Boolean.getBoolean("unichat.downloadTools") ? app.unichat.codec.Ffmpeg.install(p -> { }) : app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
-    }
-
     private static <T extends @Nullable Object, E extends Exception> T fx(FxWait.FxCall<T, E> c) throws E, InterruptedException {
         return FxWait.fx(c);
     }
@@ -436,24 +431,43 @@ class VideoUiTest {
 
     /**
      * While the converter installs, the viewer's label says how far it got ("video.installingConverter"), with the
-     * failure's own label style: a play wait took that for the failure screen and gave up while it still converted.
+     * failure's own label style: a play wait took that for the failure screen and gave up while it still converted. The
+     * viewer's own screen, its copy held at 40 % (no player plays the clip: straight to the copy); let go, the copy
+     * fails and the failure screen is what the same check sees.
      */
     @Test
     void aViewerStillInstallingTheConverterHasNotGivenUp() throws Exception {
-        Stage converting = fx(() -> {
-            javafx.scene.control.Label what = new javafx.scene.control.Label(app.unichat.support.I18n.t("video.installingConverter", 40));
-            what.getStyleClass().add("video-message");
-            Stage s = new Stage();
-            s.setScene(new Scene(new StackPane(new javafx.scene.layout.VBox(12, new javafx.scene.control.ProgressIndicator(), what)), 320, 240));
-            return s;
+        Path clip = mp4();
+        java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        MediaPlayers.refusing(f -> "MEDIA_UNSUPPORTED");
+        PlayableCopy.convertingWith((video, installing) -> {
+            installing.accept(0.4);
+            held.await(); // let go below, or interrupted when the viewer closes
+            throw new IOException("ffmpeg can't read it either");
         });
-        assertFalse(fx(() -> OwnPlayers.gaveUp(converting)), "still converting");
+        Stage owner = window(fx(StackPane::new));
+        Stage viewer = fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            String installing = app.unichat.support.I18n.t("video.installingConverter", 40);
+            await(() -> viewer.getScene().getRoot().lookupAll(".video-message").stream()
+                    .anyMatch(n -> n instanceof javafx.scene.control.Label l && installing.equals(l.getText())), "the viewer says it installs the converter");
+            assertFalse(fx(() -> OwnPlayers.gaveUp(viewer)), "still converting");
+            held.countDown();
+            await(() -> OwnPlayers.gaveUp(viewer), "the copy failed: now it gave up");
+        } finally {
+            held.countDown();
+            MediaPlayers.refusing(f -> null);
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
     }
 
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aWebmStickerPlaysConverted() throws Exception {
-        Path ffmpeg = ffmpeg();
+        Path ffmpeg = TestClips.ffmpeg();
         Path webm = dir.resolve("sticker.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi",
                 "-i", "testsrc=s=128x128:d=1:r=10,format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", webm.toString())
@@ -553,7 +567,7 @@ class VideoUiTest {
     @Test
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aVideoJavaFxCantReadIsConvertedAndPlays() throws Exception {
-        Path ffmpeg = ffmpeg();
+        Path ffmpeg = TestClips.ffmpeg();
         Path webm = dir.resolve("video.webm");
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
                 "-c:v", "libvpx-vp9", webm.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();

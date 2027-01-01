@@ -1,6 +1,7 @@
 package app.unichat.ui.media;
 
 import app.unichat.service.MediaSource;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import app.unichat.ui.FxWait;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -34,6 +35,25 @@ final class TestClips { // NOPMD: TestClassWithoutTestCases, a helper for tests,
             enc.encodeImage(img);
         }
         enc.finish();
+        return file;
+    }
+
+    /** An ffmpeg, or the test skipped: CI's Windows has none, and there it's the app's own pinned build, downloaded as the person's is ({@code -Dunichat.downloadTools}). */
+    static Path ffmpeg() throws IOException, InterruptedException {
+        return app.unichat.Present.orSkip(Boolean.getBoolean("unichat.downloadTools")
+                ? app.unichat.codec.Ffmpeg.install(p -> { }) : app.unichat.codec.Ffmpeg.find(), "no ffmpeg");
+    }
+
+    /**
+     * {@code file}, {@code seconds} of ffmpeg's test picture at 25 a second with a key frame every 2 s (JCodec's clips
+     * make every frame one): a paused seek on macOS lands on the key frame before, up to 2 s back. Skipped with no ffmpeg.
+     */
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own ffmpeg with its own fixed arguments; nothing from outside")
+    static Path sparseKeyFrames(Path file, int seconds) throws IOException, InterruptedException {
+        Process make = new ProcessBuilder(ffmpeg().toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:r=25:d=" + seconds,
+                "-c:v", "libx264", "-g", "50", "-keyint_min", "50", "-sc_threshold", "0", "-pix_fmt", "yuv420p", file.toString())
+                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        org.junit.jupiter.api.Assumptions.assumeTrue(make.waitFor() == 0, "ffmpeg couldn't make the clip");
         return file;
     }
 

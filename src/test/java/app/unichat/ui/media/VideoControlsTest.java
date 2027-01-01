@@ -24,12 +24,11 @@ class VideoControlsTest {
         assertEquals("2×", VideoControls.rateLabel(2));
     }
 
-    /** A frame step forward on its way: done once past where it began, playing again, or at the end. */
+    /** A frame step forward on its way: done once past where it began, or at the end (playing again stops it elsewhere). */
     @Test
     void aStepForwardIsDoneOncePastWhereItBegan() {
-        assertEquals(VideoControls.Step.DONE, VideoControls.step(15.03, 15.06, 15.04, 15.03, 0, 30, false));
-        assertEquals(VideoControls.Step.DONE, VideoControls.step(15.03, 15.06, 15.0, 15.0, 0, 30, true), "it plays again");
-        assertEquals(VideoControls.Step.DONE, VideoControls.step(29.99, 30, 29.0, 29.5, 0, 30, false), "at the end");
+        assertEquals(VideoControls.Step.DONE, VideoControls.step(15.03, 15.06, 15.04, 15.03, 0, 30));
+        assertEquals(VideoControls.Step.DONE, VideoControls.step(29.99, 30, 29.0, 29.5, 0, 30), "at the end");
     }
 
     /**
@@ -38,10 +37,10 @@ class VideoControlsTest {
      */
     @Test
     void aStepForwardAsksFurtherOnlyOnceItsSeekLanded() {
-        assertEquals(VideoControls.Step.WAIT, VideoControls.step(15.03, 15.06, 15.03, 15.03, 0, 30, false), "not landed yet");
-        assertEquals(VideoControls.Step.FURTHER, VideoControls.step(15.03, 15.06, 15.0, 15.03, 1, 30, false),
+        assertEquals(VideoControls.Step.WAIT, VideoControls.step(15.03, 15.06, 15.03, 15.03, 0, 30), "not landed yet");
+        assertEquals(VideoControls.Step.FURTHER, VideoControls.step(15.03, 15.06, 15.0, 15.03, 1, 30),
                 "landed behind (a key frame): further");
-        assertEquals(VideoControls.Step.FURTHER, VideoControls.step(15.03, 15.1, 15.0, 15.0, VideoControls.PATIENCE, 30, false),
+        assertEquals(VideoControls.Step.FURTHER, VideoControls.step(15.03, 15.1, 15.0, 15.0, VideoControls.PATIENCE, 30),
                 "landed on the same key frame again: the time stayed, so it's taken as landed");
     }
 

@@ -90,7 +90,11 @@ class VideoControlsPressUiTest {
 
     /** The viewer playing the clip. */
     private void playing() throws java.io.IOException, InterruptedException {
-        Path clip = clip();
+        playing(clip());
+    }
+
+    /** The viewer playing {@code clip}, of {@link #SECONDS} s. */
+    private void playing(Path clip) throws InterruptedException {
         Stage v = FxWait.fx(() -> VideoViewer.show(Present.of(owner).stage, CompletableFuture.completedFuture(clip), "clip",
                 saves::incrementAndGet, elsewhere::add));
         viewer = v;
@@ -314,6 +318,46 @@ class VideoControlsPressUiTest {
         double next = at();
         pp.keys(KeyCode.COMMA);
         Waits.until(", one frame back", () -> p().getCurrentTime().toSeconds() < next, () -> "from " + next + " to " + p().getCurrentTime().toSeconds());
+    }
+
+    /**
+     * "." pressed while it plays steps from where the pause landed. The pause is heard later (PAUSED comes by an event):
+     * the step took the clip's own running for its landing, stopped there, and macOS's paused seek put it on the key
+     * frame before, up to 2 s behind where it was paused.
+     */
+    @Test
+    void aFrameStepPressedWhileItPlaysLandsPastWhereItPaused() throws Exception {
+        playing(TestClips.sparseKeyFrames(dir.resolve("keys.mp4"), SECONDS));
+        // Well between two key frames (one every 2 s), so the one before is far behind where it pauses.
+        double[] before = new double[1];
+        Waits.until("playing between two key frames", () -> {
+            before[0] = p().getCurrentTime().toSeconds();
+            return p().getStatus() == MediaPlayer.Status.PLAYING && before[0] > 2 && before[0] % 2 > 0.5 && before[0] % 2 < 1;
+        }, () -> "at " + before[0] + ", " + p().getStatus());
+        person().keys(KeyCode.PERIOD);
+        Waits.until("the step done, paused", () -> !controls().stepping() && p().getStatus() == MediaPlayer.Status.PAUSED,
+                () -> "at " + p().getCurrentTime().toSeconds() + ", " + p().getStatus());
+        double landed = at();
+        assertTrue(landed > before[0], "a frame on from where it paused, not the key frame before: from " + before[0] + " to " + landed);
+    }
+
+    /** Playing again ends a frame step still on its way: one going further would move the clip as it plays. */
+    @Test
+    void playingAgainEndsAFrameStepOnItsWay() throws Exception {
+        playing();
+        paused();
+        assertEquals(List.of(true, false), FxWait.fx(() -> {
+            VideoControls c = controls();
+            c.frameStep(1);
+            boolean was = c.stepping();
+            c.togglePlay();
+            return List.of(was, c.stepping());
+        }), "a step on its way, then none once it plays");
+    }
+
+    /** The viewer's bar (UI thread). */
+    private VideoControls controls() {
+        return (VideoControls) ((javafx.scene.layout.BorderPane) Present.of(viewer).getScene().getRoot()).getBottom();
     }
 
     @Test
