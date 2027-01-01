@@ -29,6 +29,12 @@ final class FakeDropbox implements AutoCloseable {
     final AtomicInteger sessionCalls = new AtomicInteger();
     /** How many times it was asked who is signed in. */
     final AtomicInteger whoAsked = new AtomicInteger();
+    /** What the next API calls are answered with instead (429, 503…), as a busy Dropbox does. */
+    final java.util.Queue<Integer> apiTrouble = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** What the next 401s of API calls say instead of expired_access_token (a summary, or a page that isn't JSON). */
+    final java.util.Queue<String> unauthorized = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** What the next token requests are answered with instead, a body that isn't Dropbox's JSON. */
+    final java.util.Queue<Integer> tokenTrouble = new java.util.concurrent.ConcurrentLinkedQueue<>();
     /** The PKCE challenge the browser was sent with, and the code Dropbox gives back for it. */
     volatile @Nullable String challenge;
     private final HttpServer server;
@@ -115,6 +121,21 @@ final class FakeDropbox implements AutoCloseable {
         revs.merge(path, 1, Integer::sum);
     }
 
+    /** The token endpoint, or an answer {@link #apiTrouble} or {@link #tokenTrouble} puts first: whether it answered. */
+    private boolean troubled(HttpExchange x, String path, byte[] body) throws IOException {
+        if (path.equals("/oauth2/token")) {
+            Integer trouble = tokenTrouble.poll();
+            if (trouble != null) reply(x, trouble, "<html>upstream busy</html>");
+            else token(x, Loopback.query(new String(body, UTF_8)));
+            return true;
+        }
+        Integer trouble = apiTrouble.poll();
+        if (trouble == null) return false;
+        String said = trouble == 401 ? unauthorized.poll() : null;
+        reply(x, trouble, trouble == 401 ? (said != null ? said : "<html>proxy</html>") : "{\"error_summary\": \"too_many_requests/..\"}");
+        return true;
+    }
+
     private void handle(HttpExchange x) throws IOException {
         try (x) {
             if (x.getRequestHeaders().containsKey("Upgrade")) { // HTTP/2 offered over plain http: refused (FakeDav says why)
@@ -123,10 +144,7 @@ final class FakeDropbox implements AutoCloseable {
             }
             String path = x.getRequestURI().getPath();
             byte[] body = x.getRequestBody().readAllBytes();
-            if (path.equals("/oauth2/token")) {
-                token(x, Loopback.query(new String(body, UTF_8)));
-                return;
-            }
+            if (troubled(x, path, body)) return;
             if (!("Bearer " + access).equals(x.getRequestHeaders().getFirst("Authorization"))) {
                 reply(x, 401, "{\"error_summary\": \"expired_access_token/\"}");
                 return;

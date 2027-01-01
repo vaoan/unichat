@@ -533,12 +533,29 @@ public final class Cloud implements CloudSync {
      * sees the vault where it is, and never runs the move (the page opening reads it).
      */
     <T extends @Nullable Object> CompletableFuture<T> onWorker(Job<T> job, boolean writes) {
+        return onWorker(job, writes, null);
+    }
+
+    /**
+     * {@link #onWorker(Job, boolean)}, given up with {@link app.unichat.support.HandoffBox.Busy} when its turn hasn't come
+     * {@code wait} after it was asked (null: as long as it takes), counting the time behind other jobs: it never runs after
+     * that. Timed out by its caller and run later anyway, every ask of the Telegram hand-over piled up behind a long
+     * round, one listing after another, and each next one timed out behind them (logged again and again).
+     */
+    <T extends @Nullable Object> CompletableFuture<T> onWorker(Job<T> job, boolean writes, @Nullable Duration wait) {
+        long by = wait == null ? 0 : System.nanoTime() + wait.toNanos();
         return CompletableFuture.supplyAsync(() -> {
             try {
-                vaultPart.lock();
+                if (wait == null) vaultPart.lock();
+                else {
+                    long left = by - System.nanoTime(); // its time behind other jobs counts: late, it doesn't run
+                    if (left <= 0 || !vaultPart.tryLock(left, TimeUnit.NANOSECONDS)) {
+                        throw new app.unichat.support.HandoffBox.Busy();
+                    }
+                }
                 try {
                     CloudAccount a = account.get(); // once it's this job's turn: disconnected meanwhile is no account
-                    if (a == null) throw new IOException(I18n.t("cloud.error.vaultNotOpen"));
+                    if (a == null) throw new NoAccount();
                     keyLock.lock();
                     try {
                         Storage dav = a.storage();
@@ -557,8 +574,23 @@ public final class Cloud implements CloudSync {
                 }
             } catch (IOException e) { // NOPMD: ExceptionAsFlowControl, one failure path for no account and a failed job
                 throw new java.util.concurrent.CompletionException(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                java.io.InterruptedIOException stopped = new java.io.InterruptedIOException("Interrupted");
+                stopped.initCause(e);
+                throw new java.util.concurrent.CompletionException(stopped);
             }
         }, vaultWorker);
+    }
+
+    /** No account connected once a vault job's turn came. */
+    static final class NoAccount extends IOException {
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
+
+        NoAccount() {
+            super(I18n.t("cloud.error.vaultNotOpen"));
+        }
     }
 
     /** Whether something waits for the key's lock (tests: the texts alone held behind a round's move of the vault). */
