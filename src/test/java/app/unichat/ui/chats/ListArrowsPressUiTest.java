@@ -201,7 +201,7 @@ class ListArrowsPressUiTest {
         aPressOpensItIntoTheBox(inAServer(), ".space-list");
     }
 
-    /** F6 into the inbox with no row chosen (no chat open): the keyboard is on the list, and nothing opens by itself. */
+    /** F6 into the inbox with no row chosen (no chat open): the keyboard is on the list, a first row chosen that redraws keep, and nothing opens by itself. */
     @Test
     void f6IntoAListWithNothingChosenLeavesTheKeyboardThere() throws Exception {
         PersonWindow pw = PersonWindow.open(new MockChatService(), "");
@@ -213,6 +213,11 @@ class ListArrowsPressUiTest {
         FxWait.settled();
         assertTrue(FxWait.fx(list::isFocused), "F6 leaves the keyboard on the list, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
         assertNull(pw.view.currentChatId(), "reaching the list opens nothing");
+        assertFalse(FxWait.fx(() -> list.getSelectionModel().isEmpty()), "a first row chosen to start from");
+        FxWait.onFx(() -> pw.view.list().refresh()); // the core changed meanwhile, as it does at any time
+        FxWait.settled();
+        assertFalse(FxWait.fx(() -> list.getSelectionModel().isEmpty()), "a redraw keeps the row the keyboard is on");
+        assertNull(pw.view.currentChatId(), "and opens nothing");
     }
 
     /** F6 (up to a round of zones) until {@code list} has the keyboard. */
@@ -270,10 +275,10 @@ class ListArrowsPressUiTest {
 
     /**
      * The window's list role with the list drawn again once before the core hears a server opened (a change of the core,
-     * or the window's own redraw, queued ahead of it), the rest passed on as they are.
+     * or the window's own redraw, queued ahead of it), the rest passed on as they are; {@code changed} keeps what hears
+     * the core's changes, for the test to have it draw again.
      */
-    private static ChatList drawnFirst(ChatList real, String server) {
-        java.util.concurrent.atomic.AtomicReference<Runnable> changed = new java.util.concurrent.atomic.AtomicReference<>();
+    private static ChatList drawnFirst(ChatList real, String server, java.util.concurrent.atomic.AtomicReference<Runnable> changed) {
         return (ChatList) java.lang.reflect.Proxy.newProxyInstance(ChatList.class.getClassLoader(),
                 new Class<?>[] {ChatList.class}, (proxy, m, args) -> {
                     if (m.getName().equals("onChanged")) changed.set((Runnable) args[0]);
@@ -292,11 +297,15 @@ class ListArrowsPressUiTest {
                 });
     }
 
-    /** A server pressed while the list draws again before the core moves: its channels still take the keyboard once shown. */
+    /**
+     * A server pressed while the list draws again before the core moves, and again once it's shown (the core changing as
+     * it does at any time): its channels take the keyboard, a first channel chosen to arrow on from, and keep both.
+     */
     @Test
-    void aServerPressedTakesTheKeyboardToItsChannelsThoughAnotherDrawComesFirst() throws Exception {
+    void aServerPressedTakesTheKeyboardToItsChannelsThoughOtherDrawsComeBeforeAndAfter() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<Runnable> changed = new java.util.concurrent.atomic.AtomicReference<>();
         PersonWindow pw = PersonWindow.open(new MockChatService(), PersonWindow.FAMILY,
-                r -> new app.unichat.api.WindowRoles(r.place(), r.bars(), drawnFirst(r.list(), ChatColumnPressUiTest.SERVER), r.settings(),
+                r -> new app.unichat.api.WindowRoles(r.place(), r.bars(), drawnFirst(r.list(), ChatColumnPressUiTest.SERVER, changed), r.settings(),
                         r.look(), r.signIns(), r.newChat(), r.older(), r.commands(), r.timeline(), r.messageBox(), r.writing(), r.forwards(),
                         r.picks()));
         w = pw;
@@ -306,6 +315,10 @@ class ListArrowsPressUiTest {
         @SuppressWarnings("unchecked") // the channels are the core's rows
         ListView<ChatList.Row> channels = (ListView<ChatList.Row>) pw.find("the channels",
                 n -> n instanceof ListView<?> && n.getStyleClass().contains("space-list"));
+        int draws = pw.view.list().draws();
+        Present.of(changed.get()).run(); // the core changed once more, the channels on show
+        FxWait.until("the list drawn again", () -> pw.view.list().draws() > draws);
+        FxWait.settled();
         assertTrue(FxWait.fx(channels::isFocused), "the channels have the keyboard, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
         assertFalse(FxWait.fx(() -> channels.getSelectionModel().isEmpty()), "a channel chosen to arrow on from");
     }

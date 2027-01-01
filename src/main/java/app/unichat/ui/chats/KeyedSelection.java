@@ -23,4 +23,12 @@ final class KeyedSelection {
 
     /** Whether the last key or press on the list was a key. */
     boolean byKeys() { return byKeys; }
+
+    /**
+     * Whether {@code list} has the keyboard on a row (a first one to start from, one arrowed onto): a redraw of the core
+     * keeps that row, though it isn't the open chat.
+     */
+    static boolean held(ListView<?> list) {
+        return list.isFocused() && !list.getSelectionModel().isEmpty();
+    }
 }
