@@ -197,8 +197,14 @@ final class VideoControls extends VBox {
         } else if (p.getStatus() == MediaPlayer.Status.PLAYING) {
             p.pause();
         } else {
-            MediaPlayers.play(p);
+            play();
         }
+    }
+
+    /** It plays: a frame step still on its way is over (it would take the clip's moving time for its landing). */
+    private void play() {
+        stepping.stop();
+        MediaPlayers.play(p);
     }
 
     void replay() {
@@ -206,7 +212,7 @@ final class VideoControls extends VBox {
         restarted.run();
         screen.getChildren().remove(replay);
         p.seek(Duration.ZERO);
-        MediaPlayers.play(p);
+        play();
         reapplyRate();
         // Drawn now: where the player never stopped at the end (its pause there not taken yet), no status change follows
         // to say it plays, and the button kept "watch again" while it played.
@@ -258,6 +264,11 @@ final class VideoControls extends VBox {
 
     private void seekToSeconds(double s) {
         stepping.stop(); // the person moved it: a step forward still on its way is over
+        seekAt(s);
+    }
+
+    /** {@code s} seconds in, told to {@code seeked}; a "watch again" there goes. */
+    private void seekAt(double s) {
         double total = p.getTotalDuration().toSeconds();
         double to = clamp(s, total);
         seeked.accept(Duration.seconds(to));
@@ -270,18 +281,21 @@ final class VideoControls extends VBox {
     }
 
     /**
-     * One frame (about 1/30 s) back or forward, paused: to stop at the exact moment. On macOS a paused seek lands on the
-     * key frame at or before where it was asked (a clip with one a second went from 15.03 back to 15.0): a step forward
-     * that hasn't got past where it began asks one frame further at each pulse, until it has, the video ends, it plays
+     * One frame (about 1/30 s) back or forward, paused: to stop at the exact moment. It steps from where the pause
+     * landed: pressed while it plays, the pause is heard later (PAUSED comes by an event), and a step taken from the
+     * moving time took the clip's own running as its landing and stopped on the key frame before. On macOS a paused
+     * seek lands on the key frame at or before where it was asked (a clip with one a second went from 15.03 back to
+     * 15.0): a step forward that hasn't got past where it began asks further, until it has, the video ends, it plays
      * again or another step or seek comes.
      */
     void frameStep(int dir) {
         stepping.stop();
         p.pause();
-        double from = p.getCurrentTime().toSeconds();
-        seekToSeconds(from + dir * FRAME);
-        if (dir > 0) stepping.from(from);
+        stepping.begin(dir);
     }
+
+    /** Whether a frame step is still on its way: waiting for its pause, or going further (tests). FX thread. */
+    boolean stepping() { return stepping.running; }
 
     /** What a step forward still on its way does at a pulse ({@link #step}). */
     enum Step { DONE, WAIT, FURTHER }
@@ -296,26 +310,65 @@ final class VideoControls extends VBox {
      * A step forward's next move, from where it began ({@code from}), what it last asked ({@code to}), the time read now
      * and at the pulse before, and how many pulses that read stayed the same. Done once past {@code from}, playing, or at
      * the end; else further, but only once the last seek landed (the read changed, or stayed {@link #PATIENCE} pulses):
-     * one more frame each pulse piled up frames while a paused seek took longer than a pulse.
+     * one more frame each pulse piled up frames while a paused seek took longer than a pulse. Never "it plays": the
+     * play paths stop it ({@link #play}), and a status read here said PLAYING while the pause was on its way.
      */
-    static Step step(double from, double to, double read, double lastRead, int unchanged, double total, boolean playing) {
-        if (playing || read > from || to >= total) return Step.DONE;
+    static Step step(double from, double to, double read, double lastRead, int unchanged, double total) {
+        if (read > from || to >= total) return Step.DONE;
         return Double.compare(read, lastRead) == 0 && unchanged < PATIENCE ? Step.WAIT : Step.FURTHER;
     }
 
     /**
-     * A step forward until it's past where it began ({@link #frameStep}); its paused time is the player's own, read each
-     * pulse. Each ask goes twice as far as the one before: one that snaps to the key frame before lands on the next key
-     * frame in a few asks, not one per frame.
+     * Pulses a step waits for its pause to be heard (PAUSED) before it steps from where the time is anyway: a player
+     * that never says so still steps.
+     */
+    static final int PAUSE_WITHIN = 30;
+
+    /**
+     * A frame step ({@link #frameStep}): first its pause heard, then one frame from there, then, forward, further until
+     * it's past where it began; its paused time is the player's own, read each pulse. Each ask goes twice as far as the
+     * one before: one that snaps to the key frame before lands on the next key frame in a few asks, not one per frame.
      */
     private final class Stepping extends javafx.animation.AnimationTimer {
+        private int dir;
+        private boolean running;
+        private boolean pausing;
+        private int waited;
         private double from;
         private double by;
         private double to;
         private double lastRead;
         private int unchanged;
 
-        void from(double start) {
+        @Override
+        public void start() {
+            running = true;
+            super.start();
+        }
+
+        @Override
+        public void stop() {
+            running = false;
+            super.stop();
+        }
+
+        /** A step of {@code direction} (1 or -1) once the pause asked for is heard; at once if it's paused already. */
+        void begin(int direction) {
+            dir = direction;
+            pausing = true;
+            waited = 0;
+            if (p.getStatus() == MediaPlayer.Status.PAUSED) stepFrom(p.getCurrentTime().toSeconds());
+            if (pausing) start();
+        }
+
+        /** One frame from {@code start}, where the pause landed; forward, followed until it's past it. */
+        private void stepFrom(double start) {
+            pausing = false;
+            seekAt(start + dir * FRAME);
+            if (dir < 0) {
+                stop();
+                return;
+            }
             from = start;
             by = FRAME;
             to = start + by;
@@ -326,9 +379,13 @@ final class VideoControls extends VBox {
 
         @Override
         public void handle(long now) {
+            if (pausing) {
+                if (p.getStatus() == MediaPlayer.Status.PAUSED || ++waited >= PAUSE_WITHIN) stepFrom(p.getCurrentTime().toSeconds());
+                return;
+            }
             double total = p.getTotalDuration().toSeconds();
             double read = p.getCurrentTime().toSeconds();
-            Step next = step(from, to, read, lastRead, unchanged, total, p.getStatus() == MediaPlayer.Status.PLAYING);
+            Step next = step(from, to, read, lastRead, unchanged, total);
             unchanged = Double.compare(read, lastRead) == 0 ? unchanged + 1 : 0;
             lastRead = read;
             if (next == Step.DONE) {
@@ -423,7 +480,7 @@ final class VideoControls extends VBox {
                 System.err.println("Could not save the frame: " + e);
             }
         }
-        if (playing) MediaPlayers.play(p);
+        if (playing) play();
     }
 
     // ------------------------------------------------------------------ what shows
