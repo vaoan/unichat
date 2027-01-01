@@ -58,14 +58,18 @@ final class OwnPlayers {
     }
 
     /**
-     * Every player of a file in {@code dir} disposed, the disposing thread done with it, and every file in {@code dir}
-     * released. On Windows a disposed player's file stayed open until a collection let JavaFX's reader go, and JUnit
+     * Every player of a file in {@code dir} disposed, the disposing thread done with it, every copy being made of one
+     * over, and every file in {@code dir} released. On Windows a disposed player's file stayed open until a collection let JavaFX's reader go, and JUnit
      * couldn't delete the folder ("being used by another process"): {@link FileRelease} collects once they're
      * disposed, so nothing here does (every test proves it), only has it not wait out its quiet ({@code dueNow}).
      */
     static void letGo(Path dir) throws InterruptedException, ExecutionException {
         FxWait.until("every player of this test's files let go", () -> MediaPlayers.holding(dir) == 0);
         var _ = MediaPlayers.LET_GO.submit(() -> { }).get(); // lesson-ok: test-future-join (its letting go has ended)
+        // A copy cancelled as its video was let go is over only once its thread is: its ffmpeg read the clip until then
+        // (Windows CI: JUnit couldn't delete the folder, "clip-160x120.mp4 … being used by another process").
+        PlayableCopy.settled(PlayableCopy.For.CHAT);
+        PlayableCopy.settled(PlayableCopy.For.VIEWER);
         FileRelease.dueNow(); // the test is done: no quiet to wait for
         FileRelease.settled();
         FxWait.until("every file of this test's released", () -> released(dir));
