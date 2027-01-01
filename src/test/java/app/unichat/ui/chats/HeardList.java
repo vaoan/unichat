@@ -11,7 +11,7 @@ final class HeardList {
     /** What the test does with a call before it reaches the real role. */
     @FunctionalInterface
     interface Before {
-        void heard(Method m, Object[] args) throws Exception;
+        void heard(Method m, Object[] args) throws InterruptedException, java.util.concurrent.ExecutionException; // a test waiting for a redraw it asked
     }
 
     private HeardList() {}
