@@ -279,22 +279,15 @@ class ListArrowsPressUiTest {
      * the core's changes, for the test to have it draw again.
      */
     private static ChatList drawnFirst(ChatList real, String server, java.util.concurrent.atomic.AtomicReference<Runnable> changed) {
-        return (ChatList) java.lang.reflect.Proxy.newProxyInstance(ChatList.class.getClassLoader(),
-                new Class<?>[] {ChatList.class}, (proxy, m, args) -> {
-                    if (m.getName().equals("onChanged")) changed.set((Runnable) args[0]);
-                    if (m.getName().equals("open") && server.equals(args[0]) && changed.get() != null) {
-                        changed.get().run();
-                        java.util.concurrent.CompletableFuture<Void> drawn = new java.util.concurrent.CompletableFuture<>();
-                        Platform.runLater(() -> drawn.complete(null)); // after the redraw just asked
-                        drawn.get();
-                    }
-                    try {
-                        return m.invoke(real, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        Throwable cause = e.getCause();
-                        throw cause == null ? e : cause;
-                    }
-                });
+        return HeardList.of(real, (m, args) -> {
+            if (m.getName().equals("onChanged")) changed.set((Runnable) args[0]);
+            if (m.getName().equals("open") && server.equals(args[0]) && changed.get() != null) {
+                changed.get().run();
+                java.util.concurrent.CompletableFuture<Void> drawn = new java.util.concurrent.CompletableFuture<>();
+                Platform.runLater(() -> drawn.complete(null)); // after the redraw just asked
+                drawn.get();
+            }
+        });
     }
 
     /**

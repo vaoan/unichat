@@ -59,16 +59,9 @@ class ChatRowPressUiTest {
         } catch (NoSuchMethodException e) {
             throw new AssertionError("the list role opens a row by its id", e);
         }
-        return (app.unichat.api.ChatList) java.lang.reflect.Proxy.newProxyInstance(app.unichat.api.ChatList.class.getClassLoader(),
-                new Class<?>[] {app.unichat.api.ChatList.class}, (proxy, m, args) -> {
-                    if (m.equals(open) && id.equals(args[0])) opens.incrementAndGet();
-                    try {
-                        return m.invoke(real, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        Throwable cause = e.getCause();
-                        throw cause == null ? e : cause;
-                    }
-                });
+        return HeardList.of(real, (m, args) -> {
+            if (m.equals(open) && id.equals(args[0])) opens.incrementAndGet();
+        });
     }
 
     @Test
