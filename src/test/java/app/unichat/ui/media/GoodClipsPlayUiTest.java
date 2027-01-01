@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GoodClipsPlayUiTest {
     private static final AtomicInteger RUNS = new AtomicInteger();
+    private static final AtomicInteger COPY_RUNS = new AtomicInteger();
     /** How many times the platform was probed when the last {@code @BeforeEach} began, and when the first run's did. */
     private static final AtomicInteger PROBED_AT_BEFORE_EACH = new AtomicInteger();
     private static final AtomicInteger PROBED_AT_FIRST_RUN = new AtomicInteger();
@@ -146,6 +147,36 @@ class GoodClipsPlayUiTest {
                     "given up, the wait ends at once"); // and without, at its second look, not JUnit's limit
         } finally {
             FxWait.onFx(() -> MediaPlayers.letGo(p));
+        }
+    }
+
+    /**
+     * A clip no player reads goes to its copy; the platform failing every player of the copy, the viewer's failure
+     * screen ends the run's wait for it to play at once, and the run goes again (CI's Windows: the converted-video test
+     * waited three minutes at "plays converted" behind the failure screen). The second run's copy plays.
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    @Order(5)
+    void aCopyThePlatformFailsEveryTryRunsAgain() throws Exception {
+        boolean first = COPY_RUNS.incrementAndGet() == 1;
+        Path clip = good();
+        Path copy = first ? Files.writeString(dir.resolve("copy.mp4"), "the platform fails this one") : TestClips.mp4(dir.resolve("copy.mp4"), 64, 48, 50);
+        MediaPlayers.refusing(f -> f.equals(clip) ? "MEDIA_UNSUPPORTED" : null); // the test's: no player reads it
+        PlayableCopy.convertingWith((video, installing) -> copy);
+        javafx.stage.Stage owner = TestClips.window();
+        javafx.stage.Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "video", null, p -> { }));
+        try {
+            FxWait.until("plays converted", () -> viewer.getProperties().get(VideoViewer.PLAYER) instanceof MediaPlayer p
+                    && p.getStatus() == MediaPlayer.Status.PLAYING);
+            assertEquals(2, COPY_RUNS.get(), "the first run's copy failed every try: that run ended and this one played");
+        } finally {
+            MediaPlayers.refusing(f -> null);
+            PlayableCopy.convertingWith(PlayableCopy.FFMPEG);
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
         }
     }
 

@@ -507,6 +507,7 @@ class VideoUiTest {
                 "-i", "testsrc=s=128x128:d=1:r=10,format=yuva420p", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", webm.toString())
                 .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         org.junit.jupiter.api.Assumptions.assumeTrue(make.waitFor() == 0, "can't make a WebM");
+        GoodClipsPlay.Tries.expect("MEDIA_UNSUPPORTED"); // the WebM's, by the platform: the copy is what must play
 
         app.unichat.model.Message m = new app.unichat.model.Message("$1", "!c", "@a:s", "A", false, java.time.Instant.EPOCH);
         app.unichat.matrix.TestMessages.apply(m, "m.sticker", "{\"body\":\"s\",\"url\":\"mxc://s/1\",\"info\":{\"mimetype\":\"video/webm\",\"w\":128,\"h\":128}}");
@@ -598,7 +599,13 @@ class VideoUiTest {
         });
     }
 
-    @Test
+    /**
+     * The viewer converts a clip JavaFX can't read (its MEDIA_UNSUPPORTED is the test's) and plays the copy. On CI's
+     * Windows the platform failed every player of the copy now and then: the failure screen came and the wait for it to
+     * play ran to JUnit's limit. That run ends then and goes again, as every test whose good clips must play.
+     */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
     @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "a test runs its own tool (ffmpeg, mkfifo, sh, java) with its own fixed arguments; nothing from outside")
     void aVideoJavaFxCantReadIsConvertedAndPlays() throws Exception {
         Path ffmpeg = TestClips.ffmpeg();
@@ -606,6 +613,7 @@ class VideoUiTest {
         Process make = new ProcessBuilder(ffmpeg.toString(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=160x120:d=1:r=10",
                 "-c:v", "libvpx-vp9", webm.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         org.junit.jupiter.api.Assumptions.assumeTrue(make.waitFor() == 0, "can't make a WebM");
+        GoodClipsPlay.Tries.expect("MEDIA_UNSUPPORTED"); // the WebM's, by the platform: the copy is what must play
         StackPane root = fx(StackPane::new);
         Stage owner = window(root);
         java.util.List<Path> elsewhere = new java.util.concurrent.CopyOnWriteArrayList<>();
