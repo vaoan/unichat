@@ -128,34 +128,22 @@ public final class WindowViews {
      * session's views, and its service, for good): once they're let go, it takes itself away.
      */
     private static final class Heard implements BiConsumer<String, Place>, Consumer<String>, WindowStates.DraftCame {
-        private final WeakReference<WindowViews> views;
+        private final app.unichat.support.WeakListener.Held<WindowViews> views;
         private final WindowStates states;
 
         Heard(WindowViews views, WindowStates states) {
-            this.views = new WeakReference<>(views);
+            this.views = new app.unichat.support.WeakListener.Held<>(views);
             this.states = states;
         }
 
         @Override
-        public void accept(String window, Place place) {
-            WindowViews v = views.get();
-            if (v == null) unhear();
-            else v.moved(window, place);
-        }
+        public void accept(String window, Place place) { views.tell(v -> v.moved(window, place), this::unhear); }
 
         @Override
-        public void accept(String window) {
-            WindowViews v = views.get();
-            if (v == null) unhear();
-            else v.gone(window);
-        }
+        public void accept(String window) { views.tell(v -> v.gone(window), this::unhear); }
 
         @Override
-        public void came(String chatId, String was, String now) {
-            WindowViews v = views.get();
-            if (v == null) unhear();
-            else v.composing.draftCame(chatId, was, now);
-        }
+        public void came(String chatId, String was, String now) { views.tell(v -> v.composing.draftCame(chatId, was, now), this::unhear); }
 
         void hear() {
             states.addPlaceListener(this);

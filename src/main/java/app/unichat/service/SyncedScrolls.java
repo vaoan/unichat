@@ -35,7 +35,8 @@ public final class SyncedScrolls {
         this.svc = svc;
         this.chats = new SyncedChats(svc);
         this.states = states;
-        states.onScrolled(this::scrolledHere);
+        // Held weakly: the places are every session's, and held this one's service after its cloud stopped, until the next.
+        states.onScrolled(app.unichat.support.WeakListener.two(this, SyncedScrolls::scrolledHere, states::scrolledGone));
     }
 
     /** Where each chat was left being read, by key; null until the chats are in. */

@@ -16,9 +16,12 @@ final class Reading implements WindowFollower {
     private final WindowStates states;
     /** The windows listening, each with the chat it shows ("" for none). */
     private final Map<String, String> open = new ConcurrentHashMap<>();
-    /** One instance: removePlaceListener takes away what addPlaceListener added; the same for the focus. */
-    private final BiConsumer<String, Place> onPlace = this::placed;
-    private final BiConsumer<String, Boolean> onFocus = this::focused;
+    /**
+     * One instance: removePlaceListener takes away what addPlaceListener added; the same for the focus. Each holds this
+     * weakly: the places are every session's, and held this one (and its service) while a window listened, ended or not.
+     */
+    private final BiConsumer<String, Place> onPlace;
+    private final BiConsumer<String, Boolean> onFocus;
     private final ChatService.Listener onMessages = new ChatService.Listener() {
         @Override public void messagesChanged(String chatId) { arrived(chatId); }
     };
@@ -27,6 +30,8 @@ final class Reading implements WindowFollower {
     Reading(ChatService svc, WindowStates states) {
         this.svc = svc;
         this.states = states;
+        this.onPlace = app.unichat.support.WeakListener.two(this, Reading::placed, states::removePlaceListener);
+        this.onFocus = app.unichat.support.WeakListener.two(this, Reading::focused, states::removeFocusListener);
     }
 
     @Override

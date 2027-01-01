@@ -19,8 +19,8 @@ final class OpenChatGone implements WindowFollower {
     private final Map<String, String> open = new ConcurrentHashMap<>();
     /** The chats shown that were here once. */
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** One instance: removePlaceListener takes away what addPlaceListener added. */
-    private final BiConsumer<String, Place> onPlace = this::placed;
+    /** One instance: removePlaceListener takes away what addPlaceListener added. Holds this weakly (the places are every session's). */
+    private final BiConsumer<String, Place> onPlace;
     private final ChatService.Listener onChats = new ChatService.Listener() {
         @Override public void chatsChanged() { changed(); }
     };
@@ -29,6 +29,7 @@ final class OpenChatGone implements WindowFollower {
     OpenChatGone(ChatService svc, WindowStates states) {
         this.svc = svc;
         this.states = states;
+        this.onPlace = app.unichat.support.WeakListener.two(this, OpenChatGone::placed, states::removePlaceListener);
     }
 
     @Override

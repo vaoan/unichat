@@ -29,9 +29,13 @@ import org.jspecify.annotations.Nullable;
  * note is transcribed once. One at a time (Whisper uses several cores). Listeners run on the worker thread.
  */
 public final class Transcripts implements Transcription {
-    /** Downloads a note's audio: none until a session says where ({@link #audioFrom}). */
-    private volatile Function<String, CompletableFuture<Path>> audio =
+    /** No session to download a note from: before the first starts, and once the last ended. */
+    @SuppressWarnings("UnnecessaryLambda") // one instance: what a session's end puts back, told apart from the next session's
+    private static final Function<String, CompletableFuture<Path>> NO_SESSION =
             url -> CompletableFuture.failedFuture(new IllegalStateException("No session to download the note from"));
+    /** Downloads a note's audio: none until a session says where ({@link #audioFrom}). */
+    private final java.util.concurrent.atomic.AtomicReference<Function<String, CompletableFuture<Path>>> audio =
+            new java.util.concurrent.atomic.AtomicReference<>(NO_SESSION);
 
 
     @FunctionalInterface
@@ -90,10 +94,16 @@ public final class Transcripts implements Transcription {
     }
 
     /** Where a note's audio comes from: the session's service ({@code SessionCore}); none before a session starts. */
-    public void audioFrom(Function<String, CompletableFuture<Path>> download) { audio = download; }
+    public void audioFrom(Function<String, CompletableFuture<Path>> download) { audio.set(download); }
+
+    /**
+     * {@code download}'s session ended: notes come from no session from now, unless another said where since. The
+     * transcripts are the core's, so what it held (the session's service) stayed for the rest of the run.
+     */
+    public void audioGone(Function<String, CompletableFuture<Path>> download) { audio.compareAndSet(download, NO_SESSION); }
 
     /** The note's audio, from where {@link #audioFrom} says. */
-    public CompletableFuture<Path> download(String mediaUrl) { return audio.apply(mediaUrl); }
+    public CompletableFuture<Path> download(String mediaUrl) { return audio.get().apply(mediaUrl); }
 
     /** Starts transcribing unless it's done or under way; {@link #audioFrom} downloads the note when its turn comes. */
     @Override

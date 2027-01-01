@@ -58,17 +58,22 @@ final class ListChanges {
 
         @Override public void connectionChanged(ConnectionState state) { soon(); }
     };
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removePlaceListener takes away what addPlaceListener added
-    private final BiConsumer<String, WindowState.Place> onPlace = (window, place) -> {
-        Listening l = listening.get(window);
-        if (l != null) l.told().run(); // a move is told whatever the list reads: the window draws its place from it
-    };
+    /** One instance: removePlaceListener takes away what addPlaceListener added. Holds this weakly (the places are every session's). */
+    private final BiConsumer<String, WindowState.Place> onPlace;
 
     ListChanges(ChatService svc, WindowStates states, Later later, List<WindowFollower> followers) {
         this.svc = svc;
         this.states = states;
         this.later = later;
         this.followers = List.copyOf(followers);
+        this.onPlace = app.unichat.support.WeakListener.<ListChanges, String, WindowState.Place>two(this, (c, window, place) -> c.moved(window),
+                states::removePlaceListener);
+    }
+
+    /** {@code window} moved: told whatever the list reads, as the window draws its place from it. */
+    private void moved(String window) {
+        Listening l = listening.get(window);
+        if (l != null) l.told().run();
     }
 
     /**

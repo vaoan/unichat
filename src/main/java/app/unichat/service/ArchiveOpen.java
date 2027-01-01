@@ -30,10 +30,10 @@ final class ArchiveOpen implements WindowFollower {
     private final Later later;
     /** The windows listening, each with its place as last heard. */
     private final Map<String, Place> shown = new ConcurrentHashMap<>();
-    /** One instance: removePlaceListener takes away what addPlaceListener added. */
-    private final BiConsumer<String, Place> onPlace = this::placed;
-    @SuppressWarnings("UnnecessaryLambda") // the same for the windows going
-    private final Consumer<String> onGone = window -> settle();
+    /** One instance: removePlaceListener takes away what addPlaceListener added. Holds this weakly (the places are every session's). */
+    private final BiConsumer<String, Place> onPlace;
+    /** The same for the windows going. */
+    private final Consumer<String> onGone;
     private boolean following;
     private boolean awake;
     /** The rest on its way, if any. */
@@ -43,6 +43,8 @@ final class ArchiveOpen implements WindowFollower {
         this.svc = svc;
         this.states = states;
         this.later = later;
+        this.onPlace = app.unichat.support.WeakListener.two(this, ArchiveOpen::placed, states::removePlaceListener);
+        this.onGone = app.unichat.support.WeakListener.one(this, (a, window) -> a.settle(), states::removeGoneListener);
     }
 
     @Override

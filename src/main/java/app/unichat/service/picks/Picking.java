@@ -42,8 +42,11 @@ public final class Picking {
     private volatile java.util.function.LongSupplier now;
     private final StickerShelf shelf;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Runnable libraryChanged = this::libraryChanged;
+    /**
+     * What hears the library, holding these picks weakly: the library is the data folder's, kept for the run by
+     * {@link Libraries}, and held every session that ever picked (and its service) while listening to it.
+     */
+    private volatile Runnable libraryHeard;
     private final Map<String, WindowPicks> windows = BoundedMap.byUse(KEPT, this::forgot); // guarded by itself
     /** The windows served in-process ({@link #hold}): never let go for room. Guarded by {@link #windows}. */
     private final Map<String, WindowPicks> held = new java.util.HashMap<>();
@@ -70,10 +73,17 @@ public final class Picking {
         this.library = Libraries.at(Core.preferences().dir().resolve("media-library.json"));
         this.now = clock::millis;
         this.shelf = new StickerShelf(svc, () -> now.getAsLong(), this::tell); // NOPMD: LambdaCanBeMethodReference, now is read at each ask (useClock changes it)
-        library.addListener(libraryChanged);
+        this.libraryHeard = hear(library);
         svc.addListener(packs);
         if (svc instanceof app.unichat.service.KeptCopies k) k.addCopiesListener(copiesCame);
         KeptMedia.keepCached(svc, library);
+    }
+
+    /** {@code lib} heard for these picks, held weakly: once they're gone, the next change takes the listener away. */
+    private Runnable hear(MediaLibrary lib) {
+        Runnable heard = app.unichat.support.WeakListener.of(this, Picking::libraryChanged, lib::removeListener);
+        lib.addListener(heard);
+        return heard;
     }
 
     /** The library changed: what the cache keeps follows, and every window is told. */
@@ -101,9 +111,9 @@ public final class Picking {
 
     /** Tests: the library is {@code other} from now (a file of the test's own), heard in place of the one before. */
     public void useLibrary(MediaLibrary other) {
-        library.removeListener(libraryChanged);
+        library.removeListener(libraryHeard);
         library = other;
-        other.addListener(libraryChanged);
+        libraryHeard = hear(other);
         tell();
     }
 
@@ -162,7 +172,7 @@ public final class Picking {
     /** The session ended: no window is told anything more. */
     public void stop() {
         stopped = true;
-        library.removeListener(libraryChanged);
+        library.removeListener(libraryHeard);
         svc.removeListener(packs);
         if (svc instanceof app.unichat.service.KeptCopies k) k.removeCopiesListener(copiesCame);
         List<WindowPicks> all;

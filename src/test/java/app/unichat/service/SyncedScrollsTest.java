@@ -38,4 +38,21 @@ class SyncedScrollsTest {
         assertTrue(scrolls.knows("telegram:0"), "let go, the account's would be taken again each round, moving its chat again");
         assertTrue(scrolls.knows("telegram:" + 2 * WindowStates.SCROLLS_KEPT));
     }
+
+    /** The places are every session's: what reads them for a session's cloud never keeps its service once the cloud went. */
+    @Test
+    void theSharedPlacesKeepNoServiceOfACloudGone() {
+        java.lang.ref.WeakReference<MockChatService> gone = scrollsOfItsOwn();
+        assertTrue(states.scrollHeard(), "its scrolls listen to the places");
+        assertTrue(app.unichat.Collected.collected(gone), "the places' scroll listener held the service");
+        assertTrue(states.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
+        states.of("java").scrolledTo("!one", "$m4"); // told to a listener whose scrolls are gone
+        assertFalse(states.scrollHeard(), "it left the places");
+    }
+
+    private java.lang.ref.WeakReference<MockChatService> scrollsOfItsOwn() {
+        MockChatService other = new MockChatService();
+        var _ = new SyncedScrolls(other, states);
+        return new java.lang.ref.WeakReference<>(other);
+    }
 }

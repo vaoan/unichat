@@ -424,6 +424,24 @@ class WindowStatesTest {
         assertEquals(List.of("!one $m4", "!one $m4"), told, "the person's, each time");
     }
 
+    /** The one hearing scrolls gone (its session's cloud stopped) leaves; one that took its place since stays. */
+    @Test
+    void aScrollListenerGoneLeavesButNeverTheOneAfterIt() {
+        WindowStates s = states();
+        List<String> told = new ArrayList<>();
+        java.util.function.BiConsumer<String, String> first = (chat, at) -> told.add("first " + at);
+        java.util.function.BiConsumer<String, String> next = (chat, at) -> told.add("next " + at);
+        s.onScrolled(first);
+        s.onScrolled(next);
+        s.scrolledGone(first);
+        assertTrue(s.placeCame("telegram:1", null, "{\"at\":1}", "!one", "$m3"));
+        s.of("java").scrolledTo("!one", "$m4");
+        assertEquals(List.of("next $m4"), told, "the session after it still hears");
+        s.scrolledGone(next);
+        s.of("java").scrolledTo("!one", "$m5");
+        assertEquals(List.of("next $m4"), told, "nobody hears once it left");
+    }
+
     /** One coming while a window tells where the chat is read waits: what the person did goes up instead. */
     @Test
     void aPlaceComingWhileOneIsToldIsNotTaken() {

@@ -23,8 +23,12 @@ final class SettingsChanges {
     private final @Nullable ChatService accountsOf;
     private @Nullable Preferences followed;
     private boolean pending;
-    @SuppressWarnings("UnnecessaryLambda") // one instance: removeListener takes away what addListener added
-    private final Consumer<@Nullable String> onPreference = key -> tell();
+    /**
+     * What hears {@link #followed}, holding this weakly: the preferences are the core's and outlive every session, and
+     * held its views (and its service) while a window listened, ended or not. One instance a follow: removeListener
+     * takes away what addListener added. Guarded by this.
+     */
+    private @Nullable Consumer<@Nullable String> onPreference;
     private final ChatService.Listener onAccounts = new ChatService.Listener() {
         @Override public void accountsChanged() { tell(); }
     };
@@ -74,7 +78,10 @@ final class SettingsChanges {
     private void follow() {
         Preferences p = Core.preferences();
         followed = p;
-        p.addListener(onPreference);
+        Consumer<@Nullable String> heard = app.unichat.support.WeakListener.<SettingsChanges, @Nullable String>one(this,
+                (s, key) -> s.tell(), p::removeListener);
+        onPreference = heard;
+        p.addListener(heard);
         if (accountsOf != null) accountsOf.addListener(onAccounts);
     }
 
@@ -82,7 +89,9 @@ final class SettingsChanges {
         Preferences p = followed;
         if (p == null) return;
         followed = null;
-        p.removeListener(onPreference);
+        Consumer<@Nullable String> heard = onPreference;
+        onPreference = null;
+        if (heard != null) p.removeListener(heard);
         if (accountsOf != null) accountsOf.removeListener(onAccounts);
     }
 }
