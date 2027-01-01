@@ -48,31 +48,40 @@ class ChatRowPressUiTest {
                 "a row pressed with the pointer puts the keyboard in the message box, not " + FxWait.fx(() -> pw.stage.getScene().getFocusOwner()));
     }
 
-    /** The demo, counting each time the core opens row {@code id} as a row (its open from the list asks for the chat once). */
-    private static final class CountingOpens extends MockChatService {
-        private final String id;
-        final java.util.concurrent.atomic.AtomicInteger opens = new java.util.concurrent.atomic.AtomicInteger();
-
-        CountingOpens(String id) { this.id = id; }
-
-        @Override public app.unichat.model.@Nullable Chat chat(String chatId) {
-            // Asked by ChatOpening.open itself (once per open of a row), not by what the open sets off while it runs.
-            if (chatId.equals(id) && StackWalker.getInstance().walk(f -> f.skip(1).findFirst()
-                    .filter(x -> x.getClassName().endsWith(".ChatOpening") && "open".equals(x.getMethodName())).isPresent())) {
-                opens.incrementAndGet();
-            }
-            return super.chat(chatId);
+    /**
+     * The window's list role, counting each {@code open(id)} the window asks of it (its boundary with the core), the rest
+     * passed on as they are.
+     */
+    private static app.unichat.api.ChatList counting(app.unichat.api.ChatList real, String id, java.util.concurrent.atomic.AtomicInteger opens) {
+        java.lang.reflect.Method open;
+        try {
+            open = app.unichat.api.ChatList.class.getMethod("open", String.class);
+        } catch (NoSuchMethodException e) {
+            throw new AssertionError("the list role opens a row by its id", e);
         }
+        return (app.unichat.api.ChatList) java.lang.reflect.Proxy.newProxyInstance(app.unichat.api.ChatList.class.getClassLoader(),
+                new Class<?>[] {app.unichat.api.ChatList.class}, (proxy, m, args) -> {
+                    if (m.equals(open) && id.equals(args[0])) opens.incrementAndGet();
+                    try {
+                        return m.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        Throwable cause = e.getCause();
+                        throw cause == null ? e : cause;
+                    }
+                });
     }
 
     @Test
     void oneRowPressedAsksTheCoreToOpenItOnce() throws Exception {
-        CountingOpens svc = new CountingOpens(ANDRES);
-        PersonWindow pw = open(svc, PersonWindow.FAMILY);
+        java.util.concurrent.atomic.AtomicInteger opens = new java.util.concurrent.atomic.AtomicInteger();
+        PersonWindow pw = PersonWindow.open(new MockChatService(), PersonWindow.FAMILY,
+                r -> new app.unichat.api.WindowRoles(r.place(), r.bars(), counting(r.list(), ANDRES, opens), r.settings(), r.look(), r.signIns(),
+                        r.newChat(), r.older(), r.commands(), r.timeline(), r.messageBox(), r.writing(), r.forwards(), r.picks()));
+        w = pw;
         pw.person.press(ChatsPress.row(pw, ".chat-list", ANDRES));
         FxWait.until("Andrés's chat opens", () -> ANDRES.equals(pw.view.currentChatId()));
         FxWait.settled();
-        assertEquals(1, svc.opens.get(), "one press, one open asked of the core");
+        assertEquals(1, opens.get(), "one press, one open asked of the core");
     }
 
     @Test

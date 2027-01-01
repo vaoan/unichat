@@ -123,7 +123,8 @@ public final class MainView extends StackPane {
         this(given, stage, testRoles(given), onLogout, openLink);
     }
 
-    private static app.unichat.api.WindowRoles testRoles(ChatService given) {
+    /** A test window's roles in the core (its own id); a test that watches what the window asks wraps them. */
+    static app.unichat.api.WindowRoles testRoles(ChatService given) {
         app.unichat.service.WindowViews.ofItsOwn(given); // its places in memory, unless the test gave it its own
         return app.unichat.service.WindowSide.roles(given, "test-" + java.util.UUID.randomUUID());
     }

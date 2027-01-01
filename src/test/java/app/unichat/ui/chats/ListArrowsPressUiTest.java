@@ -198,6 +198,53 @@ class ListArrowsPressUiTest {
         assertNull(pw.view.currentChatId(), "reaching the list opens nothing");
     }
 
+    /** F6 (up to a round of zones) until {@code list} has the keyboard. */
+    private static void f6To(PersonWindow pw, ListView<?> list) throws InterruptedException {
+        for (int zone = 0; zone < 5 && !FxWait.fx(list::isFocused); zone++) pw.person.keys(KeyCode.F6);
+        FxWait.until("the list has the keyboard", list::isFocused);
+    }
+
+    /**
+     * Arrowed through the inbox, then the chat open left the list (another network's chats shown, its row gone, nothing
+     * chosen): F6 back into the list chooses a first row to start from, and opens nothing.
+     */
+    @Test
+    void f6BackIntoTheInboxAfterItsChosenRowWentOpensNothing() throws Exception {
+        PersonWindow pw = open(new MockChatService());
+        downOpensTheNext(pw, "the inbox", ListArrowsPressUiTest::inbox);
+        String arrowed = Present.of(pw.view.currentChatId());
+        app.unichat.model.Network other = Present.of(pw.svc.chat(arrowed)).network() == app.unichat.model.Network.TELEGRAM
+                ? app.unichat.model.Network.WHATSAPP : app.unichat.model.Network.TELEGRAM;
+        pw.person.press(ChatsPress.rail(pw, other.displayName()));
+        FxWait.until(other + "'s chats show", () -> ChatsPress.place(pw).network() == other);
+        @SuppressWarnings("unchecked") // the inbox's items are the core's rows
+        ListView<ChatList.Row> list = (ListView<ChatList.Row>) pw.find("the inbox", n -> n instanceof ListView<?> && inbox(n));
+        FxWait.until("nothing chosen in it", () -> list.getSelectionModel().isEmpty());
+        f6To(pw, list);
+        FxWait.settled();
+        assertEquals(arrowed, pw.view.currentChatId(), "F6 into the list opens nothing");
+    }
+
+    /**
+     * Arrowed through a server's channels, then a chat outside the server opened from outside (a notification): F6 back
+     * into the channels chooses a first one to start from, and opens nothing.
+     */
+    @Test
+    void f6BackIntoAServersChannelsAfterTheOpenChatLeftThemOpensNothing() throws Exception {
+        PersonWindow pw = inAServer();
+        downOpensTheNext(pw, "the channels", n -> n.getStyleClass().contains("space-list"));
+        FxWait.onFx(() -> pw.view.openChatId(PersonWindow.FAMILY));
+        FxWait.until("the family's chat opens from outside", () -> PersonWindow.FAMILY.equals(pw.view.currentChatId()));
+        FxWait.until("still in the server", () -> ChatColumnPressUiTest.SERVER.equals(ChatsPress.place(pw).spaceId()));
+        @SuppressWarnings("unchecked") // the channels are the core's rows
+        ListView<ChatList.Row> channels = (ListView<ChatList.Row>) pw.find("the channels",
+                n -> n instanceof ListView<?> && n.getStyleClass().contains("space-list"));
+        FxWait.until("no channel chosen", () -> channels.getSelectionModel().isEmpty());
+        f6To(pw, channels);
+        FxWait.settled();
+        assertEquals(PersonWindow.FAMILY, pw.view.currentChatId(), "F6 into the channels opens nothing");
+    }
+
     @Test
     @Covers("chats/FolderView.java:configureChats.chatList.getSelectionModel")
     void downInAFolderOpensTheChatBelow() throws Exception {

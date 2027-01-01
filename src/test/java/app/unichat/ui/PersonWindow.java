@@ -49,6 +49,17 @@ public final class PersonWindow {
 
     /** The same, {@code onLogout} hearing the window's "Log out". */
     public static PersonWindow open(MockChatService svc, String chatId, Runnable onLogout) throws InterruptedException {
+        return open(svc, chatId, onLogout, java.util.function.UnaryOperator.identity());
+    }
+
+    /** The same, the window's roles in the core passed through {@code roles} first (a test watching what it asks). */
+    public static PersonWindow open(MockChatService svc, String chatId, java.util.function.UnaryOperator<app.unichat.api.WindowRoles> roles)
+            throws InterruptedException {
+        return open(svc, chatId, () -> { }, roles);
+    }
+
+    private static PersonWindow open(MockChatService svc, String chatId, Runnable onLogout,
+            java.util.function.UnaryOperator<app.unichat.api.WindowRoles> roles) throws InterruptedException {
         toolkit();
         svc.noAutoReplies();
         CountDownLatch open = new CountDownLatch(1);
@@ -56,7 +67,7 @@ public final class PersonWindow {
         Object[] made = FxWait.fx(() -> {
             Stage st = new Stage();
             st.setOpacity(0);
-            MainView v = new MainView(svc, st, onLogout, links::add);
+            MainView v = new MainView(svc, st, roles.apply(MainView.testRoles(svc)), onLogout, links::add);
             st.setScene(new Scene(v, 1000, 700));
             st.setX(0);
             st.setY(100);
