@@ -95,9 +95,11 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
+      # The converter is the app's own pinned ffmpeg, downloaded as the person's is: a clip whose players all fail goes to
+      # its copy here too, and the tests that make their clips with it run rather than skip.
       - name: Controls pressed as a person does, menus, popups and media, on Windows (headless)
         shell: bash
-        run: ./mvnw -B test -Pheadless-ui -Dtest='*PressUiTest,PersonUiTest,WindowsFxThreadUiTest,HoverBarPopupsUiTest,QuickReactionsUiTest,ReactionEmojiUiTest,MenuActFailureUiTest,FormatMenuUiTest,RowMenuUiTest,CoreMenusUiTest,OlderChatsMenuUiTest,LibraryMenuUiTest,StickerSetMenuUiTest,EmojiPickerUiTest,SidePanelUiTest,MediaViewerUiTest,VideoUiTest,AudioUiTest,VoiceUiTest,MediaClickUiTest,TimelineMediaUiTest,ProfileMediaUiTest,MovingPictureUiTest'
+        run: ./mvnw -B test -Pheadless-ui -Dunichat.downloadTools=true -Dtest='*PressUiTest,PersonUiTest,WindowsFxThreadUiTest,HoverBarPopupsUiTest,QuickReactionsUiTest,ReactionEmojiUiTest,MenuActFailureUiTest,FormatMenuUiTest,RowMenuUiTest,CoreMenusUiTest,OlderChatsMenuUiTest,LibraryMenuUiTest,StickerSetMenuUiTest,EmojiPickerUiTest,SidePanelUiTest,MediaViewerUiTest,VideoUiTest,AudioUiTest,VoiceUiTest,MediaClickUiTest,TimelineMediaUiTest,ProfileMediaUiTest,MovingPictureUiTest'
 
   dependency-check:
     # OWASP Dependency-Check: no dependency with a known CVE of CVSS 7 or more (NVD). CI only: its database is ~2 GB

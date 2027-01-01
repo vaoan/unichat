@@ -53,6 +53,10 @@ class PlayerTriesUiTest {
      */
     private static final int MADE_TO_FAIL = IN_A_ROW - 1;
     private static final String INVALID = "ERROR_MEDIA_INVALID";
+    /** A burst of failures three times as long as the old tries' waits, 150 + 300 + 600 ms, lasted. */
+    private static final double BURST_MS = 3000;
+    /** The players that fail through it: the waits after them, 250 + 500 + 1000 + 2000 ms, get past it. */
+    private static final int BURST_TRIES = 4;
 
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
@@ -100,8 +104,108 @@ class PlayerTriesUiTest {
 
     @Test
     void eachWaitIsTwiceTheOneBefore() {
-        assertEquals(List.of(150L, 300L, 600L), java.util.stream.IntStream.rangeClosed(1, PlayerTries.TRIES - 1)
-                .mapToObj(i -> Math.round(PlayerTries.waitAfter(i).toMillis())).toList());
+        assertEquals(List.of(250L, 500L, 1000L, 2000L, 4000L), java.util.stream.IntStream.rangeClosed(1, PlayerTries.TRIES - 1)
+                .mapToObj(i -> Math.round(PlayerTries.waitAfter(i).toMillis())).toList(), "about 8 s from the first to the last");
+    }
+
+    /** A burst of the platform's failures outlasting the old tries (~1 s of waits) is waited out: the clip plays, no copy. */
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void aBurstOfFailuresLongerThanASecondIsWaitedOutInTheChat() throws Exception {
+        Path clip = clip();
+        failingFor(clip, BURST_MS);
+        convertTo(null);
+        Stage stage = window();
+        InlineVideo video = inline(stage, clip, StackPane::new);
+        try {
+            FxWait.until("plays after the burst, or its copy asked for", () -> playing(video.player(), clip) || !converted.isEmpty());
+            assertTrue(logged.size() >= BURST_TRIES, "its players through the burst: " + logged);
+            assertEquals(List.of(), converted, "no copy: the clip itself played");
+            FxWait.until("no longer says it's preparing", () -> !preparing(video));
+        } finally {
+            FxWait.onFx(stage::close);
+        }
+    }
+
+    @TestTemplate
+    @GoodClipsPlay(appTriesAgain = true)
+    void aBurstOfFailuresLongerThanASecondIsWaitedOutInTheViewer() throws Exception {
+        Path clip = clip();
+        failingFor(clip, BURST_MS);
+        convertTo(null);
+        Stage owner = window();
+        Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
+        try {
+            FxWait.until("plays after the burst, or its copy asked for",
+                    () -> playing((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER), clip) || !converted.isEmpty());
+            assertTrue(logged.size() >= BURST_TRIES, "its players through the burst: " + logged);
+            assertEquals(List.of(), converted, "no copy: the clip itself played");
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    /**
+     * Through every wait for a next player, the clip's and then its copy's, the viewer says "preparing the video…"; its
+     * failure screen comes only once they all failed.
+     */
+    @Test
+    void theViewerSaysItsPreparingThroughEveryTryAndFailsOnlyAfterAll() throws Exception {
+        Path clip = clip();
+        MediaPlayers.refusing(f -> INVALID);
+        convertTo(dir.resolve("copy.mp4"));
+        AtomicReference<@Nullable Stage> shown = new AtomicReference<>();
+        List<String> during = new CopyOnWriteArrayList<>();
+        PlayerTries.waitingWith((wait, then) -> Platform.runLater(() -> { // still the wait: what's shown meanwhile
+            Stage v = shown.get();
+            during.add(v == null ? "no viewer" : what(v.getScene().getRoot()));
+            then.run();
+        }));
+        Stage owner = window();
+        Stage viewer = FxWait.fx(() -> {
+            Stage v = VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { });
+            shown.set(v);
+            return v;
+        });
+        try {
+            FxWait.until("the failure screen", () -> OwnPlayers.gaveUp(viewer));
+            assertEquals(java.util.Collections.nCopies(2 * (PlayerTries.TRIES - 1), "preparing"), during, logged.toString());
+            assertEquals(2 * PlayerTries.TRIES, logged.size(), "every player of the clip and of its copy first: " + logged);
+        } finally {
+            FxWait.onFx(() -> {
+                viewer.close();
+                owner.close();
+            });
+        }
+    }
+
+    /** The chat's tile says "preparing the video…" through every wait too; its file chip comes only after them all. */
+    @Test
+    void theChatSaysItsPreparingThroughEveryTryAndShowsTheFileOnlyAfterAll() throws Exception {
+        Path clip = clip();
+        MediaPlayers.refusing(f -> INVALID);
+        convertTo(dir.resolve("copy.mp4"));
+        Node chip = FxWait.fx(StackPane::new);
+        AtomicReference<@Nullable InlineVideo> tile = new AtomicReference<>();
+        List<String> during = new CopyOnWriteArrayList<>();
+        PlayerTries.waitingWith((wait, then) -> Platform.runLater(() -> { // still the wait: what's shown meanwhile
+            InlineVideo v = tile.get();
+            during.add(v == null ? "no tile" : v.getChildren().contains(chip) ? "file" : what(v));
+            then.run();
+        }));
+        Stage stage = window();
+        InlineVideo video = inline(stage, clip, () -> chip);
+        tile.set(video);
+        try {
+            FxWait.until("its file instead", () -> video.getChildren().equals(List.of(chip)));
+            assertEquals(java.util.Collections.nCopies(2 * (PlayerTries.TRIES - 1), "preparing"), during, logged.toString());
+            assertEquals(2 * PlayerTries.TRIES, logged.size(), "every player of the clip and of its copy first: " + logged);
+        } finally {
+            FxWait.onFx(stage::close);
+        }
     }
 
     /** Its first players failing, the clip plays with the first that doesn't: no copy made. */
@@ -445,7 +549,31 @@ class PlayerTriesUiTest {
 
     /** Whether {@code video} says its copy is being made. FX thread. */
     private static boolean converting(InlineVideo video) {
-        return video.getChildren().stream().anyMatch(n -> n instanceof ProgressIndicator p && I18n.t("video.preparing").equals(p.getAccessibleText()));
+        return video.lookupAll(".progress-indicator").stream().anyMatch(n -> n instanceof ProgressIndicator p && I18n.t("video.preparing").equals(p.getAccessibleText()));
+    }
+
+    /** Whether {@code root} says "preparing the video…" in words, not only its spinner's. FX thread. */
+    private static boolean preparing(javafx.scene.Parent root) {
+        return root.lookupAll(".label").stream().anyMatch(n -> n instanceof javafx.scene.control.Label l && I18n.t("video.preparing").equals(l.getText()));
+    }
+
+    /** What {@code root} shows now: its failure screen, "preparing", or something else. FX thread. */
+    private static String what(javafx.scene.Parent root) {
+        if (root.lookup("." + VideoViewer.FAILED) != null) return "failure screen";
+        return preparing(root) ? "preparing" : "neither: " + root.getChildrenUnmodifiable();
+    }
+
+    /**
+     * Every player of {@code clip} fails until the app's waits add up to {@code ms}: a burst of the platform's, the waits
+     * counted rather than waited.
+     */
+    private static void failingFor(Path clip, double ms) {
+        java.util.concurrent.atomic.AtomicLong waited = new java.util.concurrent.atomic.AtomicLong();
+        MediaPlayers.refusing(f -> f.equals(clip) && waited.get() < ms ? INVALID : null);
+        PlayerTries.waitingWith((wait, then) -> {
+            waited.addAndGet(Math.round(wait.toMillis()));
+            Platform.runLater(then);
+        });
     }
 
     private static String next(int failures) {
