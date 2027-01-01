@@ -632,7 +632,7 @@ public final class Composer extends VBox {
             try {
                 o.removeListener(weak);
             } finally {
-                java.lang.ref.Reference.reachabilityFence(l); // l lives as long as its way off: the weak listener's target
+                java.lang.ref.Reference.reachabilityFence(l); // l lives as long as its way off (in a finally, as Error Prone asks)
             }
         });
     }

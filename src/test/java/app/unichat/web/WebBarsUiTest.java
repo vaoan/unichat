@@ -231,8 +231,9 @@ class WebBarsUiTest {
             // news already going when the hold began came back held though it never counted as one (at most 0, CI).
             p.waitFor("window.banners.now === 0 && Object.assign(window.banners, {holding: true, most: 0, from: window.banners.asked,"
                     + " heardFrom: window.heard.bars ?? 0})");
-            int asked = Integer.parseInt(Present.of(p.eval("String(window.banners.from)")));
-            int heard = Integer.parseInt(Present.of(p.eval("String(window.banners.heardFrom)")));
+            String[] from = Present.of(p.eval("window.banners.from + ',' + window.banners.heardFrom")).split(",");
+            int asked = Integer.parseInt(from[0]);
+            int heard = Integer.parseInt(from[1]);
             for (ConnectionState s : List.of(ConnectionState.CONNECTING, ConnectionState.ONLINE, ConnectionState.CONNECTING)) svc.connection(s, true);
             p.waitFor("window.heard.bars >= " + (heard + 3) + " && window.banners.held.length === 1");
             assertEquals("1", p.eval("String(window.banners.most)"), "one ask on its way, however many changes");
