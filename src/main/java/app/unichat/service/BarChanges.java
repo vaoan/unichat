@@ -53,8 +53,9 @@ final class BarChanges {
         this.tasks = new Tasks(work, later, clock, this::tell);
         this.cloud = new GearFollower<>(cloud, app.unichat.api.CloudSync::addListener, app.unichat.api.CloudSync::removeListener,
                 this::tell);
-        onDisk = new Weakly(this, disk::removeListener);
-        onUpdate = new Weakly(this, w -> updates.get().removeListener(w));
+        onDisk = app.unichat.support.WeakListener.of(this, BarChanges::tell, disk::removeListener);
+        onUpdate = app.unichat.support.WeakListener.<BarChanges, @Nullable Release>one(this, (b, r) -> b.tell(),
+                (Consumer<@Nullable Release> w) -> updates.get().removeListener(w));
     }
 
     Tasks tasks() { return tasks; }
@@ -104,25 +105,6 @@ final class BarChanges {
         } catch (RuntimeException e) {
             System.err.println(who + " couldn't stop following: " + e.getClass().getSimpleName());
         }
-    }
-
-    /** A listener holding its {@link BarChanges} weakly: once that's gone, the next call takes it away from where it was. */
-    private static final class Weakly implements Runnable, Consumer<@Nullable Release> {
-        private final java.lang.ref.WeakReference<BarChanges> of;
-        private final Consumer<Weakly> leave;
-
-        Weakly(BarChanges of, Consumer<Weakly> leave) {
-            this.of = new java.lang.ref.WeakReference<>(of);
-            this.leave = leave;
-        }
-
-        @Override public void run() {
-            BarChanges b = of.get();
-            if (b == null) leave.accept(this);
-            else b.tell();
-        }
-
-        @Override public void accept(@Nullable Release r) { run(); }
     }
 
     /** The session, and so its cloud, is another now: that one is heard, and every window told. */

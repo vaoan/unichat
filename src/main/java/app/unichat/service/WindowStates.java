@@ -50,7 +50,9 @@ public final class WindowStates {
     /** Where each chat was left being read as every computer knows it, and what became here of another computer's. */
     private final CarriedPlaces carried = new CarriedPlaces(scrolls, this::showing, SCROLLS_KEPT);
     /** What hears the person leave a chat read somewhere ({@link WindowState#scrolledTo}): the chat and its message. */
-    private volatile BiConsumer<String, String> scrolledHere = (chat, at) -> { };
+    @SuppressWarnings("UnnecessaryLambda") // one instance: what a listener gone puts back
+    private static final BiConsumer<String, String> NOBODY_SCROLLS = (chat, at) -> { };
+    private volatile BiConsumer<String, String> scrolledHere = NOBODY_SCROLLS;
     private final Map<String, Consumer<Place>> listeners = new HashMap<>();
     private final Map<String, Boolean> notifies = new HashMap<>();
     /** Who hears the notices, the count, the title, a call to come forward or to quit. */
@@ -325,8 +327,13 @@ public final class WindowStates {
      * {@code l} hears each chat the person leaves read somewhere in a window: the chat and its message ("" its newest).
      * One at a time: the session's, in place of the one before.
      */
-    public void onScrolled(BiConsumer<String, String> l) {
+    public synchronized void onScrolled(BiConsumer<String, String> l) {
         scrolledHere = l;
+    }
+
+    /** {@code l} hears no more (what it told is gone): nobody hears from now, unless another took its place since. */
+    public synchronized void scrolledGone(BiConsumer<String, String> l) {
+        if (scrolledHere == l) scrolledHere = NOBODY_SCROLLS;
     }
 
     /** Whether a window here shows {@code chatId} now, focused or not. */

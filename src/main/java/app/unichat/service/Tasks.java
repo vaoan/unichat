@@ -49,39 +49,6 @@ final class Tasks {
     private record Followed(UploadQueue uploads, Saving saving, ImageProtection protection, @Nullable OlderChats older,
                             List<Runnable> leave) {}
 
-    /**
-     * What a piece of work calls: it holds these {@link Tasks} weakly, as the protection is the app's and the others
-     * outlive a window that never let its bars go; once they're gone, the next call takes it away from its piece alone.
-     */
-    private static final class Weakly implements Runnable, java.util.function.Consumer<Boolean> {
-        private final java.lang.ref.WeakReference<Tasks> of;
-        private final java.util.function.Consumer<Runnable> leave;
-
-        Weakly(Tasks of, java.util.function.Consumer<Runnable> leave) {
-            this.of = new java.lang.ref.WeakReference<>(of);
-            this.leave = leave;
-        }
-
-        @Override public void run() {
-            Tasks t = of.get();
-            if (t == null) leave.accept(this);
-            else t.changed();
-        }
-
-        /**
-         * Seen again (or no more): looked at on the core's own thread, never on the one that told it, which holds
-         * {@code Seen}'s lock and may be a window's UI thread.
-         */
-        @Override public void accept(Boolean seen) {
-            Tasks t = of.get();
-            if (t == null) {
-                leave.accept(this);
-                return;
-            }
-            var _ = t.later.after(0, t::changed);
-        }
-    }
-
     private final Sources sources;
     private final Later later;
     private final Clock clock;
@@ -140,7 +107,10 @@ final class Tasks {
         OlderChats older = f.older();
         if (older != null) hear(f, older::addLoadingListener, older::removeLoadingListener);
         app.unichat.support.Seen seen = app.unichat.support.Seen.get(); // seen again, a countdown goes on
-        Weakly onSeen = new Weakly(this, w -> seen.removeListener((Weakly) w));
+        // Seen again (or no more): looked at on the core's own thread, never on the one that told it, which holds Seen's
+        // lock and may be a window's UI thread. Held weakly, as every piece's listener (hear).
+        java.util.function.Consumer<Boolean> onSeen = app.unichat.support.WeakListener.<Tasks, Boolean>one(this,
+                (t, now) -> { var _ = t.later.after(0, t::changed); }, seen::removeListener);
         seen.addListener(onSeen);
         f.leave().add(() -> seen.removeListener(onSeen));
         boolean left;
@@ -170,9 +140,13 @@ final class Tasks {
         f.leave().forEach(Runnable::run);
     }
 
-    /** {@code f}'s piece hears these through a {@link Weakly} of its own, taken back from it on unfollowing. */
+    /**
+     * {@code f}'s piece hears these through a listener of its own, taken back from it on unfollowing. It holds these
+     * weakly, as the protection is the app's and the others outlive a window that never let its bars go; once they're
+     * gone, the next call takes it away from its piece alone.
+     */
     private void hear(Followed f, java.util.function.Consumer<Runnable> add, java.util.function.Consumer<Runnable> remove) {
-        Weakly w = new Weakly(this, remove);
+        Runnable w = app.unichat.support.WeakListener.of(this, Tasks::changed, remove);
         add.accept(w);
         f.leave().add(() -> remove.accept(w));
     }

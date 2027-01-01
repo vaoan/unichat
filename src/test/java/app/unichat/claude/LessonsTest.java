@@ -103,7 +103,8 @@ class LessonsTest {
             Map.entry("test-exact-news-count", new String[] {"src/test/java/app/unichat/web/X.java", "        p.waitFor(\"window.heard.bars === \" + (heard + 3));"}), // lesson-ok: test-exact-news-count
             Map.entry("shared-temp-name", new String[] {"src/main/java/app/unichat/api/X.java", "        Path dir = Path.of(System.getProperty(\"java.io.tmpdir\"), \"unichat\");"}), // lesson-ok: shared-temp-name
             Map.entry("soft-picture-cache", new String[] {"src/main/java/app/unichat/ui/media/X.java", "    private static final Map<String, SoftReference<Image>> CACHE = new HashMap<>();"}),
-            Map.entry("unbounded-picture-map", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "    private static final Map<String, java.util.Optional<Image>> MET = new java.util.HashMap<>();"}));
+            Map.entry("unbounded-picture-map", new String[] {"src/main/java/app/unichat/ui/emoji/X.java", "    private static final Map<String, java.util.Optional<Image>> MET = new java.util.HashMap<>();"}),
+            Map.entry("weak-shared-listener", new String[] {"src/main/java/app/unichat/service/X.java", "    private final BiConsumer<String, Place> onPlace = this::placed;"}));
 
     @Test
     void theRepositoryKeepsEveryLesson() throws IOException {

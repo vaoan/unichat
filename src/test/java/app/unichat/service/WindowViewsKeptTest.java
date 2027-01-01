@@ -26,12 +26,14 @@ class WindowViewsKeptTest {
     private final WindowStates states = WindowStates.inMemory();
     private final ManualLater later = new ManualLater();
     private final Preferences before = Core.preferences();
+    private final app.unichat.api.BridgeReleases releasesBefore = Core.bridgeReleases();
     @TempDir
     Path dir;
 
     @AfterEach
     void back() {
         Core.use(before);
+        Core.use(releasesBefore);
     }
 
     /** Between a session's start and a window asking for its roles, nothing else holds its views: the service must. */
@@ -68,8 +70,13 @@ class WindowViewsKeptTest {
      */
     @Test
     void picksAndAListHeardKeepNoSessionAlive() {
+        FakeBridgeReleases releases = new FakeBridgeReleases(); // the core's, which hears the list's gear for real
+        Core.use(releases);
         WeakReference<MockChatService> svc = used();
+        assertTrue(releases.listening() > 0, "the list's gear heard the bridges' releases");
         assertTrue(Collected.collected(svc), "what every session shares kept one never stopped");
+        releases.set(java.util.List.of());
+        assertEquals(0, releases.listening(), "the first change after the views went takes their listener away");
     }
 
     private WeakReference<MockChatService> used() {
