@@ -161,10 +161,9 @@ class KeptTextsUiTest {
                 "the kept rows, above the first message");
         toTop();
         assertEquals("Textos guardados en Portátil", FxWait.fx(() -> ((Label) w.list().lookup(".kept-title")).getText()));
-        Node row = FxWait.fx(() -> keptCell(0));
         assertEquals(List.of("Andrés · " + Formats.daySeparator(kept.get(0).text().at(), Instant.now(), ZoneId.systemDefault()),
                         "lo de la semana pasada", Formats.time(kept.get(0).text().at(), ZoneId.systemDefault())),
-                FxWait.fx(() -> row.lookupAll(".label").stream().map(n -> ((Label) n).getText()).toList()),
+                FxWait.fx(() -> keptCell(0).lookupAll(".label").stream().map(n -> ((Label) n).getText()).toList()),
                 "who, when and what it said");
         assertEquals(List.of("y otra cosa", Formats.time(kept.get(1).text().at(), ZoneId.systemDefault())),
                 FxWait.fx(() -> keptCell(1).lookupAll(".label").stream().map(n -> ((Label) n).getText()).toList()),
@@ -178,11 +177,11 @@ class KeptTextsUiTest {
         untilShown();
         toTop();
         Map<String, Set<String>> reactions = reactions();
-        ListCell<?> cell = FxWait.fx(() -> keptCell(0));
-        assertNull(FxWait.fx(() -> cell.lookup(".hover-actions")), "no ⋯ nor the message's buttons");
+        // The row found again in each turn: the list may have drawn it again between two (lesson row-node-across-turns).
+        assertNull(FxWait.fx(() -> keptCell(0).lookup(".hover-actions")), "no ⋯ nor the message's buttons");
         FxWait.onFx(() -> {
             w.list().requestFocus();
-            w.list().getSelectionModel().select(cell.getIndex());
+            w.list().getSelectionModel().select(keptCell(0).getIndex());
         });
         for (KeyCode key : List.of(KeyCode.ENTER, KeyCode.SPACE, KeyCode.CONTEXT_MENU, KeyCode.R, KeyCode.E, KeyCode.DIGIT1)) {
             FxWait.onFx(() -> w.list().fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", key,
@@ -190,6 +189,7 @@ class KeptTextsUiTest {
             FxWait.settled();
         }
         FxWait.onFx(() -> {
+            ListCell<?> cell = keptCell(0);
             javafx.geometry.Bounds b = cell.localToScene(cell.getBoundsInLocal());
             Node at = Present.of(cell.getGraphic());
             Event.fireEvent(at, new javafx.scene.input.ContextMenuEvent(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED,
@@ -258,10 +258,11 @@ class KeptTextsUiTest {
         keep(CompletableFuture.completedFuture(said(3, html)));
         untilShown();
         toTop();
-        ListCell<?> cell = FxWait.fx(() -> keptCell(0));
-        assertEquals(html, FxWait.fx(() -> ((Label) cell.lookup(".kept-text")).getText()), "the characters as they came");
-        assertTrue(FxWait.fx(() -> cell.lookupAll(".image-view").isEmpty() && cell.lookupAll(".hyperlink").isEmpty()
-                && cell.lookupAll(".msg-link").isEmpty()), "no picture, no link");
+        assertEquals(html, FxWait.fx(() -> ((Label) keptCell(0).lookup(".kept-text")).getText()), "the characters as they came");
+        assertTrue(FxWait.fx(() -> {
+            ListCell<?> cell = keptCell(0);
+            return cell.lookupAll(".image-view").isEmpty() && cell.lookupAll(".hyperlink").isEmpty() && cell.lookupAll(".msg-link").isEmpty();
+        }), "no picture, no link");
     }
 
     @Test

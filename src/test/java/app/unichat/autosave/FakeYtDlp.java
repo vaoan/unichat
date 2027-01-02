@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,9 +85,15 @@ final class FakeYtDlp {
         }
     }
 
-    /** Downloads and the temp folder in {@code dir}, with {@code sessions}. */
+    /**
+     * When the sessions' cookies are written, fixed: each jar line says when it expires in seconds, and a {@code {jar}}
+     * said back in a failure made the engine read a "404" in that number as a link gone, now and then.
+     */
+    static final Instant NOW = Instant.parse("2026-12-30T12:00:00Z");
+
+    /** Downloads and the temp folder in {@code dir}, with {@code sessions}, at {@link #NOW}. */
     static LinkCookies.Sources sources(Path dir, Function<String, Optional<Map<String, String>>> sessions) throws IOException {
         return new LinkCookies.Sources(Files.createDirectories(dir.resolve("Downloads")), sessions,
-                Files.createDirectories(dir.resolve("tmp")), Clock.systemUTC());
+                Files.createDirectories(dir.resolve("tmp")), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 }

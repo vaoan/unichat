@@ -95,6 +95,8 @@ class LessonsTest {
             Map.entry("ai-buttons-by-hand", new String[] {"src/test/java/X.java", "        AiReplyButton.SHOWN.set(true);"}), // lesson-ok: ai-buttons-by-hand
             Map.entry("extend-selection", new String[] {"src/main/java/X.java", "        input.extendSelection(0);"}), // lesson-ok: extend-selection
             Map.entry("own-process", new String[] {"src/main/java/app/unichat/stt/X.java", "        Process p = new ProcessBuilder(cmd).start();"}),
+            Map.entry("row-node-across-turns", new String[] {"src/test/java/app/unichat/ui/XUiTest.java",
+                    "        Node line = FxWait.fx(() -> thread.lookup(\".range-marker-end\").getParent());"}), // lesson-ok: row-node-across-turns
             Map.entry("redraws-by-hand", new String[] {"src/main/java/app/unichat/ui/X.java",
                     "        Redraws.PENDING.incrementAndGet();"}), // lesson-ok: redraws-by-hand
             Map.entry("fx-coalesce-by-hand", new String[] {"src/main/java/app/unichat/ui/X.java",

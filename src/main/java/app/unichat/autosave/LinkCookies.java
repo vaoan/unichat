@@ -51,7 +51,7 @@ public final class LinkCookies {
     private static final Pattern VALUE = Pattern.compile("[\\x21-\\x7E&&[^;]]{1,4096}");
     /** Shorter values (a flag, a digit) would mangle what's said if taken out, and say nothing of the session. */
     private static final int SCRUBBED_FROM = 4;
-    private static final Duration KEPT = Duration.ofDays(365);
+    static final Duration KEPT = Duration.ofDays(365);
     /** A session's file older than any run can last was left by one cut short (the app quit, the computer stopped). */
     static final Duration LEFT_BEHIND = LinkSaver.LIMIT.plusMinutes(10);
     private static final String PREFIX = "unichat-cookies-";

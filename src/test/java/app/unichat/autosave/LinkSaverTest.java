@@ -179,6 +179,20 @@ class LinkSaverTest {
         noTempLeft();
     }
 
+    /**
+     * The jar a failure below says back holds nothing the engine reads as a status: the expiry in each line comes from
+     * the fake's fixed time, not the clock's, whose seconds held a "404" now and then (the failure told as a link gone).
+     */
+    @Test
+    void theJarASaidFailureHoldsHasNoStatusInIt() throws Exception {
+        Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { },
+                keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
+        assertNull(why);
+        String jar = Files.readString(dir.resolve("Ana/.jar"));
+        assertTrue(jar.contains("\t" + FakeYtDlp.NOW.plus(LinkCookies.KEPT).getEpochSecond() + "\t"), "expiring from the fake's time");
+        assertFalse(jar.contains("404"), () -> "no status in it: " + jar.replace(LinkCookiesTest.IG_SECRET, "<the secret>"));
+    }
+
     @Test
     void aFailedRunLeavesNoSessionFileAndNeverTellsItsValues() throws Exception {
         Tools tools = keepingTheJar("warn WARNING: {jar}", "say ERROR: [Instagram] DWFGzEJjko4: refused with {jar}", "exit 1");

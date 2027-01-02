@@ -167,11 +167,8 @@ class StickerSuggestionsUiTest {
     void turnedOffTheRowShowingGoesAndNoneComes() throws Exception {
         type("😂");
         FxWait.until("offered while on", () -> offered().size() == 1);
-        later.runAll(); // whatever the core had waiting before
         Settings.get().setSuggestStickers(false);
-        // The core hears the change (over the wire, after it travelled) and waits its pause, then tells the window's look.
-        FxWait.until("the core's pause for the change", () -> later.pending() > 0);
-        later.runAll();
+        // The core's picks hear the change and tell the window (over the wire, after it travelled), which asks again.
         FxWait.until("the row showing gone with no key typed", () -> offered().isEmpty());
         type("🙏");
         assertTrue(offered().isEmpty(), "and none comes");

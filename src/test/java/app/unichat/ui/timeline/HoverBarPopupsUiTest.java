@@ -205,8 +205,11 @@ class HoverBarPopupsUiTest {
     @Test
     void aBubblesMenuThatHasNothingInItDoesntOpen() throws Exception {
         Message m = secondNewest();
-        Node bubble = FxWait.fx(() -> Present.of(Present.of(cell(m)).lookup(".bubble")));
-        moveOnto(bubble);
+        Bounds at = FxWait.fx(() -> { // found and measured in one turn: a row drawn again since has no place on screen
+            Node bubble = bubble(m);
+            return bubble.localToScreen(bubble.getBoundsInLocal());
+        });
+        moveTo(at.getCenterX(), at.getCenterY());
         FxWait.onFx(() -> {
             forgotten.set(true);
             try {
@@ -216,7 +219,8 @@ class HoverBarPopupsUiTest {
             }
         });
         FxWait.settled();
-        assertTrue(FxWait.fx(() -> popups(bubble).isEmpty()), "nothing opened: " + FxWait.fx(() -> popups(bubble)));
+        // Found again: a bubble drawn again since has no window, and "none opened from it" would hold for nothing.
+        assertTrue(FxWait.fx(() -> popups(bubble(m)).isEmpty()), "nothing opened: " + FxWait.fx(() -> popups(bubble(m))));
         noErrors();
     }
 
@@ -290,7 +294,11 @@ class HoverBarPopupsUiTest {
         return msgs.get(msgs.size() - 2);
     }
 
-    /** {@code m}'s "⋯". */
+    /**
+     * {@code m}'s "⋯", held by the tests across turns on purpose: a popup is looked up by the button it opened from
+     * ({@link #popupOf}), and one test draws the row again under it to see the menu stay. Held so, a row drawn again
+     * fails loudly (no place on screen, nothing open from it), never passes for nothing.
+     */
     private Node more(Message m) throws InterruptedException {
         return FxWait.fx(() -> bar(m).getChildrenUnmodifiable().getLast());
     }
@@ -353,6 +361,11 @@ class HoverBarPopupsUiTest {
         ListCell<?> c = cell(m);
         if (c == null) throw new AssertionError("no row for " + m.id());
         return (javafx.scene.Parent) Present.of(c.lookup(".hover-actions"));
+    }
+
+    /** {@code m}'s bubble as its row is drawn now. FX thread. */
+    private Node bubble(Message m) {
+        return Present.of(Present.of(cell(m)).lookup(".bubble"));
     }
 
     /** The cell drawing {@code m}, if one is. */

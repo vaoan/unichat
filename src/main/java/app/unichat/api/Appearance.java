@@ -29,6 +29,10 @@ public interface Appearance {
     @Reads
     Look look();
 
-    /** {@code l} hears each new look (changes in a row told once), or nothing more with null; on any thread. */
+    /**
+     * {@code l} hears each new look (changes in a row told once), or nothing more with null; on any thread. A new look is
+     * one other than the last told, the first one other than the look as {@code l} began listening: a window that read
+     * {@link #look()} before it listened reads it once more after.
+     */
     void onChanged(@Nullable Consumer<Look> l);
 }

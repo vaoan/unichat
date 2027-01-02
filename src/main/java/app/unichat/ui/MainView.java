@@ -144,7 +144,8 @@ public final class MainView extends StackPane {
         };
         getStyleClass().add("main-root");
         // The core's look, asked once as the window is made: drawing reads it from Theme, never the core (ui/CLAUDE.md).
-        Theme.applyAll(roles.look().look());
+        app.unichat.api.Appearance.Look firstLook = roles.look().look();
+        Theme.applyAll(firstLook);
         app.unichat.ui.media.PictureShapes.keepIn(app.unichat.api.Core.preferences().cacheDir()); // here: never while drawing
 
         menus = new RowMenus(roles.list(), new AskSheet(this::showOverlay, this::hideOverlay, this::toast));
@@ -217,7 +218,8 @@ public final class MainView extends StackPane {
         addEventHandler(KeyEvent.KEY_PRESSED, shortcuts::typeIntoComposer); // a handler: after anything that used the key
         addEventFilter(KeyEvent.KEY_RELEASED, e -> thread.composer().aiKeyReleased());
         stage.showingProperty().addListener(onShowing);
-        unfollowLook = LookFollower.followWhileSeen(this, roles.look(), this::appearanceChanged); // seen only: a closed one hears none
+        // Seen only: a closed one hears none. A look changed since firstLook was read is taken as it begins.
+        unfollowLook = LookFollower.followWhileSeen(this, roles.look(), firstLook, this::appearanceChanged);
 
         this.svc.addListener(listener);
         refreshAll();

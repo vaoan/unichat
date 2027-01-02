@@ -104,6 +104,24 @@ class WindowLookTest {
         assertTrue(heard.getLast().compactList());
     }
 
+    /**
+     * The first preference written after a window began listening, one the look doesn't show (auto-save naming a folder),
+     * was told as a new look (nothing told before to compare with) and the Java window drew itself whole: CaptureUiTest's
+     * row drawn again under its pointer on CI. Compared with the look as it began listening, it isn't.
+     */
+    @Test
+    void theFirstChangeAfterListeningThatLeavesTheLookAsItWasIsNotTold() {
+        WindowViews views = views();
+        List<Appearance.Look> heard = new CopyOnWriteArrayList<>();
+        views.look("w").onChanged(heard::add);
+        Core.preferences().setMediaCacheMb(321);
+        later.runDue(100);
+        assertEquals(List.of(), heard, "nothing the look shows changed");
+        Core.preferences().setCompactList(!Core.preferences().compactList());
+        later.runDue(100);
+        assertEquals(1, heard.size(), "and the first real change is told");
+    }
+
     /** Settings adopted from another computer (the cloud replaces them all at once) are a new look too. */
     @Test
     void aSettingFromAnotherComputerIsANewLook() {

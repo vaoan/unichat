@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,7 +33,7 @@ class LinkCookiesTest {
     static final Map<String, String> INSTAGRAM = Map.of("sessionid", IG_SECRET, "csrftoken", "csrf1", "ds_user_id", "1");
     static final Map<String, String> FACEBOOK = Map.of("xs", FB_SECRET, "c_user", "2", "datr", "d1");
     private static final String POST = "https://www.instagram.com/p/X/";
-    private static final Instant NOW = Instant.parse("2026-12-30T12:00:00Z");
+    private static final Instant NOW = FakeYtDlp.NOW;
 
     @TempDir
     Path dir;
@@ -45,8 +44,7 @@ class LinkCookiesTest {
     }
 
     private LinkCookies.Sources sources(Function<String, Optional<Map<String, String>>> sessions) throws IOException {
-        return new LinkCookies.Sources(Files.createDirectories(dir.resolve("Downloads")), sessions,
-                Files.createDirectories(dir.resolve("tmp")), Clock.fixed(NOW, ZoneOffset.UTC));
+        return FakeYtDlp.sources(dir, sessions);
     }
 
     private static LinkCookies.Run open(String url, LinkCookies.Sources from) {
