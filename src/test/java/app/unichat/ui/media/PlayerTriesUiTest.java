@@ -40,16 +40,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A clip's players failing (JavaFX's on Windows, about one good clip in ten, several in a row now and then), faked here
  * by {@link MediaPlayers#refusing}: fresh players a moment apart, then a copy ffmpeg makes ({@link PlayableCopy}, faked
- * too), then the fallback; in the chat and in the viewer. The waits between players are waited at once here
- * ({@link PlayerTries#waitingWith}); the app's own are a PauseTransition's (MovingPictureUiTest's early ends).
+ * too), then the fallback; in the chat and in the viewer. The wait after a failure {@link #refuse} made is waited at
+ * once here ({@link #fakesAtOnce}, unless a test sets a waiter of its own); after one of the platform's own (the real
+ * players that come after the fakes), the app's own, so a burst of them is waited out as in the app
+ * (MovingPictureUiTest's early ends).
  */
 @EnabledIfSystemProperty(named = "unichat.uiTests", matches = "true")
 class PlayerTriesUiTest {
     /** The most failures in a row of one good clip CI's Windows saw: a new player still comes after them. */
     private static final int IN_A_ROW = 3;
     /**
-     * The failures the end-to-end test makes before the real players: one fewer than {@link #IN_A_ROW}, so the platform
-     * failing the first real one too still plays (its failures come in runs; one real chance failed five runs in one).
+     * The failures the chat's end-to-end test makes before the real players: one fewer than {@link #IN_A_ROW}, so the
+     * platform failing the first real one too still plays (its failures come in runs; one real chance failed five runs in
+     * one), its players then the app's waits apart ({@link #fakesAtOnce}).
      */
     private static final int MADE_TO_FAIL = IN_A_ROW - 1;
     private static final String INVALID = "ERROR_MEDIA_INVALID";
@@ -60,6 +63,12 @@ class PlayerTriesUiTest {
 
     @TempDir Path dir;
     private final List<String> logged = new CopyOnWriteArrayList<>();
+    /** Whether the failure being told now is one {@link #refuse} made, not the platform's. Set and read on the FX thread. */
+    private final AtomicBoolean faked = new AtomicBoolean();
+    /** The waits after the test's fakes, added up rather than waited ({@link #failingFor}'s burst). */
+    private final java.util.concurrent.atomic.AtomicLong fakesWaited = new java.util.concurrent.atomic.AtomicLong();
+    /** How the waits after the platform's own failures are waited: the app's, or a test's recorder. */
+    private volatile PlayerTries.Waiter appsWaiter = PlayerTries.PAUSE;
     /** What the fake converter was asked to convert. */
     private final List<Path> converted = new CopyOnWriteArrayList<>();
 
@@ -78,7 +87,7 @@ class PlayerTriesUiTest {
     @BeforeEach
     void listen() {
         MediaLog.sendTo(logged::add);
-        PlayerTries.waitingWith((wait, then) -> Platform.runLater(then));
+        PlayerTries.waitingWith(fakesAtOnce());
     }
 
     @AfterEach
@@ -106,6 +115,40 @@ class PlayerTriesUiTest {
     void eachWaitIsTwiceTheOneBefore() {
         assertEquals(List.of(250L, 500L, 1000L, 2000L, 4000L), java.util.stream.IntStream.rangeClosed(1, PlayerTries.TRIES - 1)
                 .mapToObj(i -> Math.round(PlayerTries.waitAfter(i).toMillis())).toList(), "about 8 s from the first to the last");
+    }
+
+    /**
+     * Only the test's own failures are waited at once: after one of the platform's, the wait is the app's, spread over
+     * its burst (with every wait at once, a clip's real players after the fakes all fell in one of Windows' bursts). A
+     * fake that ended in the fallback, with no wait to read it, never passes for the next failure, in its turn or later.
+     */
+    @Test
+    void afterThePlatformsOwnFailureTheWaitIsTheAppsEvenHere() throws Exception {
+        Path clip = dir.resolve("clip.mp4");
+        Path unreadable = dir.resolve("unreadable.mp4");
+        Path missing = dir.resolve("missing.mp4"); // not refused: JavaFX's own failure, told from open() at once
+        List<Long> appsWaits = new CopyOnWriteArrayList<>();
+        appsWaiter = (wait, then) -> appsWaits.add(Math.round(wait.toMillis()));
+        refuse(f -> f.equals(clip) ? INVALID : f.equals(unreadable) ? "MEDIA_UNSUPPORTED" : null);
+        AtomicInteger again = new AtomicInteger();
+        AtomicInteger fellBack = new AtomicInteger();
+        PlayerTries tries = new PlayerTries("test", clip);
+        FxWait.onFx(() -> MediaPlayers.open(clip, why -> tries.failed(why, "the file", again::incrementAndGet, fellBack::incrementAndGet)));
+        FxWait.settled();
+        assertEquals(1, again.get(), "the fake's next player at once");
+        assertEquals(List.of(), appsWaits);
+        FxWait.onFx(() -> {
+            MediaPlayers.open(unreadable, why -> new PlayerTries("test", unreadable).failed(why, "the file", again::incrementAndGet, fellBack::incrementAndGet));
+            MediaPlayers.open(missing, why -> new PlayerTries("test", missing).failed(why, "the file", again::incrementAndGet, fellBack::incrementAndGet));
+        });
+        assertEquals(List.of(Math.round(PlayerTries.waitAfter(1).toMillis())), appsWaits, "after a fallback, in the same turn");
+        FxWait.onFx(() -> MediaPlayers.open(unreadable, why -> new PlayerTries("test", unreadable).failed(why, "the file", again::incrementAndGet, fellBack::incrementAndGet)));
+        FxWait.settled();
+        FxWait.onFx(() -> tries.failed(INVALID, "the file", again::incrementAndGet, fellBack::incrementAndGet)); // a real player's error, later
+        assertEquals(List.of(Math.round(PlayerTries.waitAfter(1).toMillis()), Math.round(PlayerTries.waitAfter(2).toMillis())), appsWaits,
+                "after a fallback, a turn later");
+        assertEquals(1, again.get(), "no player before the app's waits are over");
+        assertEquals(2, fellBack.get(), "the unreadable clip's, twice");
     }
 
     /** A burst of the platform's failures outlasting the old tries (~1 s of waits) is waited out: the clip plays, no copy. */
@@ -155,7 +198,7 @@ class PlayerTriesUiTest {
     @Test
     void theViewerSaysItsPreparingThroughEveryTryAndFailsOnlyAfterAll() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         convertTo(dir.resolve("copy.mp4"));
         AtomicReference<@Nullable Stage> shown = new AtomicReference<>();
         List<String> during = new CopyOnWriteArrayList<>();
@@ -186,7 +229,7 @@ class PlayerTriesUiTest {
     @Test
     void theChatSaysItsPreparingThroughEveryTryAndShowsTheFileOnlyAfterAll() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         convertTo(dir.resolve("copy.mp4"));
         Node chip = FxWait.fx(StackPane::new);
         AtomicReference<@Nullable InlineVideo> tile = new AtomicReference<>();
@@ -214,16 +257,13 @@ class PlayerTriesUiTest {
     void aClipWhosePlayersFailPlaysWithTheFirstOneThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < MADE_TO_FAIL ? INVALID : null);
+        refuse(f -> f.equals(clip) && refused.getAndIncrement() < MADE_TO_FAIL ? INVALID : null);
         convertTo(null);
-        PlayerTries.waitingWith(PlayerTries.PAUSE); // its real player a moment after the last, as the app makes it
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
             FxWait.until("plays", () -> playing(video.player(), clip));
-            // and nothing else (the platform's failures of the real one, if it gave up, would have ended the run)
-            assertTrue(logged.size() >= MADE_TO_FAIL, logged.toString());
-            for (int i = 0; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
+            assertOnlyNewPlayers(refused.get());
             assertEquals(List.of(), converted, "no copy for a clip that played");
         } finally {
             FxWait.onFx(stage::close);
@@ -236,15 +276,14 @@ class PlayerTriesUiTest {
     void aClipWhosePlayersAllFailPlaysTheCopyFfmpegMade() throws Exception {
         Path clip = clip();
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(f -> f.equals(clip) ? INVALID : null);
+        refuse(f -> f.equals(clip) ? INVALID : null);
         convertTo(copy);
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
         try {
             FxWait.until("the copy plays", () -> playing(video.player(), copy));
             assertEquals(List.of(clip), converted);
-            assertEquals(PlayerTries.TRIES, logged.size(), logged.toString());
-            assertTrue(logged.getLast().contains("inline video") && logged.getLast().endsWith("converting it"), logged.toString());
+            assertTheClipsPlayersThenTheCopys("inline video");
             assertTrue(FxWait.fx(() -> video.lookupAll(".progress-indicator").isEmpty()), "nothing says it's converting any more");
         } finally {
             FxWait.onFx(stage::close);
@@ -257,7 +296,7 @@ class PlayerTriesUiTest {
     void aClipNoPlayerCanReadIsCopiedAtOnce() throws Exception {
         Path clip = clip();
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(f -> f.equals(clip) ? "MEDIA_UNSUPPORTED" : null);
+        refuse(f -> f.equals(clip) ? "MEDIA_UNSUPPORTED" : null);
         convertTo(copy);
         Stage stage = window();
         InlineVideo video = inline(stage, clip, StackPane::new);
@@ -276,7 +315,7 @@ class PlayerTriesUiTest {
     void aCopyWhosePlayersFailTooIsTheFileAndSaysItsBeingMadeMeanwhile() throws Exception {
         Path clip = clip();
         CountDownLatch made = new CountDownLatch(1);
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         PlayableCopy.convertingWith((video, installing) -> {
             converted.add(video);
             made.await(); // the test lets it finish (JUnit's limit, if never)
@@ -302,7 +341,7 @@ class PlayerTriesUiTest {
     @Test
     void aCopyThatFailsAnyHowIsTheFile() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         PlayableCopy.convertingWith((video, installing) -> {
             throw new IllegalStateException("a converter's bug");
         });
@@ -326,7 +365,7 @@ class PlayerTriesUiTest {
     void aClipLetGoWhileCopiedStopsTheCopyAndLeavesNoSpinner() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> refused.getAndIncrement() < PlayerTries.TRIES ? INVALID : null);
+        refuse(f -> refused.getAndIncrement() < PlayerTries.TRIES ? INVALID : null);
         CountDownLatch never = new CountDownLatch(1);
         AtomicBoolean stopped = new AtomicBoolean();
         PlayableCopy.convertingWith((video, installing) -> {
@@ -364,7 +403,7 @@ class PlayerTriesUiTest {
     void aClipLetGoBetweenPlayersGetsNoMore() throws Exception {
         Path clip = clip();
         AtomicInteger opened = new AtomicInteger();
-        MediaPlayers.refusing(f -> {
+        refuse(f -> {
             opened.incrementAndGet();
             return INVALID;
         });
@@ -389,7 +428,7 @@ class PlayerTriesUiTest {
     void aViewerClosedBetweenPlayersGetsNoMore() throws Exception {
         Path clip = clip();
         AtomicInteger opened = new AtomicInteger();
-        MediaPlayers.refusing(f -> {
+        refuse(f -> {
             opened.incrementAndGet();
             return INVALID;
         });
@@ -415,7 +454,7 @@ class PlayerTriesUiTest {
         Path chatClip = clip();
         Path viewerClip = TestClips.mp4(dir.resolve("other.mp4"), 160, 120, 50);
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(f -> f.equals(chatClip) || f.equals(viewerClip) ? INVALID : null);
+        refuse(f -> f.equals(chatClip) || f.equals(viewerClip) ? INVALID : null);
         CountDownLatch chatsDone = new CountDownLatch(1);
         PlayableCopy.convertingWith((video, installing) -> {
             if (video.equals(chatClip)) {
@@ -447,7 +486,7 @@ class PlayerTriesUiTest {
     @Test
     void aViewerClosedWhileCopyingShowsNoFailure() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         java.util.concurrent.Semaphore closed = new java.util.concurrent.Semaphore(0);
         AtomicBoolean asked = new AtomicBoolean();
         PlayableCopy.convertingWith((video, installing) -> {
@@ -476,16 +515,14 @@ class PlayerTriesUiTest {
     void theViewersPlayersFailingTheCopyPlays() throws Exception {
         Path clip = clip();
         Path copy = dir.resolve("copy.mp4");
-        MediaPlayers.refusing(f -> f.equals(clip) ? INVALID : null);
+        refuse(f -> f.equals(clip) ? INVALID : null);
         convertTo(copy);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
             FxWait.until("the copy plays", () -> playing((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER), copy));
             assertEquals(List.of(clip), converted);
-            assertEquals(PlayerTries.TRIES, logged.size(), logged.toString());
-            for (int i = 0; i < PlayerTries.TRIES - 1; i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
-            assertTrue(logged.getLast().contains("video viewer") && logged.getLast().endsWith("converting it"), logged.toString());
+            assertTheClipsPlayersThenTheCopys("video viewer");
         } finally {
             FxWait.onFx(() -> {
                 viewer.close();
@@ -499,13 +536,13 @@ class PlayerTriesUiTest {
     void theViewerPlaysWithTheFirstPlayerThatDoesnt() throws Exception {
         Path clip = clip();
         AtomicInteger refused = new AtomicInteger();
-        MediaPlayers.refusing(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
+        refuse(f -> f.equals(clip) && refused.getAndIncrement() < IN_A_ROW ? INVALID : null);
         convertTo(null);
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
         try {
             FxWait.until("plays", () -> playing((MediaPlayer) viewer.getProperties().get(VideoViewer.PLAYER), clip));
-            assertEquals(IN_A_ROW, logged.size(), logged.toString());
+            assertOnlyNewPlayers(refused.get());
             assertEquals(List.of(), converted);
         } finally {
             FxWait.onFx(() -> {
@@ -518,7 +555,7 @@ class PlayerTriesUiTest {
     @Test
     void theViewersCopyFailingTooOffersTheSystemPlayer() throws Exception {
         Path clip = clip();
-        MediaPlayers.refusing(f -> INVALID);
+        refuse(f -> INVALID);
         convertTo(dir.resolve("copy.mp4"));
         Stage owner = window();
         Stage viewer = FxWait.fx(() -> VideoViewer.show(owner, CompletableFuture.completedFuture(clip), "clip", null, p -> { }));
@@ -536,6 +573,36 @@ class PlayerTriesUiTest {
 
     private Path clip() throws IOException {
         return TestClips.mp4(dir.resolve("clip.mp4"), 160, 120, 50);
+    }
+
+    /**
+     * {@link MediaPlayers#open} fails each file {@code why} names a reason for, as the platform would, and the wait after
+     * that failure is waited at once ({@link #fakesAtOnce}).
+     */
+    private void refuse(java.util.function.Function<Path, @Nullable String> why) {
+        MediaPlayers.refusing(f -> {
+            String refused = why.apply(f);
+            faked.set(refused != null); // a player it lets be made fails later, if at all: the platform's
+            // told at once from open(), its wait read in the same turn: one left unread (a fallback) ends with it
+            if (refused != null) Platform.runLater(() -> faked.set(false));
+            return refused;
+        });
+    }
+
+    /**
+     * The class's waiter: at once after a failure {@link #refuse} made (the wait added to {@link #fakesWaited}); after
+     * the platform's own, as {@link #appsWaiter} (the app's {@link PlayerTries#PAUSE}): waiting those at once too put
+     * every real player of a clip in one burst of Windows'.
+     */
+    private PlayerTries.Waiter fakesAtOnce() {
+        return (wait, then) -> {
+            if (faked.getAndSet(false)) {
+                fakesWaited.addAndGet(Math.round(wait.toMillis()));
+                Platform.runLater(then);
+            } else {
+                appsWaiter.after(wait, then);
+            }
+        };
     }
 
     /** The fake converter: notes what it was asked, and copies the clip asked to {@code to} (null: it's never asked). */
@@ -564,16 +631,33 @@ class PlayerTriesUiTest {
     }
 
     /**
-     * Every player of {@code clip} fails until the app's waits add up to {@code ms}: a burst of the platform's, the waits
-     * counted rather than waited.
+     * Every player of {@code clip} fails until the waits after them add up to {@code ms}: a burst of the platform's, the
+     * waits counted rather than waited ({@link #fakesAtOnce}).
      */
-    private static void failingFor(Path clip, double ms) {
-        java.util.concurrent.atomic.AtomicLong waited = new java.util.concurrent.atomic.AtomicLong();
-        MediaPlayers.refusing(f -> f.equals(clip) && waited.get() < ms ? INVALID : null);
-        PlayerTries.waitingWith((wait, then) -> {
-            waited.addAndGet(Math.round(wait.toMillis()));
-            Platform.runLater(then);
-        });
+    private void failingFor(Path clip, double ms) {
+        refuse(f -> f.equals(clip) && fakesWaited.get() < ms ? INVALID : null);
+    }
+
+    /**
+     * The test's fakes, then only new players: those the platform failed after them too, with the app's waits, if it
+     * did (had the app given up, the run would have ended); a player for each failure of the {@code opened}, the last
+     * playing.
+     */
+    private void assertOnlyNewPlayers(int opened) {
+        assertEquals(opened - 1, logged.size(), "a player for each failure and none after the one that plays: " + logged);
+        for (int i = 0; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
+    }
+
+    /**
+     * Every player of the clip ({@code where}'s) failed, the last sending it to its copy; after that only new players of
+     * the copy, those the platform failed, if it did.
+     */
+    private void assertTheClipsPlayersThenTheCopys(String where) {
+        assertTrue(logged.size() >= PlayerTries.TRIES, logged.toString());
+        for (int i = 0; i < PlayerTries.TRIES - 1; i++) assertTrue(logged.get(i).endsWith(next(i + 1)), logged.get(i));
+        String last = logged.get(PlayerTries.TRIES - 1);
+        assertTrue(last.contains(where) && last.endsWith("converting it"), logged.toString());
+        for (int i = PlayerTries.TRIES; i < logged.size(); i++) assertTrue(logged.get(i).endsWith(next(i - PlayerTries.TRIES + 1)), "then only the copy's new players: " + logged);
     }
 
     private static String next(int failures) {
