@@ -22,13 +22,13 @@ poll="${RETRY_POLL_SECONDS:-30}"
 # Under the job's timeout-minutes (retry-lost-runners.yml): past it, the wait is handed on, not killed.
 deadline_s="${RETRY_WAIT_SECONDS:-10200}"
 build=.github/workflows/build.yml
-lost_mark='The job was not acquired by Runner'
+lost_mark='The job was not acquired by Runner of type hosted'
 
 run_json() { gh api "repos/$repo/actions/runs/$run"; }
 
 # A new dispatch of this workflow, to look at the run once attempt $1 is past.
 hand_on() {
-  gh workflow run retry-lost-runners.yml --ref "${GITHUB_REF_NAME:?}" -f run_id="$run" -f after="$1" -f waits="$2"
+  gh workflow run retry-lost-runners.yml -R "$repo" --ref "${GITHUB_REF_NAME:?}" -f run_id="$run" -f after="$1" -f waits="$2"
 }
 
 # The attempt's jobs that didn't pass and weren't skipped, one "id conclusion never-ran" a line.
@@ -44,6 +44,12 @@ is_lost() {
   gh api "repos/$repo/check-runs/$1/annotations" \
     | jq -e --arg m "$lost_mark" 'any(.[]; .message | startswith($m))' >/dev/null
 }
+
+# A dispatch by hand can name any run: only the build's are waited for.
+if [ "$(run_json | jq -r .path)" != "$build" ]; then
+  echo "run $run is not $build: left as it is"
+  exit 0
+fi
 
 until=$((SECONDS + deadline_s))
 until run_json | jq -e --argjson after "$after" '.status == "completed" and .run_attempt > $after' >/dev/null; do
@@ -61,10 +67,6 @@ done
 
 json=$(run_json)
 attempt=$(jq -r .run_attempt <<<"$json")
-if [ "$(jq -r .path <<<"$json")" != "$build" ]; then
-  echo "run $run is not $build: left as it is"
-  exit 0
-fi
 if [ "$(jq -r .conclusion <<<"$json")" = success ]; then
   echo "run $run passed on attempt $attempt"
   exit 0

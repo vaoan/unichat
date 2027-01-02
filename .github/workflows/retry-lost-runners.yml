@@ -32,10 +32,13 @@ permissions:
 
 jobs:
   retry:
-    # Only the build itself (by its file: any workflow can call itself "build").
+    # Only the build itself (by its file: any workflow can call itself "build"), of this repository: a fork's PR can
+    # change build.yml, so its lost jobs are left for a person.
     if: >-
       github.event_name == 'workflow_dispatch'
-      || (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.path == '.github/workflows/build.yml')
+      || (github.event.workflow_run.conclusion != 'success'
+          && github.event.workflow_run.path == '.github/workflows/build.yml'
+          && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     # The script hands a longer wait on to a new look before this (RETRY_WAIT_SECONDS, 170 min).
     timeout-minutes: 180

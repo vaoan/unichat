@@ -53,8 +53,10 @@ class RetryLostRunnersScriptTest {
 
     @Test
     void theNextLookWaitsForTheReRunThenSeesItPass() throws Exception {
-        runOnce(0, "completed", "failure", 1);
-        runOnce(0, "in_progress", "null", 2, 2);
+        // What GitHub may still say just after the re-run was asked for (the path check and the wait's first read), then the re-run.
+        runOnce(0, "completed", "failure", 1, 1);
+        runOnce(0, "completed", "failure", 1, 2);
+        runOnce(0, "in_progress", "null", 2, 3);
         run(0, "completed", "success", 2);
         Result r = retry(Map.of(), "7", "1", "0");
         assertEquals(0, r.exit, r.said);
@@ -117,7 +119,7 @@ class RetryLostRunnersScriptTest {
         assertEquals(List.of(), r.calls, r.said);
     }
 
-    /** Any workflow can call itself "build": only the build's own file is re-run. */
+    /** Any workflow can call itself "build": only the build's own file is re-run, and a dispatch for another never waits. */
     @Test
     void aRunOfAnotherWorkflowIsLeft() throws Exception {
         answer(0, "repos/o/r/actions/runs/7", "{\"status\":\"completed\",\"conclusion\":\"failure\",\"run_attempt\":1,"
@@ -127,6 +129,16 @@ class RetryLostRunnersScriptTest {
         Result r = retry(Map.of(), "7");
         assertEquals(0, r.exit, r.said);
         assertEquals(List.of(), r.calls, r.said);
+    }
+
+    @Test
+    void aDispatchForAnotherWorkflowsRunNeverWaits() throws Exception {
+        answer(0, "repos/o/r/actions/runs/7", "{\"status\":\"in_progress\",\"conclusion\":null,\"run_attempt\":1,"
+                + "\"path\":\".github/workflows/x.yml\"}", "");
+        Result r = retry(Map.of("RETRY_WAIT_SECONDS", "1"), "7");
+        assertEquals(0, r.exit, r.said);
+        assertEquals(List.of(), r.calls, r.said);
+        assertTrue(r.said.contains("is not .github/workflows/build.yml"), r.said);
     }
 
     @Test
@@ -163,7 +175,7 @@ class RetryLostRunnersScriptTest {
     }
 
     private static String next(int after, int waits) {
-        return "workflow run retry-lost-runners.yml --ref main -f run_id=7 -f after=" + after + " -f waits=" + waits;
+        return "workflow run retry-lost-runners.yml -R o/r --ref main -f run_id=7 -f after=" + after + " -f waits=" + waits;
     }
 
     /** Cancelled with no step run and no runner: what GitHub's own lost jobs look like. */
@@ -179,13 +191,9 @@ class RetryLostRunnersScriptTest {
         answer(state, "repos/o/r/actions/runs/7", runJson(status, conclusion, attempt), "");
     }
 
-    /** An answer served once, before the state's lasting one; the one numbered 1 first. */
+    /** An answer served once, before the state's lasting one, in the order of their numbers. */
     private void runOnce(int state, String status, String conclusion, int attempt, int order) throws IOException {
         answer(state, "repos/o/r/actions/runs/7", runJson(status, conclusion, attempt), ".once" + order);
-    }
-
-    private void runOnce(int state, String status, String conclusion, int attempt) throws IOException {
-        runOnce(state, status, conclusion, attempt, 1);
     }
 
     private static String runJson(String status, String conclusion, int attempt) {
@@ -212,7 +220,7 @@ class RetryLostRunnersScriptTest {
     private Result retry(Map<String, String> env, String... args) throws IOException, InterruptedException {
         Path bin = Files.createDirectories(dir.resolve("bin"));
         Path gh = bin.resolve("gh");
-        // "gh api <path>": the state's first one-time answer for the path if one is left (.once1, then .once2), else its
+        // "gh api <path>": the state's first one-time answer for the path if one is left (.once1, .once2, …), else its
         // lasting one. A POST or a "gh workflow run" is written down; a POST moves the state on.
         Files.writeString(gh, """
                 #!/bin/bash
@@ -220,7 +228,7 @@ class RetryLostRunnersScriptTest {
                 [ "$1" = api ] || exit 0
                 if [ "$2" = -X ]; then echo $(( $(cat "$FAKE/state") + 1 )) > "$FAKE/state"; exit 0; fi
                 f="$FAKE/$(cat "$FAKE/state")/$(printf '%s' "$2" | tr '/?=&' '____')"
-                for once in "$f".once1 "$f".once2; do
+                for once in "$f".once*; do
                   if [ -f "$once" ]; then cat "$once"; rm "$once"; exit 0; fi
                 done
                 cat "$f"

@@ -181,6 +181,8 @@ class WorkflowRulesTest {
         assertTrue(job.path("if").asText().contains("github.event.workflow_run.conclusion != 'success'"), "only a build that didn't pass");
         assertTrue(job.path("if").asText().contains("github.event.workflow_run.path == '.github/workflows/build.yml'"),
                 "the build by its file: any workflow can call itself " + build);
+        assertTrue(job.path("if").asText().contains("github.event.workflow_run.head_repository.full_name == github.repository"),
+                "not a fork's run: its PR can change build.yml");
         // The script dispatches its next look with these, and hands a wait on before the job's own limit kills it.
         assertEquals(List.of("after", "run_id", "waits"), retry.path("on").path("workflow_dispatch").path("inputs").properties().stream()
                 .map(Map.Entry::getKey).sorted().toList(), "the inputs the script's next look is dispatched with");
