@@ -18,6 +18,7 @@ import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -73,8 +74,52 @@ class LinkSaverTest {
     void theEnginesReasonsInThePersonsWords() {
         assertEquals(I18n.t("autosave.link.login"), LinkSaver.reason(Fetch.LOGIN_NEEDED));
         assertEquals(I18n.t("autosave.error.tooLong"), LinkSaver.reason(Fetch.TIMED_OUT));
+        assertEquals(I18n.t("autosave.error.noSpace"), LinkSaver.reason(Fetch.DISK_FULL), "as a file that finds no room");
+        assertEquals(I18n.t("autosave.link.jsSolver"), LinkSaver.reason(Fetch.JS_SOLVER));
         assertEquals(I18n.t("autosave.link.missingTool", "gallery-dl"), LinkSaver.reason("gallery-dl" + Fetch.NOT_INSTALLED));
         assertEquals("Unsupported URL: https://x.org", LinkSaver.reason("Unsupported URL: https://x.org"), "a tool's own words as they are");
+    }
+
+    /**
+     * yt-dlp finds deno (YouTube's challenges) only on the PATH it is given, and a Mac app opened from Finder has the
+     * system's own: the deno found goes on it, after the engine's.
+     */
+    @Test
+    void denoWhereverItIsGoesOnTheToolsPath() {
+        Path ytDlp = dir.resolve("bin/yt-dlp");
+        Path deno = dir.resolve("deno-home/bin/deno");
+        String path = LinkSaver.tools(ytDlp, null, null, deno).environment().get("PATH");
+        String engines = LinkSaver.tools(ytDlp, null, null, null).environment().get("PATH");
+        assertEquals(engines + java.io.File.pathSeparator + deno.getParent(), path);
+        assertEquals(ytDlp.toString(), LinkSaver.tools(ytDlp, null, null, deno).ytDlp());
+        assertEquals("1", LinkSaver.tools(ytDlp, null, null, deno).environment().get("PYTHONUTF8"), "the engine's own kept");
+    }
+
+    /** The engine's texts that aren't a reason a run failed: what it prints or asks a tool for, and a run stopped. */
+    private static final java.util.Set<String> NOT_REASONS = java.util.Set.of("GALLERY_DL_FILENAME", "GALLERY_DL_FILTER",
+            "TITLE_PREFIX", "PUBLISHED_PREFIX", "AUTHOR_PREFIX", "AUTHOR_FIELDS", "FOUND_PREFIX", "CANCELLED");
+
+    /** A reason a newer engine adds reaches the person in their words too, never in the engine's English. */
+    @Test
+    void everyReasonTheEngineGivesIsInThePersonsWords() throws IllegalAccessException {
+        List<String> left = new ArrayList<>();
+        for (java.lang.reflect.Field f : Fetch.class.getFields()) {
+            if (f.getType() != String.class || !java.lang.reflect.Modifier.isStatic(f.getModifiers()) || NOT_REASONS.contains(f.getName())) continue;
+            String engine = (String) f.get(null);
+            if (engine.equals(LinkSaver.reason(engine))) left.add(f.getName());
+        }
+        assertEquals(List.of(), left, "each a key in LinkSaver.REASONS, or in NOT_REASONS when it isn't a reason");
+    }
+
+    /**
+     * The engine calls a full disk (or one a failed run left under 512 MB free) for good; here it's as a file with no
+     * room: tried again at the chat's next change, and exploring the past stops (PastExplorer reads that text).
+     */
+    @Test
+    void aFullDiskIsTriedAgainOnceThereIsRoom() {
+        Failure f = LinkSaver.failure(new Fetch.Result(Fetch.Outcome.FAILED_PERMANENT, Fetch.DISK_FULL, List.of(), null));
+        assertFalse(f.permanent(), "room may be made before the chat's next change");
+        assertEquals(I18n.t("autosave.error.noSpace"), f.why());
     }
 
     @Test
@@ -180,17 +225,42 @@ class LinkSaverTest {
     }
 
     /**
-     * The jar a failure below says back holds nothing the engine reads as a status: the expiry in each line comes from
-     * the fake's fixed time, not the clock's, whose seconds held a "404" now and then (the failure told as a link gone).
+     * The jar a failure below says back expires from the fake's fixed time, not the clock's: what the tests are told
+     * never changes with the second they ran at (the clock's seconds held a "404" now and then, once read as a link gone).
      */
     @Test
-    void theJarASaidFailureHoldsHasNoStatusInIt() throws Exception {
+    void theJarASaidFailureHoldsExpiresFromTheFakesTime() throws Exception {
         Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { },
                 keepingTheJar(SAVES), withSessions(LinkCookiesTest::bothSignedIn));
         assertNull(why);
         String jar = Files.readString(dir.resolve("Ana/.jar"));
         assertTrue(jar.contains("\t" + FakeYtDlp.NOW.plus(LinkCookies.KEPT).getEpochSecond() + "\t"), "expiring from the fake's time");
-        assertFalse(jar.contains("404"), () -> "no status in it: " + jar.replace(LinkCookiesTest.IG_SECRET, "<the secret>"));
+    }
+
+    /**
+     * A failure worth retrying stays one when what the tool printed holds "404" or "not found" elsewhere than in its
+     * error's own status: a clip's title, its folder, the jar it says back (expiring at 1830168404). InstaTray's engine
+     * read any "404" as a link gone (before core-1.0.10), and such a link was never tried again.
+     */
+    @Test
+    void aFailureWhoseTitleFolderOrJarHolds404IsTriedAgain() throws Exception {
+        Tools tools = keepingTheJar("say TITLE \"Error 404 meme\\nERROR: [Instagram] DWFGzEJjko4: HTTP Error 404: Not Found\"",
+                "say [info] DWFGzEJjko4: Error 404 meme, not found", "say [download] Destination: 404 Not Found/clip.mp4",
+                "say ERROR: [Instagram] DWFGzEJjko4: Unable to download webpage: timed out, with {jar}", "exit 1");
+        Failure why = LinkSaver.save("https://www.instagram.com/p/DWFGzEJjko4/", dir.resolve("Ana"), "abc", p -> { }, tools,
+                FakeYtDlp.sources(dir, LinkCookiesTest::bothSignedIn, Instant.ofEpochSecond(1_830_168_404L).minus(LinkCookies.KEPT)));
+        assertTrue(Files.readString(dir.resolve("Ana/.jar")).contains("\t1830168404\t"), "the jar said back holds a 404");
+        String told = why == null ? "" : why.why().replace(LinkCookiesTest.IG_SECRET, "<the secret>");
+        assertTrue(why != null && !why.permanent(), () -> "tried again, told: " + told);
+        assertTrue(saysOrFindsNoRoom(told, "timed out"), () -> "the tool's own words: " + told);
+    }
+
+    /**
+     * What a fake run that fails told: the tool's {@code words}, or no room when the folder it saves into has under 512 MB free
+     * (the engine reads any failure then as a full disk).
+     */
+    private static boolean saysOrFindsNoRoom(String told, String words) {
+        return told.contains(words) || told.equals(I18n.t("autosave.error.noSpace"));
     }
 
     @Test
@@ -211,7 +281,7 @@ class LinkSaverTest {
         }
         assertTrue(Files.readString(dir.resolve("Ana/.jar")).contains(LinkCookiesTest.IG_SECRET), "the tool had it");
         String told = why == null ? "" : why.why();
-        assertTrue(told.contains("refused with"), () -> "told: " + told.replace(LinkCookiesTest.IG_SECRET, "<the secret>"));
+        assertTrue(saysOrFindsNoRoom(told, "refused with"), () -> "told: " + told.replace(LinkCookiesTest.IG_SECRET, "<the secret>"));
         assertFalse(told.contains(LinkCookiesTest.IG_SECRET), "the notice never says a value");
         assertFalse(printed.toString(StandardCharsets.UTF_8).contains(LinkCookiesTest.IG_SECRET), "nor the log");
         noTempLeft();

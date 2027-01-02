@@ -3,7 +3,6 @@ package app.unichat.video;
 import app.unichat.support.BundledTools;
 import app.unichat.support.Os;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -20,9 +19,7 @@ public final class GalleryDl {
 
     /** {@code -Dunichat.galleryDl} is the only one considered when set. */
     public static @Nullable Path find() {
-        String forced = System.getProperty("unichat.galleryDl");
-        if (forced != null) return Files.isExecutable(Path.of(forced)) ? Path.of(forced) : null;
-        return BundledTools.installed(EXE, places());
+        return BundledTools.installed("unichat.galleryDl", EXE, places());
     }
 
     /** Where gallery-dl may be besides the PATH and the usual folders: InstaTray's own on Windows. */

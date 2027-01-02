@@ -20,7 +20,7 @@ public final class BundledTools {
     public static @Nullable Path find(String property, @Nullable String subdir, String name) {
         String exe = Os.windows() ? name + ".exe" : name;
         String o = System.getProperty(property);
-        if (o != null) return Files.isExecutable(Path.of(o)) ? Path.of(o) : null;
+        if (o != null) return executable(o);
         Path f = appFile(subdir == null ? exe : subdir + "/" + exe);
         return f != null && Files.isExecutable(f) ? f : onPath(exe);
     }
@@ -51,6 +51,22 @@ public final class BundledTools {
         all.addAll(usualFolders());
         all.addAll(more);
         return in(all, exe);
+    }
+
+    /** {@link #installed(String, List)}, unless {@code -D<property>} is set: then that one only, or none if it isn't there. */
+    public static @Nullable Path installed(String property, String exe, List<Path> more) {
+        String o = System.getProperty(property);
+        return o != null ? executable(o) : installed(exe, more);
+    }
+
+    /** {@code exe} (exact file name) in {@link #usualFolders()}, or null. */
+    public static @Nullable Path inUsualFolders(String exe) {
+        return in(usualFolders(), exe);
+    }
+
+    private static @Nullable Path executable(String file) {
+        Path f = Path.of(file);
+        return Files.isExecutable(f) ? f : null;
     }
 
     /** A Mac app opened from Finder doesn't get the shell's PATH: where Homebrew, pip, npm and the usual installers put programs. */

@@ -159,7 +159,9 @@ class LinkCookiesTest {
     void onlyAPostTheEngineKnowsGetsTheSessionNeverAnyPageOfTheSite() throws Exception {
         LinkCookies.Sources from = sources(LinkCookiesTest::bothSignedIn);
         for (String page : List.of("https://www.instagram.com/stories/someone/", "https://www.instagram.com/someone/",
-                "https://www.facebook.com/somepage", "https://www.facebook.com/l.php?u=https%3A%2F%2Fevil.com")) {
+                "https://www.facebook.com/somepage", "https://www.facebook.com/l.php?u=https%3A%2F%2Fevil.com",
+                // a share link the engine knows, but only by its share id: where it leads is known once followed
+                "https://www.instagram.com/share/BAabc123", "https://www.instagram.com/share/reel/BAabc123/")) {
             try (LinkCookies.Run run = open(page, from)) {
                 assertNull(run.file(), page);
             }
