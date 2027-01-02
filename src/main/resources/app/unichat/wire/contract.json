@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "21.1",
+  "version" : "22.0",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -5887,9 +5887,12 @@
         },
         "showInDock" : {
           "type" : "boolean"
+        },
+        "suggestStickers" : {
+          "type" : "boolean"
         }
       },
-      "required" : [ "language", "theme", "accent", "textScale", "highContrast", "systemHighContrast", "readableFont", "wideSpacing", "reduceMotion", "systemReducedMotion", "strongFocus", "compactList", "networkBadges", "alwaysShowActions", "aiButtons", "showInDock" ]
+      "required" : [ "language", "theme", "accent", "textScale", "highContrast", "systemHighContrast", "readableFont", "wideSpacing", "reduceMotion", "systemReducedMotion", "strongFocus", "compactList", "networkBadges", "alwaysShowActions", "aiButtons", "showInDock", "suggestStickers" ]
     },
     "ArchiveWaking.Step" : {
       "x-java" : "app.unichat.service.ArchiveWaking$Step",
@@ -10838,7 +10841,8 @@
       "networkBadges" : false,
       "alwaysShowActions" : false,
       "aiButtons" : false,
-      "showInDock" : false
+      "showInDock" : false,
+      "suggestStickers" : false
     },
     "ArchiveWaking.Step" : "SERVER",
     "ArchiveWaking.Waking" : {

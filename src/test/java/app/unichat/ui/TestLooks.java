@@ -14,6 +14,6 @@ public final class TestLooks { // NOPMD: TestClassWithoutTestCases, a helper for
     public static Appearance.Look plain(boolean badges, boolean compact) {
         Preferences.Mode system = Preferences.Mode.SYSTEM;
         return new Appearance.Look("es", Preferences.Theme.LIGHT, "#5B5BD6", 1.0, system, false, false, false, system, false, false, compact,
-                badges, false, false, false);
+                badges, false, false, false, true);
     }
 }

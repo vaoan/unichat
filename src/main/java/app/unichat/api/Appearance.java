@@ -19,11 +19,12 @@ public interface Appearance {
      * @param systemReducedMotion whether the computer asks for less motion (what {@code SYSTEM} follows)
      * @param aiButtons whether the AI's buttons are shown beside the message box
      * @param showInDock whether the app shows in the Dock (a Mac's)
+     * @param suggestStickers whether the stickers of the one emoji typed are offered above the message box
      */
     record Look(String language, Preferences.Theme theme, String accent, double textScale, Preferences.Mode highContrast,
                 boolean systemHighContrast, boolean readableFont, boolean wideSpacing, Preferences.Mode reduceMotion,
                 boolean systemReducedMotion, boolean strongFocus, boolean compactList, boolean networkBadges,
-                boolean alwaysShowActions, boolean aiButtons, boolean showInDock) {}
+                boolean alwaysShowActions, boolean aiButtons, boolean showInDock, boolean suggestStickers) {}
 
     /** How the window looks now. */
     @Reads

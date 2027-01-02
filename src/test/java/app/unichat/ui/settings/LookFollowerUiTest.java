@@ -43,7 +43,7 @@ class LookFollowerUiTest {
         Preferences p = Core.preferences();
         return new Appearance.Look(language, p.theme(), p.accent(), p.fontScale(), p.highContrast(), false, p.readableFont(),
                 p.wideSpacing(), p.reduceMotion(), false, p.strongFocus(), p.compactList(), p.showNetworkBadges(),
-                p.alwaysShowMessageActions(), aiButtons, p.showInDock());
+                p.alwaysShowMessageActions(), aiButtons, p.showInDock(), p.suggestStickers());
     }
 
     /** A core that keeps the window's listener, to tell it a look by hand. */
