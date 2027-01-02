@@ -113,7 +113,7 @@ final class CoreMain {
         Running(@org.jspecify.annotations.Nullable ChatService restored, Side side,
                 java.util.function.Supplier<java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier> startWindow) throws IOException {
             this.side = side;
-            welcome = new CoreWelcome(this::signedIn, side.quit());
+            welcome = new CoreWelcome(app.unichat.service.WindowStates.shared()::quitAskedBy, this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             app.unichat.service.WindowStates.shared().onThisDiskAre(server::onThisDisk); // only these name a folder by its path
             opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID),

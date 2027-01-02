@@ -5,7 +5,6 @@ import app.unichat.model.Message;
 import app.unichat.service.ScriptedChatService;
 import app.unichat.ui.timeline.Composer;
 import java.util.concurrent.ExecutionException;
-import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -21,7 +20,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -48,17 +46,7 @@ final class TimelineWindow {
 
     /** JavaFX up (OLE on its thread on Windows), and staying up when a test's last window closes. */
     static void toolkit() throws InterruptedException {
-        System.setProperty("java.awt.headless", "true");
-        try {
-            CountDownLatch started = new CountDownLatch(1);
-            Platform.startup(started::countDown);
-            started.await();
-        } catch (IllegalStateException alreadyRunning) {
-            // another UI test started the toolkit
-        }
-        // Each test closes its window: the last one closing would end JavaFX for every test after it.
-        Platform.setImplicitExit(false);
-        WindowsFxThread.ole(); // a test that starts JavaFX in its own body has it before it disposes a player
+        FxWait.toolkit();
     }
 
     /** {@link #CHAT} with {@code messages} of four lines each (more than the window holds), open and at its newest. */

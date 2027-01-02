@@ -38,14 +38,7 @@ class UnichatAppEndsUiTest {
     }
 
     private WindowLife life() throws InterruptedException {
-        try {
-            java.util.concurrent.CountDownLatch up = new java.util.concurrent.CountDownLatch(1);
-            javafx.application.Platform.startup(up::countDown);
-            up.await();
-        } catch (IllegalStateException running) {
-            // another UI test started the toolkit
-        }
-        javafx.application.Platform.setImplicitExit(false);
+        FxWait.toolkit();
         return FxWait.fx(() -> {
             Stage stage = new Stage();
             stages.add(stage);

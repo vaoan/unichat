@@ -58,7 +58,7 @@ public final class UnichatApp extends Application {
     /** The session and its notices, when the core runs here; null otherwise and on the login screen. */
     private @Nullable CoreSession ownSession;
     /** Signing in when the core runs here: the one way, as a core alone signs in ({@link CoreMain}). */
-    private final CoreWelcome ownWelcome = new CoreWelcome(svc -> {
+    private final CoreWelcome ownWelcome = new CoreWelcome(w -> app.unichat.service.WindowStates.shared().quitAskedBy(w), svc -> { // NOPMD: LambdaCanBeMethodReference, asked only when a window quits (a window alone never does here)
         if (Platform.isFxApplicationThread()) showMain(svc);
         else Platform.runLater(() -> showMain(svc));
     }, () -> ends.coreQuits().run()); // a window asked the core in this program to quit (the web's)
@@ -124,8 +124,8 @@ public final class UnichatApp extends Application {
             life.endOnClose(this::endWindow);
             life.endWhenLost(r::onLost);
             // "Salir" here or in the tray, or closing with "keep running in the tray" off: the window's work first, then the core.
-            life.quitWhenAsked(r.welcome(), () -> !app.unichat.api.Core.preferences().minimizeToTray());
             ends = Ends.twoPrograms(life, r.welcome()); // the core is asked off the FX thread, once the window's work is done
+            life.quitWhenAsked(r.welcome(), () -> !app.unichat.api.Core.preferences().minimizeToTray(), ends.coreQuits());
         } else {
             // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
             // thread (the helper's on its reader): each hops to FX.

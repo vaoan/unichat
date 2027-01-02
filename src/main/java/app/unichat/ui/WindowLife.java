@@ -98,14 +98,14 @@ public final class WindowLife {
     }
 
     /**
-     * From now on the core may ask this window to quit the whole Unichat ("Salir" in the tray): it finishes its own work
-     * first, then asks {@code core} to end. Closing the window quits too while {@code closingQuits} says so (the person
-     * turned "keep running in the tray" off). Any thread.
+     * From now on the core may ask this window to quit the whole Unichat ("Salir" in the tray): {@code whenAsked} runs on
+     * the FX thread (the window finishes its own work first, then asks {@code core} to end: {@link #quit}). Closing the
+     * window quits too while {@code closingQuits} says so (the person turned "keep running in the tray" off). Any thread.
      */
-    public void quitWhenAsked(Welcome core, BooleanSupplier closingQuits) {
+    public void quitWhenAsked(Welcome core, BooleanSupplier closingQuits, Runnable whenAsked) {
         quitsWith = core;
         quitsOnClose = closingQuits;
-        kept.onQuit(() -> Platform.runLater(() -> quit(core, WindowEnd.CORE_QUIT)));
+        kept.onQuit(() -> Platform.runLater(whenAsked));
     }
 
     /** The core going ends the window: {@code onLost} is told what to run then (any thread). */
@@ -163,11 +163,16 @@ public final class WindowLife {
     /** The core given {@code within} to hear why the window ends, from now on (tests: zero, or no limit). */
     void tellPatience(java.time.Duration within) { patience = within; }
 
+    /** How the telling's thread starts (tests: one that can't, as out of memory). */
+    private volatile java.util.function.Function<Runnable, Thread> startsTelling = t -> Thread.ofVirtual().name("window-end-told").start(t);
+
+    void startsTellingWith(java.util.function.Function<Runnable, Thread> starts) { startsTelling = starts; }
+
     /** Tells the core why the window ends, giving up after its patience; never throws (an ending program goes on). */
     private void tellInTime() {
         java.time.Duration within = patience;
         try {
-            Thread telling = Thread.ofVirtual().name("window-end-told").start(this::tell);
+            Thread telling = startsTelling.apply(this::tell);
             if (!telling.join(within)) System.err.println("The window's end wasn't told to the core within " + within.toMillis() + " ms.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -191,14 +196,21 @@ public final class WindowLife {
         return true;
     }
 
-    /** Tells the core why the window ends (the reason said first), before its link closes; not a core that went. */
+    /**
+     * Tells the core why the window ends (the reason said first), before its link closes; not a core that went. Nothing
+     * escapes it, not even an error (out of memory as the program ends).
+     */
     private void tell() {
         WindowEnd w = saidWhy.get();
         if (w == null || w == WindowEnd.CORE_GONE) return;
         try {
             kept.ending(w);
-        } catch (RuntimeException gone) {
-            System.err.println("The window's end wasn't told to the core (" + gone.getMessage() + ").");
+        } catch (Throwable gone) { // a core gone, or no memory left: the end goes on
+            try {
+                System.err.println("The window's end wasn't told to the core (" + gone.getMessage() + ").");
+            } catch (Throwable unsaid) { // no memory left to say it either
+                // the end matters more
+            }
         }
     }
 }

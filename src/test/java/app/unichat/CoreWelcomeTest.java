@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The first screen's checks and words are the core's, so every window says the same. */
 class CoreWelcomeTest {
-    private final CoreWelcome welcome = new CoreWelcome(svc -> { }, () -> { });
+    private final CoreWelcome welcome = new CoreWelcome(w -> { }, svc -> { }, () -> { });
 
     @Test
     void aBlankFieldIsRefusedBeforeAnythingIsAsked() {
@@ -48,8 +48,8 @@ class CoreWelcomeTest {
     @Test
     void aWindowAskingToQuitIsSaidAsItsPersonsAndTheOthersAsTheCores() throws Exception {
         java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
-        CoreWelcome quitting = new CoreWelcome(svc -> { }, () -> ended.set(true));
-        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.shared();
+        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.inMemory(); // this test's own
+        CoreWelcome quitting = new CoreWelcome(states::quitAskedBy, svc -> { }, () -> ended.set(true));
         states.of(app.unichat.service.JavaWindowOpener.ID).focus(false); // the Java window there
         try (app.unichat.support.ErrLines err = new app.unichat.support.ErrLines()) {
             quitting.forWindow("welcome-test-tab").quit();

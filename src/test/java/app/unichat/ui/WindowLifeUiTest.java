@@ -121,6 +121,12 @@ class WindowLifeUiTest {
         return life;
     }
 
+    /** The core may ask {@code life} to quit, as the app wires it (the tray's "Salir": the core asked it). */
+    private void quitsWhenAsked(WindowLife life, java.util.function.BooleanSupplier closingQuits) {
+        Welcome welcome = client.role(CoreRoles.WELCOME, Welcome.class);
+        life.quitWhenAsked(welcome, closingQuits, () -> life.quit(welcome, WindowEnd.CORE_QUIT));
+    }
+
     private Chat aChat() {
         return svc.chats().stream().filter(c -> !c.archived() && !c.space()).findFirst().orElseThrow();
     }
@@ -198,7 +204,7 @@ class WindowLifeUiTest {
     @Test
     void theTraysQuitIsTheWindowsToFinishFirst() throws Exception {
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
+        quitsWhenAsked(life, () -> false);
         FxWait.settled();
         assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
         coreQuit.await();
@@ -230,7 +236,7 @@ class WindowLifeUiTest {
     void closingWithTheTrayOffQuitsEverything() throws Exception {
         app.unichat.settings.Settings.get().setMinimizeToTray(false);
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        quitsWhenAsked(life, () -> !app.unichat.settings.Settings.get().minimizeToTray());
         FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
         coreQuit.await();
         endedOnce.await();
@@ -241,7 +247,7 @@ class WindowLifeUiTest {
     @Test
     void closingWithTheTrayOnEndsOnlyTheWindow() throws Exception {
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        quitsWhenAsked(life, () -> !app.unichat.settings.Settings.get().minimizeToTray());
         FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
         endedOnce.await();
         assertEquals(java.util.List.of("the window's work done"), did);
@@ -312,7 +318,7 @@ class WindowLifeUiTest {
     void theTraysQuitIsSaidAsTheCoreAsking() throws Exception {
         try (ErrLines err = new ErrLines()) {
             WindowLife life = life();
-            life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
+            quitsWhenAsked(life, () -> false);
             FxWait.settled();
             assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
             coreQuit.await();
@@ -327,7 +333,7 @@ class WindowLifeUiTest {
     void closingWithTheTrayOffIsSaidAsAClose() throws Exception {
         app.unichat.settings.Settings.get().setMinimizeToTray(false);
         try (ErrLines err = new ErrLines()) {
-            life().quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+            quitsWhenAsked(life(), () -> !app.unichat.settings.Settings.get().minimizeToTray());
             FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
             coreQuit.await();
             endedOnce.await();
@@ -465,18 +471,34 @@ class WindowLifeUiTest {
     }
 
     /**
-     * Starting again for memory, the telling itself may run out of it: the windows still go (a window left up can't
+     * Starting again for memory, the telling's thread may not even start: the windows still go (a window left up can't
      * draw while the JVM ends: "GraphicsPipeline.getPipeline() is null", the review).
      */
     @Test
-    void theWindowsGoEvenWhenTellingRunsOutOfMemory() throws Exception {
+    void theWindowsGoEvenWhenTheTellingCantStart() throws Exception {
         java.util.concurrent.atomic.AtomicBoolean hidden = new java.util.concurrent.atomic.AtomicBoolean();
+        WindowLife life = lifeWhoseCore(() -> { });
+        life.startsTellingWith(t -> {
+            throw new OutOfMemoryError("unable to create native thread");
+        });
+        life.endsAnyway(WindowEnd.RESTART, () -> hidden.set(true));
+        assertTrue(hidden.get(), "the windows went, and nothing was thrown");
+    }
+
+    /** The core's telling itself running out of memory: nothing escapes its thread (Recovery's handler would hear it). */
+    @Test
+    void anErrorTellingTheCoreNeverEscapesItsThread() throws Exception {
+        java.util.List<Throwable> escaped = new java.util.concurrent.CopyOnWriteArrayList<>();
         WindowLife life = lifeWhoseCore(() -> {
             throw new OutOfMemoryError("Java heap space");
         });
         life.tellPatience(NO_LIMIT);
-        life.endsAnyway(WindowEnd.RESTART, () -> hidden.set(true));
-        assertTrue(hidden.get(), "the windows went");
+        life.startsTellingWith(t -> Thread.ofVirtual().uncaughtExceptionHandler((th, e) -> escaped.add(e)).start(t));
+        try (ErrLines err = new ErrLines()) {
+            life.endsAnyway(WindowEnd.RESTART, () -> { });
+            assertTrue(err.awaitLine("wasn't told to the core").contains("Java heap space"));
+        }
+        assertEquals(java.util.List.of(), escaped);
     }
 
     /** Saying it in a log that has no memory left never keeps the windows from going. */
