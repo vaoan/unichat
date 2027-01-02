@@ -3,6 +3,7 @@ package app.unichat.autosave;
 import app.unichat.support.I18n;
 import app.unichat.support.MarkOfTheWeb;
 import app.unichat.codec.Ffmpeg;
+import app.unichat.video.Deno;
 import app.unichat.video.GalleryDl;
 import app.unichat.codec.VideoTranscoder;
 import app.unichat.video.YtDlp;
@@ -12,10 +13,12 @@ import instatray.core.Links;
 import instatray.core.Site;
 import instatray.core.Tools;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleConsumer;
@@ -32,12 +35,14 @@ final class LinkSaver {
     static final Path COOKIES = Path.of(System.getProperty("user.home"), "Downloads");
     static final Duration LIMIT = Duration.ofHours(2);
     /** The engine's reasons, as a person reads them here. */
-    private static final Map<String, String> REASONS = Map.of(
-            Fetch.LOGIN_NEEDED, "autosave.link.login", Fetch.PIXIV_LOGIN, "autosave.link.login",
-            Fetch.NOT_FOUND, "autosave.link.notFound", Fetch.LIVE, "autosave.link.live",
-            Fetch.NO_VIDEO, "autosave.link.noVideo", Fetch.NO_VIDEO_IN_POST, "autosave.link.noVideo",
-            Fetch.NO_VIDEO_ON_PAGE, "autosave.link.noVideo", Fetch.ANTI_BOT, "autosave.link.blocked",
-            Fetch.PAGE_ONLY, "autosave.link.blocked", Fetch.TIMED_OUT, "autosave.error.tooLong");
+    private static final Map<String, String> REASONS = Map.ofEntries(
+            Map.entry(Fetch.LOGIN_NEEDED, "autosave.link.login"), Map.entry(Fetch.PIXIV_LOGIN, "autosave.link.login"),
+            Map.entry(Fetch.NOT_FOUND, "autosave.link.notFound"), Map.entry(Fetch.LIVE, "autosave.link.live"),
+            Map.entry(Fetch.NO_VIDEO, "autosave.link.noVideo"), Map.entry(Fetch.NO_VIDEO_IN_POST, "autosave.link.noVideo"),
+            Map.entry(Fetch.NO_VIDEO_ON_PAGE, "autosave.link.noVideo"), Map.entry(Fetch.ANTI_BOT, "autosave.link.blocked"),
+            Map.entry(Fetch.PAGE_ONLY, "autosave.link.blocked"), Map.entry(Fetch.TIMED_OUT, "autosave.error.tooLong"),
+            // as a file that finds no room: PastExplorer stops on that text
+            Map.entry(Fetch.DISK_FULL, "autosave.error.noSpace"), Map.entry(Fetch.JS_SOLVER, "autosave.link.jsSolver"));
 
     private LinkSaver() {}
 
@@ -97,7 +102,9 @@ final class LinkSaver {
     static Failure failure(Fetch.Result r) {
         // Tried again at each change of the chat, a run that took the whole LIMIT would hold all saving that long each
         // time, and a missing tool is still missing at the next change: neither is worth holding the chat's later files.
-        boolean forGood = r.outcome() == Fetch.Outcome.FAILED_PERMANENT || Fetch.TIMED_OUT.equals(r.reason())
+        // A full disk the engine calls for good, as retrying would fill it again; here it waits for room, as a file does.
+        boolean forGood = (r.outcome() == Fetch.Outcome.FAILED_PERMANENT && !Fetch.DISK_FULL.equals(r.reason()))
+                || Fetch.TIMED_OUT.equals(r.reason())
                 || r.reason().endsWith(Fetch.NOT_INSTALLED) || NOTHING_THERE.matcher(r.reason()).find();
         return new Failure(reason(r.reason()), forGood);
     }
@@ -109,15 +116,27 @@ final class LinkSaver {
         return key == null ? engine : I18n.t(key);
     }
 
-    /** The tools this computer has: yt-dlp and ffmpeg (Unichat's own, downloaded when first needed), gallery-dl if any. */
+    /**
+     * The tools this computer has: yt-dlp and ffmpeg (Unichat's own, downloaded when first needed), gallery-dl and deno
+     * if any.
+     */
     static Tools tools() throws IOException, InterruptedException {
-        Path ytDlp = YtDlp.whenNeeded(p -> { });
-        Path ffmpeg = Ffmpeg.whenNeeded(p -> { });
-        Path gallery = GalleryDl.find();
+        return tools(YtDlp.whenNeeded(p -> { }), Ffmpeg.whenNeeded(p -> { }), GalleryDl.find(), Deno.find());
+    }
+
+    /** These tools, with {@code deno}'s folder on their PATH after the engine's (yt-dlp finds it only there). */
+    static Tools tools(@Nullable Path ytDlp, @Nullable Path ffmpeg, @Nullable Path gallery, @Nullable Path deno) {
         return new Tools() {
             @Override public @Nullable String ytDlp() { return ytDlp == null ? null : ytDlp.toString(); }
             @Override public @Nullable String galleryDl() { return gallery == null ? null : gallery.toString(); }
             @Override public @Nullable String ffmpeg() { return ffmpeg == null ? null : ffmpeg.toString(); }
+
+            @Override public Map<String, String> environment() {
+                Map<String, String> env = new LinkedHashMap<>(Tools.super.environment());
+                Path folder = deno == null ? null : deno.getParent();
+                if (folder != null) env.merge("PATH", folder.toString(), (engines, own) -> engines + File.pathSeparator + own);
+                return env;
+            }
         };
     }
 }

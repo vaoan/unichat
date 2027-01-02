@@ -1,5 +1,6 @@
 package app.unichat.autosave;
 
+import app.unichat.support.I18n;
 import app.unichat.service.Saving;
 
 
@@ -621,6 +622,19 @@ class AutoSaveTest {
         flaky = null;
         arrive();
         assertEquals(List.of(FLAKY_LINK), links);
+    }
+
+    /** A link that finds no room stops exploring as a file does: every older one would find none either. */
+    @Test
+    void exploringStopsWhenALinkFindsNoRoom() throws Exception {
+        svc.setAutoSave(chat.id(), EnumSet.of(SaveKind.LINKS)).get();
+        Instant t = Instant.now();
+        flaky = I18n.t("autosave.error.noSpace");
+        timeline.add(text(FLAKY_LINK, t.minusSeconds(86_400)));
+        older.add(List.of(text("https://youtu.be/older12345", t.minusSeconds(5 * 86_400))));
+        exploreAndWait();
+        assertEquals(List.of(), links, "the older link never tried");
+        assertFalse(save.exploring(chat.id()).start(), "stopped before the beginning");
     }
 
     @Test

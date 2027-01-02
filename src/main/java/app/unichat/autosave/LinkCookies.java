@@ -46,6 +46,11 @@ public final class LinkCookies {
      * stranger chose.
      */
     private static final Set<Site> SITES = Set.of(Site.INSTAGRAM, Site.FACEBOOK);
+    /**
+     * An Instagram share link's key in the engine ({@code /share/<id>}, kept as it is): a redirect whose target is known
+     * only once followed, so it goes without the session, as any page would.
+     */
+    private static final String SHARE = "ig:s:";
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,64}");
     /** A cookie's value as browsers send it: printable ASCII, no ";" (a tab or line break would write another cookie). */
     private static final Pattern VALUE = Pattern.compile("[\\x21-\\x7E&&[^;]]{1,4096}");
@@ -116,7 +121,9 @@ public final class LinkCookies {
         Path own = Cookies.forLink(from.downloads(), link);
         if (own != null) return new Run(own, null, List.of());
         String bridge = networkOf(url);
-        if (bridge == null || !SITES.contains(link.site()) || !bridge.equals(networkOf(link.url()))) return Run.NONE;
+        if (bridge == null || !SITES.contains(link.site()) || link.key().startsWith(SHARE) || !bridge.equals(networkOf(link.url()))) {
+            return Run.NONE;
+        }
         Map<String, String> cookies = session(bridge, from);
         if (cookies == null) return Run.NONE;
         List<String> lines = lines(bridge, cookies, from.clock().instant().plus(KEPT).getEpochSecond());

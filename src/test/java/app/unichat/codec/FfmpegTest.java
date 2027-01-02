@@ -30,12 +30,33 @@ import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FfmpegTest {
     @TempDir Path dir;
+
+    /** With none on the PATH nor downloaded, the person's own in a usual folder (~/.local/bin among them) is used. */
+    @Test
+    void oneInTheUsualFoldersIsUsedWhenNoneIsOnThePathNorDownloaded() throws Exception {
+        String before = System.getProperty("user.home");
+        try {
+            System.setProperty("user.home", dir.toString());
+            Path own = Files.writeString(Files.createDirectories(dir.resolve(".local/bin"))
+                    .resolve(app.unichat.support.Os.windows() ? "ffmpeg.exe" : "ffmpeg"), "#!/bin/sh\n");
+            assertTrue(own.toFile().setExecutable(true));
+            Path found = Ffmpeg.notOnPath(dir.resolve("not-downloaded"));
+            assertNotNull(found, "the user's own (or Homebrew's, looked in before it)");
+            assertEquals(app.unichat.support.BundledTools.inUsualFolders(own.getFileName().toString()), found, "the usual folders, in their order");
+            Path pinned = Files.writeString(dir.resolve("pinned-ffmpeg"), "#!/bin/sh\n");
+            assertTrue(pinned.toFile().setExecutable(true));
+            assertEquals(pinned, Ffmpeg.notOnPath(pinned), "the pinned one downloaded comes first");
+        } finally {
+            System.setProperty("user.home", before);
+        }
+    }
     private HttpServer server;
     @SuppressFBWarnings(value = "VO_VOLATILE_REFERENCE_TO_ARRAY", justification = "the array is replaced whole, never changed: the volatile hands the new one to the fake server's thread")
     private volatile byte[] served = new byte[0];

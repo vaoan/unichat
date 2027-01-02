@@ -93,7 +93,12 @@ final class FakeYtDlp {
 
     /** Downloads and the temp folder in {@code dir}, with {@code sessions}, at {@link #NOW}. */
     static LinkCookies.Sources sources(Path dir, Function<String, Optional<Map<String, String>>> sessions) throws IOException {
+        return sources(dir, sessions, NOW);
+    }
+
+    /** Downloads and the temp folder in {@code dir}, with {@code sessions}, at {@code now}. */
+    static LinkCookies.Sources sources(Path dir, Function<String, Optional<Map<String, String>>> sessions, Instant now) throws IOException {
         return new LinkCookies.Sources(Files.createDirectories(dir.resolve("Downloads")), sessions,
-                Files.createDirectories(dir.resolve("tmp")), Clock.fixed(NOW, ZoneOffset.UTC));
+                Files.createDirectories(dir.resolve("tmp")), Clock.fixed(now, ZoneOffset.UTC));
     }
 }

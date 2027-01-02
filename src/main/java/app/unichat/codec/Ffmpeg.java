@@ -23,8 +23,6 @@ public final class Ffmpeg {
             28_395_699L, "c8ed4c4e6978a03c485edbfe4e0a5dc2380f8a30bba5150531b31b094492d924", "ffmpeg");
     private static final PinnedTool WINDOWS_AMD64 = new PinnedTool("https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip",
             114_768_076L, "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba", "/bin/ffmpeg.exe");
-    /** A Mac app opened from Finder doesn't get the shell's PATH. */
-    private static final List<String> USUAL_FOLDERS = List.of("/opt/homebrew/bin", "/usr/local/bin");
     private static final String EXE = Os.windows() ? "ffmpeg.exe" : "ffmpeg";
     private static final String AUTO_KEY = "video.ffmpegAuto";
 
@@ -47,13 +45,12 @@ public final class Ffmpeg {
     public static @Nullable Path find() {
         Path own = BundledTools.find("unichat.ffmpeg", null, "ffmpeg");
         if (own != null || System.getProperty("unichat.ffmpeg") != null) return own;
-        Path installed = installedPath();
-        if (Files.isExecutable(installed)) return installed;
-        for (String d : USUAL_FOLDERS) {
-            Path f = Path.of(d, EXE);
-            if (Files.isExecutable(f)) return f;
-        }
-        return null;
+        return notOnPath(installedPath());
+    }
+
+    /** With none on the PATH: the pinned one {@code installed}, else one in the usual folders (a Mac app opened from Finder has no shell's PATH). */
+    static @Nullable Path notOnPath(Path installed) {
+        return Files.isExecutable(installed) ? installed : BundledTools.inUsualFolders(EXE);
     }
 
     /**
