@@ -18,6 +18,7 @@ import app.unichat.ui.settings.SettingsWindow;
 import app.unichat.ui.desktop.MacQuit;
 import app.unichat.ui.MainView;
 import app.unichat.ui.WindowLife;
+import app.unichat.api.WindowEnd;
 import app.unichat.desk.Tray;
 import app.unichat.ui.Theme;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
@@ -58,7 +59,7 @@ public final class UnichatApp extends Application {
     private final CoreWelcome ownWelcome = new CoreWelcome(svc -> {
         if (Platform.isFxApplicationThread()) showMain(svc);
         else Platform.runLater(() -> showMain(svc));
-    }, this::quit);
+    }, () -> life.end(WindowEnd.CORE_QUIT)); // a window asked the core in this program to quit (the web's)
     /** The page in the browser asked for with --web-front, while a session runs. */
     private app.unichat.wire.@Nullable WireServer webFront;
 
@@ -75,9 +76,10 @@ public final class UnichatApp extends Application {
         launch(args);
     }
 
-    /** Starting again: every window hidden first, waited for at most {@link #WINDOWS_GO_WITHIN}. */
-    private static void windowsGo() {
+    /** Starting again: the window's reason said, then every window hidden first, waited for at most {@link #WINDOWS_GO_WITHIN}. */
+    private void windowsGo() {
         try {
+            life.endsAnyway(WindowEnd.RESTART);
             if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -93,7 +95,6 @@ public final class UnichatApp extends Application {
         CoreWiring.useTheRealCore(); // the core's roles, before any window asks for them
         if (!speakToTheCoreElsewhere()) return;
         Recovery.watchUi(); // a window that stops answering starts Unichat again
-        Recovery.beforeEnding(UnichatApp::windowsGo); // starting again, the windows go first: none left that can't draw
         // A full disk stops messages with no other sign. Not for a snapshot: the screen it shows mustn't hang on this disk.
         if (System.getProperty("unichat.snapshot") == null) app.unichat.support.Storage.SHARED.watch(Settings.dataDir());
         Thread.ofVirtual().name("anim-sweep").start(app.unichat.codec.AnimDump::sweep); // what a restart mid-decode left
@@ -113,6 +114,7 @@ public final class UnichatApp extends Application {
         // Diagnostics never take the person's keyboard: a snapshot's window is never made the active app.
         life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
         life.follow(DockBadge::show); // the core's title and count (its unread chats), and the core bringing this window forward
+        Recovery.beforeEnding(this::windowsGo); // starting again, the windows go first: none left that can't draw
         Runnable quitting;
         if (r != null) {
             // A window alone: closing it, or its core going, ends this program; the core goes on as the whole Unichat.
@@ -121,14 +123,14 @@ public final class UnichatApp extends Application {
             life.endWhenLost(r::onLost);
             // "Salir" here or in the tray, or closing with "keep running in the tray" off: the window's work first, then the core.
             life.quitWhenAsked(r.welcome(), () -> !app.unichat.api.Core.preferences().minimizeToTray());
-            quitting = () -> life.quit(r.welcome()); // the core is asked off the FX thread, once the window's work is done
+            quitting = () -> life.quit(r.welcome(), WindowEnd.QUIT); // the core is asked off the FX thread, once the window's work is done
         } else {
             // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
             // thread (the helper's on its reader): each hops to FX.
-            tray = Tray.withTheWindowHere(target -> Platform.runLater(() -> life.bring(target)), this::quit);
+            tray = Tray.withTheWindowHere(target -> Platform.runLater(() -> life.bring(target)), () -> life.end(WindowEnd.CORE_QUIT));
             tray.follow(app.unichat.service.WindowStates.shared()); // the window tells its place there: focus, shown
             life.endOnClose(then -> quit()); // the core is this program: it ends with it
-            quitting = this::quit;
+            quitting = () -> life.end(WindowEnd.QUIT);
         }
         Tray here = tray;
         OneInstance.whenAsked(openedAgain(here == null ? null : here::bringHere, target -> Platform.runLater(() -> life.bring(target))));
@@ -147,6 +149,11 @@ public final class UnichatApp extends Application {
 
         // Ending any other way than quit() (logging out of the computer, kill): what was chosen last still reaches the disk.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                life.endsAnyway(WindowEnd.SYSTEM); // nothing said before: the system is ending this program
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             ChatService svc = service;
             if (svc != null && remote == null) svc.stop(); // a core elsewhere goes on
             app.unichat.ui.KeptPlace.flush(); // what the window told its place reaches the core, and its disk
@@ -207,7 +214,7 @@ public final class UnichatApp extends Application {
         }
         String snapshot = System.getProperty("unichat.snapshot");
         // A snapshot of a window alone ends only the window: its core goes on.
-        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, remote != null ? life::end : this::quit, snapshotCore(),
+        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, () -> life.end(WindowEnd.DONE), snapshotCore(),
                 SnapshotEnd.ofThisProgram()).start(snapshot);
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }

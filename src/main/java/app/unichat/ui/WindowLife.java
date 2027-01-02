@@ -1,6 +1,7 @@
 package app.unichat.ui;
 
 import app.unichat.api.Welcome;
+import app.unichat.api.WindowEnd;
 import app.unichat.api.WindowState;
 import javafx.application.Platform;
 import javafx.stage.Stage;
@@ -23,6 +24,8 @@ public final class WindowLife {
     private final Supplier<@Nullable MainView> view;
     private final Runnable activate;
     private final AtomicBoolean ended = new AtomicBoolean();
+    /** Why the window ends, the first reason said: in this program's log, and told to the core. */
+    private final java.util.concurrent.atomic.AtomicReference<@Nullable WindowEnd> saidWhy = new java.util.concurrent.atomic.AtomicReference<>();
     /** The window's program ending: it finishes its own work, runs what it's given, then ends. */
     private Consumer<Runnable> end = Runnable::run;
     /** Whether closing the window quits the whole Unichat ("Salir"); false: only the window ends. */
@@ -89,8 +92,8 @@ public final class WindowLife {
         stage.setOnCloseRequest(e -> {
             e.consume(); // the window goes with its program, not before what it told is out
             Welcome c = quitsWith;
-            if (c != null && quitsOnClose.getAsBoolean()) quit(c);
-            else end();
+            if (c != null && quitsOnClose.getAsBoolean()) quit(c, WindowEnd.CLOSED);
+            else end(WindowEnd.CLOSED);
         });
     }
 
@@ -102,26 +105,27 @@ public final class WindowLife {
     public void quitWhenAsked(Welcome core, BooleanSupplier closingQuits) {
         quitsWith = core;
         quitsOnClose = closingQuits;
-        kept.onQuit(() -> Platform.runLater(() -> quit(core)));
+        kept.onQuit(() -> Platform.runLater(() -> quit(core, WindowEnd.CORE_QUIT)));
     }
 
     /** The core going ends the window: {@code onLost} is told what to run then (any thread). */
     public void endWhenLost(Consumer<Runnable> onLost) {
         onLost.accept(() -> Platform.runLater(() -> {
             if (ended.get()) return; // quitting: the core going was asked for
-            System.err.println("The core this window spoke to stopped: the window ends.");
-            end();
+            end(WindowEnd.CORE_GONE);
         }));
     }
 
     /**
-     * "Salir": this window finishes its own work (what's waiting is sent, its place told), then asks the core to end the
-     * whole Unichat, then ends (its core going says so too, once). A core ending first would lose what the window had
-     * waiting.
+     * "Salir" ({@code why}: from this window, the tray, or closing it with the tray off): this window finishes its own
+     * work (what's waiting is sent, its place told, why it ends told), then asks the core to end the whole Unichat, then
+     * ends (its core going says so too, once). A core ending first would lose what the window had waiting.
      */
-    public void quit(Welcome core) {
+    public void quit(Welcome core, WindowEnd why) {
         if (!ended.compareAndSet(false, true)) return;
+        says(why);
         end.accept(() -> {
+            tell();
             try {
                 core.quit();
             } catch (RuntimeException gone) {
@@ -130,8 +134,47 @@ public final class WindowLife {
         });
     }
 
-    /** The window's program ends: once, whoever asks first. */
-    public void end() {
-        if (ended.compareAndSet(false, true)) end.accept(() -> { });
+    /** The window's program ends, because {@code why}: once, whoever asks first. */
+    public void end(WindowEnd why) {
+        if (!ended.compareAndSet(false, true)) return;
+        says(why);
+        end.accept(this::tell);
+    }
+
+    /**
+     * The program ends on its own way ({@code why}: starting again, the system ending it), not through the window's end:
+     * said, unless a reason was said before, and told to the core within {@link #TELL_WITHIN} (the system gives an
+     * ending program little time, and the core may not answer). Any thread.
+     */
+    public void endsAnyway(WindowEnd why) throws InterruptedException {
+        endsAnyway(why, TELL_WITHIN);
+    }
+
+    /** As {@link #endsAnyway(WindowEnd)}, the core given {@code within} to hear it. */
+    void endsAnyway(WindowEnd why, java.time.Duration within) throws InterruptedException {
+        if (!says(why)) return;
+        Thread telling = Thread.ofVirtual().name("window-end-told").start(this::tell);
+        if (!telling.join(within)) System.err.println("The window's end wasn't told to the core within " + within.toMillis() + " ms.");
+    }
+
+    /** How long a program ending on its own way waits to tell the core why. */
+    static final java.time.Duration TELL_WITHIN = java.time.Duration.ofSeconds(2);
+
+    /** Says {@code w} in the log if no reason was said before: whether it was the first. */
+    private boolean says(WindowEnd w) {
+        if (!saidWhy.compareAndSet(null, w)) return false;
+        System.err.println("The window ends: " + w.why() + ".");
+        return true;
+    }
+
+    /** Tells the core why the window ends (the reason said first), before its link closes; not a core that went. */
+    private void tell() {
+        WindowEnd w = saidWhy.get();
+        if (w == null || w == WindowEnd.CORE_GONE) return;
+        try {
+            kept.ending(w);
+        } catch (RuntimeException gone) {
+            System.err.println("The window's end wasn't told to the core (" + gone.getMessage() + ").");
+        }
     }
 }

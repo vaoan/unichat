@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "version" : "21.0",
+  "version" : "21.1",
   "roles" : {
     "ai" : {
       "enabled" : [ {
@@ -4526,6 +4526,16 @@
         "types" : [ "java.lang.String" ],
         "result" : {
           "type" : "string"
+        }
+      } ],
+      "ending" : [ {
+        "params" : [ {
+          "$ref" : "#/$defs/WindowEnd",
+          "x-name" : "why"
+        } ],
+        "types" : [ "app.unichat.api.WindowEnd" ],
+        "result" : {
+          "type" : "null"
         }
       } ],
       "focus" : [ {
@@ -10595,6 +10605,10 @@
       },
       "required" : [ "signedIn" ]
     },
+    "WindowEnd" : {
+      "x-java" : "app.unichat.api.WindowEnd",
+      "enum" : [ "CLOSED", "QUIT", "CORE_QUIT", "RESTART", "SYSTEM", "CORE_GONE", "DONE" ]
+    },
     "WindowState.Place" : {
       "x-java" : "app.unichat.api.WindowState$Place",
       "type" : "object",
@@ -12350,6 +12364,7 @@
       "@type" : "app.unichat.api.Welcome$Started",
       "signedIn" : false
     },
+    "WindowEnd" : "CLOSED",
     "WindowState.Place" : {
       "@type" : "app.unichat.api.WindowState$Place",
       "view" : "INBOX",

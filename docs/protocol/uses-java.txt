@@ -172,6 +172,7 @@ welcome.useLocal
 window.canNotify
 window.closeSheet
 window.draft
+window.ending
 window.focus
 window.onBring
 window.onCount

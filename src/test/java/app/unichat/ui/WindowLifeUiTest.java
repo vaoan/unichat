@@ -2,6 +2,8 @@ package app.unichat.ui;
 
 import app.unichat.CoreAlone;
 import app.unichat.api.Welcome;
+import app.unichat.api.WindowEnd;
+import app.unichat.support.ErrLines;
 import app.unichat.api.WindowState;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
@@ -143,7 +145,7 @@ class WindowLifeUiTest {
     @Test
     void quittingFromTheWindowQuitsTheCore() throws Exception {
         WindowLife life = life();
-        life.quit(client.role(CoreRoles.WELCOME, Welcome.class));
+        life.quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
         coreQuit.await();
         endedOnce.await();
         core.close(); // the core's end, as its quit brings it: the window was already ending
@@ -174,7 +176,7 @@ class WindowLifeUiTest {
     @Test
     void quittingFinishesTheWindowsWorkBeforeTheCoreQuits() throws Exception {
         WindowLife life = life();
-        life.quit(client.role(CoreRoles.WELCOME, Welcome.class));
+        life.quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
         coreQuit.await();
         endedOnce.await();
         assertEquals(java.util.List.of("the window's work done", "core quit"), did);
@@ -258,5 +260,152 @@ class WindowLifeUiTest {
             javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");
             return toast instanceof javafx.scene.control.Label l && toast.isVisible() && l.getText().equals("the core's line");
         });
+    }
+
+    /** The line the window's program says as it ends because {@code why}. */
+    private static String windowSays(WindowEnd why) { return "The window ends: " + why.why() + "."; }
+
+    /** The window's link ends (as the wire's end calls it): the core's line for it, as it says it. */
+    private static String coreSaysAsItGoes(ErrLines err) throws InterruptedException {
+        WindowStates.shared().gone(WINDOW);
+        return err.awaitLine(" window went");
+    }
+
+    /** Closing the window: its program says the person closed it, and the core, told before the link closes, says so too. */
+    @Test
+    void closingIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life();
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CLOSED), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CLOSED.why() + "."));
+        }
+    }
+
+    /** "Salir" in the window (its menu, ⌘Q): said as the person quitting, here and in the core. */
+    @Test
+    void quittingFromTheWindowIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.QUIT), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.QUIT.why() + "."));
+        }
+    }
+
+    /** "Salir" in the tray: the window says the core asked it to quit. */
+    @Test
+    void theTraysQuitIsSaidAsTheCoreAsking() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = life();
+            life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
+            FxWait.settled();
+            assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CORE_QUIT), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CORE_QUIT.why() + "."));
+        }
+    }
+
+    /** Closing with "keep running in the tray" off quits everything, said as the person closing it. */
+    @Test
+    void closingWithTheTrayOffIsSaidAsAClose() throws Exception {
+        app.unichat.settings.Settings.get().setMinimizeToTray(false);
+        try (ErrLines err = new ErrLines()) {
+            life().quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CLOSED), err.awaitLine("The window ends"));
+        }
+    }
+
+    /** The core going: the window says so, and tells nobody (there's no core to hear it). */
+    @Test
+    void theCoreGoingIsSaidByTheWindow() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life();
+            core.close();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CORE_GONE), err.awaitLine("The window ends"));
+            assertEquals(0, err.count("wasn't told"), "nothing is asked of a core that went");
+        }
+    }
+
+    /** Starting again by itself (Recovery): said, and told to the core before the program ends. */
+    @Test
+    void startingAgainIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().endsAnyway(WindowEnd.RESTART);
+            assertEquals(windowSays(WindowEnd.RESTART), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.RESTART.why() + "."));
+        }
+    }
+
+    /** The system ending the program (its shutdown hook, the signal faked) with nothing said before: said as the system's. */
+    @Test
+    void theSystemEndingWithNothingSaidIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().endsAnyway(WindowEnd.SYSTEM);
+            assertEquals(windowSays(WindowEnd.SYSTEM), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.SYSTEM.why() + "."));
+        }
+    }
+
+    /** Every ending runs the shutdown hook: after a close it says nothing more, and the core keeps the close. */
+    @Test
+    void theShutdownHookAfterACloseSaysNothingMore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = life();
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            endedOnce.await();
+            life.endsAnyway(WindowEnd.SYSTEM);
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CLOSED.why() + "."));
+            assertEquals(1, err.count("The window ends"), "one reason, said once");
+        }
+    }
+
+    /** A state whose {@code ending} does {@code ending}, and nothing else (the window's life uses nothing more here). */
+    private static WindowState endingDoes(Runnable ending) {
+        return (WindowState) java.lang.reflect.Proxy.newProxyInstance(WindowState.class.getClassLoader(), new Class<?>[] {WindowState.class},
+                (proxy, m, args) -> {
+                    if ("ending".equals(m.getName())) ending.run();
+                    return null;
+                });
+    }
+
+    /** A core that doesn't answer as the system ends the program is given up on: said, and the program goes on ending. */
+    @Test
+    void aCoreThatDoesntHearTheEndInTimeIsGivenUpOn() throws Exception {
+        CountDownLatch never = new CountDownLatch(1);
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = FxWait.fx(() -> new WindowLife(stage, endingDoes(() -> {
+                try {
+                    never.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }), () -> view, () -> { }));
+            life.endsAnyway(WindowEnd.SYSTEM, java.time.Duration.ZERO);
+            assertEquals(windowSays(WindowEnd.SYSTEM), err.awaitLine("The window ends"));
+            err.awaitLine("wasn't told to the core within 0 ms");
+        } finally {
+            never.countDown();
+        }
+    }
+
+    /** A core that fails the telling: said, and the window ends anyway. */
+    @Test
+    void aCoreThatFailsToHearTheEndIsSaid() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = FxWait.fx(() -> new WindowLife(stage, endingDoes(() -> {
+                throw new IllegalStateException("no core");
+            }), () -> view, () -> { }));
+            life.endsAnyway(WindowEnd.RESTART);
+            assertTrue(err.awaitLine("wasn't told to the core").contains("no core"));
+        }
     }
 }

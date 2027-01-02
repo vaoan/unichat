@@ -33,9 +33,14 @@ class TwoProgramsUiTest {
             String line = CoreProcessTest.ready(core);
             assertNotNull(line, "the core serves");
             Path png = dir.resolve("window.png");
+            var coreSays = CoreProcessTest.saying(core, " window went"); // read from now on, as the core writes
             Process window = new ProcessBuilder(java("-Dunichat.snapshot=" + png, "-Dunichat.openChat=!family:demo", CoreWindow.ARGUMENT))
                     .redirectErrorStream(true).redirectOutput(dir.resolve("window.log").toFile()).start();
             assertEquals(0, window.waitFor(), "the window drew and ended");
+            assertTrue(Files.readString(dir.resolve("window.log")).contains("The window ends: " + app.unichat.api.WindowEnd.DONE.why() + "."),
+                    "the window's program says why it ended");
+            assertEquals("The Java window went: " + app.unichat.api.WindowEnd.DONE.why() + ".", coreSays.get(),
+                    "and the core, told before the link closed, says it as the window goes");
             assertTrue(Files.size(png) > 0, "what it drew");
             assertTrue(Files.exists(dir.resolve("window").resolve("settings.properties")), "its own settings, beside the core's");
             assertTrue(core.isAlive(), "the core goes on without its window");

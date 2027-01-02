@@ -74,7 +74,9 @@ public final class JavaWindowOpener implements WindowOpener {
      * listening, {@code end} runs at once.
      */
     public synchronized void quit(Runnable end, java.util.function.Consumer<Runnable> fallback) {
-        if (windowThere() && listening.test(ID) && signals.tellQuit(ID)) fallback.accept(end);
+        boolean asked = windowThere() && listening.test(ID);
+        if (asked) kept.ending(app.unichat.api.WindowEnd.CORE_QUIT); // the core's decision, said before the window hears it
+        if (asked && signals.tellQuit(ID)) fallback.accept(end);
         else end.run();
     }
 }

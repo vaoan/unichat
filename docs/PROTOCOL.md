@@ -76,7 +76,9 @@ the network and account the list shows, the folder and the server open in it, an
 chat's draft and where it was being read (`window_scrolledTo`, `window_scrolled`: the message at the top, "" at
 the newest). A window closed, or its process ended, and opened again finds it as it was. A window tells the core what
 the person did (`window_open`, `window_setDraft`) and draws what `window_place` and `onPlace` say. A window names itself
-(`X-Unichat-Window`); the Java window is always `java`, so a new process of it finds the last one's place.
+(`X-Unichat-Window`); the Java window is always `java`, so a new process of it finds the last one's place. A window
+going says why first (`window_ending`: `CLOSED`, `QUIT`, `CORE_QUIT`, `RESTART`, `SYSTEM`, `CORE_GONE`, `DONE`; the first
+said is kept), and the core's log says it as the window's events end; one that goes without saying is logged as such.
 
 Moving follows the core's rules, so a window only says where the person went: `window_show` leaves the server and the
 folder open (the folders show every network, unsearched), `window_showNetwork` leaves the archive and the folders,
