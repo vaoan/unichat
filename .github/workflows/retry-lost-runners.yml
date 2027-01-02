@@ -1,0 +1,46 @@
+name: retry-lost-runners
+
+# GitHub loses some macOS jobs before they begin: queued, no runner takes them, and 15 minutes later they are cancelled
+# with no step run ("The job was not acquired by Runner of type hosted even after multiple attempts", beside "Due to
+# capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"). No setting of the job
+# (timeout, concurrency, matrix) reaches a job no runner took, and a run can't re-run itself while it's going, so this
+# one re-runs a finished build's failed jobs when lost ones are all that failed, as a person would: a tag's release
+# then never waits for a hand (.github/CLAUDE.md).
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  # By hand, on a run: also how the script is tried on a branch before it's on main (workflow_run reads main's file only).
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The build run to look at"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    # Up to three re-runs of a lost job (15 min each before GitHub gives up on it) and their dependents.
+    timeout-minutes: 150
+    # One at a time a build run: a re-run it asks for finishes as another workflow_run, which then finds it done.
+    concurrency:
+      group: retry-lost-runners-${{ github.event.workflow_run.id || inputs.run_id }}
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      # workflow_run checks out the default branch (a dispatch, the branch it names): never the code of the run it reads.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Re-run the jobs no runner took
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: .github/scripts/retry-lost-runners.sh "$RUN_ID"
