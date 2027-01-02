@@ -163,13 +163,13 @@ public final class FxWait {
         System.setProperty("java.awt.headless", "true");
         try {
             java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
-            javafx.application.Platform.startup(started::countDown);
+            Platform.startup(started::countDown);
             started.await();
         } catch (IllegalStateException alreadyRunning) {
             // another UI test started the toolkit
         }
         // Each test closes its window: the last one closing would end JavaFX for every test after it.
-        javafx.application.Platform.setImplicitExit(false);
+        Platform.setImplicitExit(false);
         WindowsFxThread.ole(); // a test that starts JavaFX in its own body has it before it disposes a player
     }
 }

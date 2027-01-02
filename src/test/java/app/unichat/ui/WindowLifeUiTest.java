@@ -495,10 +495,11 @@ class WindowLifeUiTest {
         life.tellPatience(NO_LIMIT);
         life.startsTellingWith(t -> Thread.ofVirtual().uncaughtExceptionHandler((th, e) -> escaped.add(e)).start(t));
         try (ErrLines err = new ErrLines()) {
-            life.endsAnyway(WindowEnd.RESTART, () -> { });
-            assertTrue(err.awaitLine("wasn't told to the core").contains("Java heap space"));
+            life.endsAnyway(WindowEnd.RESTART, () -> { }); // joins the telling's thread: its end is heard by now
+            assertEquals(java.util.List.of(), escaped, "nothing reached the thread's handler");
+            assertEquals(1, err.lines().stream().filter(l -> l.contains("wasn't told to the core") && l.contains("Java heap space")).count(),
+                    "the error is said: " + err.lines());
         }
-        assertEquals(java.util.List.of(), escaped);
     }
 
     /** Saying it in a log that has no memory left never keeps the windows from going. */

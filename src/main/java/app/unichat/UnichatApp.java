@@ -58,7 +58,7 @@ public final class UnichatApp extends Application {
     /** The session and its notices, when the core runs here; null otherwise and on the login screen. */
     private @Nullable CoreSession ownSession;
     /** Signing in when the core runs here: the one way, as a core alone signs in ({@link CoreMain}). */
-    private final CoreWelcome ownWelcome = new CoreWelcome(w -> app.unichat.service.WindowStates.shared().quitAskedBy(w), svc -> { // NOPMD: LambdaCanBeMethodReference, asked only when a window quits (a window alone never does here)
+    private final CoreWelcome ownWelcome = new CoreWelcome(w -> app.unichat.service.WindowStates.shared().quitAskedBy(w), svc -> { // the shared states as they are when a window quits
         if (Platform.isFxApplicationThread()) showMain(svc);
         else Platform.runLater(() -> showMain(svc));
     }, () -> ends.coreQuits().run()); // a window asked the core in this program to quit (the web's)
