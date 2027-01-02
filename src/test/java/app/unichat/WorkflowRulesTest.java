@@ -44,9 +44,12 @@ class WorkflowRulesTest {
     /** A {@code uses:} line: an action at its commit's full SHA, the tag it was in a comment after it. */
     private static final Pattern PINNED = Pattern.compile("\\s*(?:- )?uses: [\\w.-]+/[\\w./-]+@[0-9a-f]{40} # v\\d+(?:\\.\\d+)*");
     private static final Pattern USES_LINE = Pattern.compile("\\s*(?:- )?uses:.*");
-    /** The jobs that may write, and what: the ones that publish a release, and CodeQL's upload of its results. */
+    /**
+     * The jobs that may write, and what: the ones that publish a release, CodeQL's upload of its results, and the re-run
+     * of a build's jobs no runner took.
+     */
     private static final Set<String> WRITERS = Set.of("build.yml release contents", "natives.yml publish contents",
-            "codeql.yml analyze security-events");
+            "codeql.yml analyze security-events", "retry-lost-runners.yml retry actions");
     /** The test classes a run names, comma-separated in single quotes. */
     private static final Pattern NAMED_TESTS = Pattern.compile("-Dtest='([^']+)'");
     /** What names the one dependency a suppression is for. */
@@ -158,6 +161,46 @@ class WorkflowRulesTest {
         List<String> needs = new ArrayList<>();
         jobs.path("release").path("needs").forEach(n -> needs.add(n.asText()));
         assertTrue(needs.contains("ui-windows"), "a release waits for it: " + needs);
+    }
+
+    /**
+     * GitHub cancelled macOS jobs no runner took, 15 minutes after they were queued, and a tag's release waited for a
+     * person's "Re-run failed jobs" (2027-01-01/02): every finished build that didn't pass goes through the script that
+     * re-runs them (RetryLostRunnersScriptTest), from the default branch's code only.
+     */
+    @Test
+    void aBuildWhoseJobsNoRunnerTookIsReRunByItself() {
+        JsonNode retry = read(WORKFLOWS.resolve("retry-lost-runners.yml"));
+        String build = read(WORKFLOWS.resolve("build.yml")).path("name").asText();
+        JsonNode on = retry.path("on").path("workflow_run");
+        assertEquals(List.of(build), textList(on.path("workflows")), "it follows the build workflow: " + retry.path("on"));
+        assertEquals(List.of("completed"), textList(on.path("types")), "once a build has finished");
+        JsonNode job = retry.path("jobs").path("retry");
+        assertEquals(Map.of("contents", "read", "actions", "write", "checks", "read"),
+                YAML.convertValue(job.path("permissions"), Map.class), "it re-runs jobs and reads their annotations, nothing more");
+        assertTrue(job.path("if").asText().contains("github.event.workflow_run.conclusion != 'success'"), "only a build that didn't pass");
+        assertTrue(job.path("if").asText().contains("github.event.workflow_run.path == '.github/workflows/build.yml'"),
+                "the build by its file: any workflow can call itself " + build);
+        assertTrue(job.path("if").asText().contains("github.event.workflow_run.head_repository.full_name == github.repository"),
+                "not a fork's run: its PR can change build.yml");
+        // The script dispatches its next look with these, and hands a wait on before the job's own limit kills it.
+        assertEquals(List.of("after", "run_id", "waits"), retry.path("on").path("workflow_dispatch").path("inputs").properties().stream()
+                .map(Map.Entry::getKey).sorted().toList(), "the inputs the script's next look is dispatched with");
+        Matcher wait = Pattern.compile("RETRY_WAIT_SECONDS:-(\\d+)").matcher(readText(Path.of(".github/scripts/retry-lost-runners.sh")));
+        assertTrue(wait.find(), "the script's wait has a default");
+        assertTrue(Integer.parseInt(wait.group(1)) < job.path("timeout-minutes").asInt() * 60, "a wait ends before the job's limit");
+        List<JsonNode> steps = steps(retry, "retry");
+        JsonNode checkout = step(steps, "actions/checkout@");
+        assertTrue(checkout.path("with").path("ref").isMissingNode(), "the workflow's own ref (the default branch's), never a PR's head");
+        assertEquals("false", checkout.path("with").path("persist-credentials").asText(), "no token left in the checkout");
+        assertTrue(steps.stream().anyMatch(s -> s.path("run").asText().startsWith(".github/scripts/retry-lost-runners.sh ")),
+                "it runs the script: " + steps);
+    }
+
+    private static List<String> textList(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        array.forEach(n -> out.add(n.asText()));
+        return out;
     }
 
     @Test

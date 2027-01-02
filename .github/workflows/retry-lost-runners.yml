@@ -1,0 +1,64 @@
+name: retry-lost-runners
+
+# GitHub loses some macOS jobs before they begin: queued, no runner takes them, and 15 minutes later they are cancelled
+# with no step run ("The job was not acquired by Runner of type hosted even after multiple attempts", beside "Due to
+# capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"). No setting of the job
+# (timeout, concurrency, matrix) reaches a job no runner took, and a run can't re-run itself while it's going, so this
+# one re-runs a finished build's failed jobs when lost ones are all that failed, as a person would: a tag's release
+# then never waits for a hand (.github/CLAUDE.md).
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  # The script's next look at a re-run it asked for, on the ref it ran from (a dispatch starts a run even from GitHub's
+  # token, a workflow_run may not), or a look by hand.
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The build run to look at"
+        required: true
+        type: number
+      after:
+        description: "The attempt it waits to be past"
+        default: 0
+        type: number
+      waits:
+        description: "How many waits of the run came before"
+        default: 0
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    # Only the build itself (by its file: any workflow can call itself "build"), of this repository: a fork's PR can
+    # change build.yml, so its lost jobs are left for a person.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion != 'success'
+          && github.event.workflow_run.path == '.github/workflows/build.yml'
+          && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    # The script hands a longer wait on to a new look before this (RETRY_WAIT_SECONDS, 170 min).
+    timeout-minutes: 180
+    # One look at a time a build run: the next waits for the one before to have asked for its re-run.
+    concurrency:
+      group: retry-lost-runners-${{ github.event.workflow_run.id || inputs.run_id }}
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      # workflow_run checks out the default branch (a dispatch, the branch it names): never the code of the run it reads.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Re-run the jobs no runner took
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          AFTER: ${{ inputs.after || 0 }}
+          WAITS: ${{ inputs.waits || 0 }}
+        run: .github/scripts/retry-lost-runners.sh "$RUN_ID" "$AFTER" "$WAITS"
