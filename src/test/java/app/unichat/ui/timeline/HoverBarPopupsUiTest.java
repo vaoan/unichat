@@ -294,7 +294,11 @@ class HoverBarPopupsUiTest {
         return msgs.get(msgs.size() - 2);
     }
 
-    /** {@code m}'s "⋯". */
+    /**
+     * {@code m}'s "⋯", held by the tests across turns on purpose: a popup is looked up by the button it opened from
+     * ({@link #popupOf}), and one test draws the row again under it to see the menu stay. Held so, a row drawn again
+     * fails loudly (no place on screen, nothing open from it), never passes for nothing.
+     */
     private Node more(Message m) throws InterruptedException {
         return FxWait.fx(() -> bar(m).getChildrenUnmodifiable().getLast());
     }
