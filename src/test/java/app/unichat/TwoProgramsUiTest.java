@@ -67,10 +67,11 @@ class TwoProgramsUiTest {
         try {
             assertNotNull(CoreProcessTest.ready(core), "the core serves");
             var coreSays = CoreProcessTest.saying(core, " window went");
-            // A snapshot that waits: the window stays up until the signal.
-            window = new ProcessBuilder(java("-Dunichat.snapshot=" + dir.resolve("never.png"), "-Dunichat.snapshotDelay=3600", CoreWindow.ARGUMENT))
-                    .redirectErrorStream(true).start();
-            assertNotNull(CoreProcessTest.saying(window, "The window starts").get(), "the window is up, its end heard");
+            // A snapshot that waits: the window stays up until the signal. Its set-up, on a chat the session hasn't, says so
+            // once the window is shown: by then its end is heard (the hook is set before the window shows).
+            window = new ProcessBuilder(java("-Dunichat.snapshot=" + dir.resolve("never.png"), "-Dunichat.snapshotDelay=3600",
+                    "-Dunichat.openChat=no-such-chat", CoreWindow.ARGUMENT)).redirectErrorStream(true).start();
+            assertNotNull(CoreProcessTest.saying(window, "Snapshot: no chat no-such-chat").get(), "the window is up, its end heard");
             var windowSays = CoreProcessTest.saying(window, "The window ends");
             assertTrue(window.toHandle().destroy(), "the signal sent"); // the process's own destroy() closes its output too
             assertEquals("The window ends: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", windowSays.get());

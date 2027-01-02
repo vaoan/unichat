@@ -78,15 +78,21 @@ public final class UnichatApp extends Application {
         launch(args);
     }
 
-    /** Starting again: the window's reason said, then every window hidden first, waited for at most {@link #WINDOWS_GO_WITHIN}. */
-    private void windowsGo() {
-        life.endsAnyway(WindowEnd.RESTART, () -> {
-            try {
-                if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        });
+    /**
+     * From now on, starting again ({@link Recovery}) ends {@code life} first: its reason said, then {@code windowsGo}, then
+     * the core told (none left up that can't draw while the JVM ends).
+     */
+    static void endsWhenStartingAgain(WindowLife life, Runnable windowsGo) {
+        Recovery.beforeEnding(() -> life.endsAnyway(WindowEnd.RESTART, windowsGo));
+    }
+
+    /** Every window hidden, waited for at most {@link #WINDOWS_GO_WITHIN}. */
+    private static void hideAll() {
+        try {
+            if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** How long starting again waits for the windows to go: an FX thread that stopped answering never holds it. */
@@ -117,7 +123,7 @@ public final class UnichatApp extends Application {
         // Diagnostics never take the person's keyboard: a snapshot's window is never made the active app.
         life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
         life.follow(DockBadge::show); // the core's title and count (its unread chats), and the core bringing this window forward
-        Recovery.beforeEnding(this::windowsGo); // starting again, the windows go first: none left that can't draw
+        endsWhenStartingAgain(life, UnichatApp::hideAll); // starting again, the windows go first: none left that can't draw
         if (r != null) {
             // A window alone: closing it, or its core going, ends this program; the core goes on as the whole Unichat.
             Platform.setImplicitExit(true);
@@ -152,6 +158,7 @@ public final class UnichatApp extends Application {
 
         // Ending any other way than quit() (logging out of the computer, kill): what was chosen last still reaches the disk.
         // Nothing said before it: the system is ending this program (said first, told to the core once all is written).
+        // Set before the window shows: whatever it does once shown comes after (TwoProgramsUiTest relies on it).
         Runtime.getRuntime().addShutdownHook(new Thread(() -> life.endsAnyway(WindowEnd.SYSTEM, () -> {
             ChatService svc = service;
             if (svc != null && remote == null) svc.stop(); // a core elsewhere goes on
@@ -159,7 +166,6 @@ public final class UnichatApp extends Application {
             app.unichat.service.WindowStates.flushShared();
             Settings.get().flush(); // last: stopping may still change a setting
         }), "preferences-shutdown"));
-        System.err.println("The window starts: its end says why."); // the line its end's is read against
         LogFiles.scheduleCleanup();
         if (r != null) {
             // A core elsewhere signs in and out by itself (from this window, another one, or none): this one follows.

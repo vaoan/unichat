@@ -51,6 +51,24 @@ class UnichatAppEndsUiTest {
         });
     }
 
+    /**
+     * Starting again (Recovery) ends the app's window first: its reason said, its windows hidden, then its core told
+     * RESTART, before the next run starts and this one ends (the review: this was read from the source text).
+     */
+    @Test
+    void startingAgainSaysItsReasonHidesTheWindowsThenTellsTheCore() throws InterruptedException {
+        WindowLife l = life();
+        try (ErrLines err = new ErrLines()) {
+            UnichatApp.endsWhenStartingAgain(l, () -> did.add("windows gone, the core told " + told));
+            Recovery.steps("a test", () -> did.add("next"), () -> did.add("end"));
+            assertEquals(List.of(WindowEnd.RESTART), told, "its core told why");
+            assertEquals(List.of("windows gone, the core told []", "next", "end"), did);
+            assertEquals(1L, err.count("The window ends: " + WindowEnd.RESTART.why() + "."), "the window's log says it");
+        } finally {
+            Recovery.beforeEnding(() -> { });
+        }
+    }
+
     @AfterEach
     void closed() throws InterruptedException {
         FxWait.onFx(() -> stages.forEach(Stage::close));
