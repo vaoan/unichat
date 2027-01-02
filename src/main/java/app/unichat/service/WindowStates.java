@@ -71,6 +71,8 @@ public final class WindowStates {
     private final List<BiConsumer<String, Place>> placeListeners = new CopyOnWriteArrayList<>();
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
+    /** Why each window goes, said in the log as it goes. */
+    private final WindowEnds ends = new WindowEnds(line -> System.err.println(line)); // NOPMD: LambdaCanBeMethodReference, stderr as it is when said (the log), not now
     /** What hears a draft come from another computer ({@link #adoptDrafts}). */
     private final List<DraftCame> draftListeners = new CopyOnWriteArrayList<>();
     private final BackgroundWriter writer;
@@ -137,6 +139,22 @@ public final class WindowStates {
     private static final java.util.function.Predicate<String> IN_PROCESS = JavaWindowOpener.ID::equals;
     private volatile java.util.function.Predicate<String> onThisDisk = IN_PROCESS;
 
+    /** The core is ending: each window that goes from now on, having said nothing, goes because of it (the log says so). */
+    public void coreEnds() { ends.coreEnds(); }
+
+    /**
+     * {@code window} asked the core to end the whole Unichat ({@code Welcome.quit}): it goes because the person quit
+     * there, every other window because the core asked (the log says so as each goes).
+     */
+    public void quitAskedBy(String window) {
+        Set<String> others;
+        synchronized (this) {
+            others = new HashSet<>(present);
+        }
+        ends.told(window, app.unichat.api.WindowEnd.QUIT);
+        for (String w : others) ends.told(w, app.unichat.api.WindowEnd.CORE_QUIT); // the first said stays: the asker's
+    }
+
     /** Who says whether a window is on this disk (a core's server: the windows speaking with its owner's token); null: the Java window only. */
     public void onThisDiskAre(java.util.function.@Nullable Predicate<String> which) { onThisDisk = which != null ? which : IN_PROCESS; }
 
@@ -149,6 +167,7 @@ public final class WindowStates {
     /** {@code window} went (its events ended): its place stays for when it's back, nobody hears it meanwhile. */
     public void gone(String window) {
         forget(window);
+        ends.gone(window, onThisDisk(window));
         for (Consumer<String> l : goneListeners) l.accept(window); // outside the lock: a listener asks what's present
     }
 
@@ -558,6 +577,11 @@ public final class WindowStates {
                 present.add(window);
                 notifies.put(window, can);
             }
+        }
+
+        @Override
+        public void ending(app.unichat.api.WindowEnd why) {
+            ends.told(window, why);
         }
 
         @Override

@@ -221,6 +221,20 @@ class JavaWindowOpenerTest {
         assertEquals(List.of("window asked", "core ended"), did);
     }
 
+    /** The tray's quit is the core's decision: the window asked to quit goes, in the core's log, because the core asked. */
+    @Test
+    void theTraysQuitIsSaidAsTheCoresWhenTheWindowGoes() throws Exception {
+        WindowStates states = states();
+        states.of(JavaWindowOpener.ID).onQuit(() -> { });
+        listening.add(JavaWindowOpener.ID);
+        windowRuns.set(true);
+        try (app.unichat.support.ErrLines err = new app.unichat.support.ErrLines()) {
+            opener(states).quit(() -> { }, later -> { });
+            states.gone(JavaWindowOpener.ID); // its events end, saying nothing more
+            assertEquals("The Java window went: " + app.unichat.api.WindowEnd.CORE_QUIT.why() + ".", err.awaitLine("The Java window went"));
+        }
+    }
+
     /** "Salir" from the tray with no window: the core ends at once. */
     @Test
     void theTraysQuitWithNoWindowEndsAtOnce() {

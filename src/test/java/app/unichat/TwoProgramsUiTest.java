@@ -33,9 +33,14 @@ class TwoProgramsUiTest {
             String line = CoreProcessTest.ready(core);
             assertNotNull(line, "the core serves");
             Path png = dir.resolve("window.png");
+            var coreSays = CoreProcessTest.saying(core, " window went"); // read from now on, as the core writes
             Process window = new ProcessBuilder(java("-Dunichat.snapshot=" + png, "-Dunichat.openChat=!family:demo", CoreWindow.ARGUMENT))
                     .redirectErrorStream(true).redirectOutput(dir.resolve("window.log").toFile()).start();
             assertEquals(0, window.waitFor(), "the window drew and ended");
+            assertTrue(Files.readString(dir.resolve("window.log")).contains("The window ends: " + app.unichat.api.WindowEnd.DONE.why() + "."),
+                    "the window's program says why it ended");
+            assertEquals("The Java window went: " + app.unichat.api.WindowEnd.DONE.why() + ".", coreSays.get(),
+                    "and the core, told before the link closed, says it as the window goes");
             assertTrue(Files.size(png) > 0, "what it drew");
             assertTrue(Files.exists(dir.resolve("window").resolve("settings.properties")), "its own settings, beside the core's");
             assertTrue(core.isAlive(), "the core goes on without its window");
@@ -43,6 +48,39 @@ class TwoProgramsUiTest {
                 assertFalse(remote.chat().chats().isEmpty(), "and still serves its chats");
             }
         } finally {
+            core.destroy();
+            core.waitFor();
+        }
+    }
+
+    /**
+     * The system ending the window's program (a signal, as shutting down or logging off sends it): its shutdown hook
+     * says so, and tells the core, which says it as the window goes (Windows ends a process with no end of its own).
+     */
+    @Test
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    void theSystemEndingTheWindowIsSaidByItAndByTheCore() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(app.unichat.support.Os.windows(), "Windows ends a process with no end of its own");
+        Files.writeString(dir.resolve("session.properties"), "session.backend=demo\n");
+        Process core = new ProcessBuilder(java("-Djava.awt.headless=true", CoreMain.ARGUMENT)).redirectErrorStream(true).start();
+        Process window = null;
+        try {
+            assertNotNull(CoreProcessTest.ready(core), "the core serves");
+            var coreSays = CoreProcessTest.saying(core, " window went");
+            // A snapshot that waits: the window stays up until the signal. Its set-up, on a chat the session hasn't, says so
+            // once the window is shown: by then its end is heard (the hook is set before the window shows).
+            window = new ProcessBuilder(java("-Dunichat.snapshot=" + dir.resolve("never.png"), "-Dunichat.snapshotDelay=3600",
+                    "-Dunichat.openChat=no-such-chat", CoreWindow.ARGUMENT)).redirectErrorStream(true).start();
+            assertNotNull(CoreProcessTest.saying(window, "Snapshot: no chat no-such-chat").get(), "the window is up, its end heard");
+            var windowSays = CoreProcessTest.saying(window, "The window ends");
+            assertTrue(window.toHandle().destroy(), "the signal sent"); // the process's own destroy() closes its output too
+            assertEquals("The window ends: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", windowSays.get());
+            assertEquals("The Java window went: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", coreSays.get());
+        } finally {
+            if (window != null) {
+                var _ = window.destroyForcibly();
+                window.waitFor();
+            }
             core.destroy();
             core.waitFor();
         }

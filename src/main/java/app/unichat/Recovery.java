@@ -157,6 +157,11 @@ final class Recovery {
 
     /** Logs why with every thread's stack, then {@link #steps}: once. */
     static void restart(String why) {
+        restart(why, Recovery::startNext, Recovery::end);
+    }
+
+    /** {@link #restart(String)} with how the next run starts (told whether its window reopens) and how this one ends. */
+    static void restart(String why, java.util.function.Consumer<Boolean> startNext, Runnable end) {
         if (!RESTARTING.compareAndSet(false, true)) return;
         try {
             System.err.println("Recovery: " + why + "; starting again.");
@@ -165,7 +170,7 @@ final class Recovery {
             // out of memory to say it: starting again matters more
         }
         boolean reopen = windowOpen.getAsBoolean(); // asked before the windows go
-        steps(why, () -> startNext(reopen), Recovery::end);
+        steps(why, () -> startNext.accept(reopen), end);
     }
 
     /** The windows go, then the next run starts when allowed, then this one ends; a failure hiding them stops neither. */

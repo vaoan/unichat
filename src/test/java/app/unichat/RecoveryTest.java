@@ -41,16 +41,21 @@ class RecoveryTest {
     }
 
     /**
-     * The wiring the test above can't reach without ending the JVM: the window's program hands its windows to the start
-     * again, and a start again goes through {@code steps} (the review).
+     * Starting again goes through {@code steps}, once: the windows go, the next run starts (told whether its window
+     * reopens), then this one ends; a second start again asked meanwhile does nothing (the review: this was read from the
+     * source text).
      */
     @Test
-    void theWindowsProgramHandsItsWindowsToTheStartAgain() throws java.io.IOException {
-        String app = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/UnichatApp.java"));
-        assertTrue(app.contains("Recovery.beforeEnding(UnichatApp::windowsGo);"), "UnichatApp sets the hook");
-        String recovery = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/Recovery.java"));
-        String restart = recovery.substring(recovery.indexOf("static void restart(String why)"), recovery.indexOf("static void steps("));
-        assertTrue(restart.contains("steps(why, () -> startNext(reopen), Recovery::end);"), restart);
+    void startingAgainGoesThroughItsStepsOnce() {
+        List<String> steps = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try {
+            Recovery.beforeEnding(() -> steps.add("windows"));
+            Recovery.restart("a test", reopen -> steps.add("next"), () -> steps.add("end"));
+            Recovery.restart("a test again", reopen -> steps.add("next again"), () -> steps.add("end again"));
+            assertEquals(List.of("windows", "next", "end"), steps);
+        } finally {
+            Recovery.beforeEnding(() -> { });
+        }
     }
 
     @Test

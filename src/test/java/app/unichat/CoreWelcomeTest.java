@@ -10,10 +10,11 @@ import java.util.concurrent.ExecutionException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The first screen's checks and words are the core's, so every window says the same. */
 class CoreWelcomeTest {
-    private final CoreWelcome welcome = new CoreWelcome(svc -> { }, () -> { });
+    private final CoreWelcome welcome = new CoreWelcome(w -> { }, svc -> { }, () -> { });
 
     @Test
     void aBlankFieldIsRefusedBeforeAnythingIsAsked() {
@@ -38,5 +39,26 @@ class CoreWelcomeTest {
     void theHelpLinkIsTheCores() {
         assertEquals(I18n.t("login.help.address"), welcome.helpAddress());
         assertEquals(welcome.helpAddress(), welcome.forWindow("w").helpAddress());
+    }
+
+    /**
+     * A window asking the core to quit (a web window's "Salir"): the core's log says that window's person quit, and the
+     * Java window went because the core asked (both said "its core stopped" before, the review).
+     */
+    @Test
+    void aWindowAskingToQuitIsSaidAsItsPersonsAndTheOthersAsTheCores() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
+        app.unichat.service.WindowStates states = app.unichat.service.WindowStates.inMemory(); // this test's own
+        CoreWelcome quitting = new CoreWelcome(states::quitAskedBy, svc -> { }, () -> ended.set(true));
+        states.of(app.unichat.service.JavaWindowOpener.ID).focus(false); // the Java window there
+        try (app.unichat.support.ErrLines err = new app.unichat.support.ErrLines()) {
+            quitting.forWindow("welcome-test-tab").quit();
+            assertTrue(ended.get(), "the whole Unichat ends");
+            states.gone("welcome-test-tab");
+            states.gone(app.unichat.service.JavaWindowOpener.ID);
+            assertEquals(java.util.List.of("A web window went: " + app.unichat.api.WindowEnd.QUIT.why() + ".",
+                    "The Java window went: " + app.unichat.api.WindowEnd.CORE_QUIT.why() + "."),
+                    err.lines().stream().filter(l -> l.contains(" window went")).toList());
+        }
     }
 }

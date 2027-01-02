@@ -2,6 +2,8 @@ package app.unichat.ui;
 
 import app.unichat.CoreAlone;
 import app.unichat.api.Welcome;
+import app.unichat.api.WindowEnd;
+import app.unichat.support.ErrLines;
 import app.unichat.api.WindowState;
 import app.unichat.model.Chat;
 import app.unichat.service.MockChatService;
@@ -46,6 +48,14 @@ class WindowLifeUiTest {
     private final AtomicInteger ended = new AtomicInteger();
     private final CountDownLatch endedOnce = new CountDownLatch(1);
     private final CountDownLatch coreQuit = new CountDownLatch(1);
+    /** This test's window's link gone (its events ended), as the wire tells the core. */
+    private final CountDownLatch linkGone = new CountDownLatch(1);
+    @SuppressWarnings("UnnecessaryLambda") // one instance: the same is taken away after the test
+    private final java.util.function.Consumer<String> goneListener = w -> {
+        if (WINDOW.equals(w)) linkGone.countDown();
+    };
+    /** A limit that never runs out: the core here answers. */
+    private static final java.time.Duration NO_LIMIT = java.time.Duration.ofDays(1);
     /** What the window's Dock badge was asked to show, in order. */
     private final java.util.concurrent.BlockingQueue<Integer> badge = new java.util.concurrent.LinkedBlockingQueue<>();
     /** What the window and its core did, in order. */
@@ -60,6 +70,7 @@ class WindowLifeUiTest {
             did.add("core quit");
             coreQuit.countDown();
         });
+        WindowStates.shared().addGoneListener(goneListener);
         client = core.connect(WINDOW);
         app.unichat.api.WindowRoles kept = app.unichat.wire.RemoteCore.windowRoles(client);
         stage = FxWait.fx(() -> {
@@ -85,6 +96,8 @@ class WindowLifeUiTest {
         });
         client.close();
         core.close();
+        linkGone.await(); // its going heard here, never in the next test
+        WindowStates.shared().removeGoneListener(goneListener);
         WindowStates.flushShared(); // the core's places are on disk before the next test
         app.unichat.settings.Settings.get().clearSession();
         app.unichat.settings.Settings.get().clear("app.minimizeToTray");
@@ -102,9 +115,16 @@ class WindowLifeUiTest {
             }));
             return l;
         });
+        life.tellPatience(NO_LIMIT);
         life.endWhenLost(client::onLost);
         life.follow(badge::add);
         return life;
+    }
+
+    /** The core may ask {@code life} to quit, as the app wires it (the tray's "Salir": the core asked it). */
+    private void quitsWhenAsked(WindowLife life, java.util.function.BooleanSupplier closingQuits) {
+        Welcome welcome = client.role(CoreRoles.WELCOME, Welcome.class);
+        life.quitWhenAsked(welcome, closingQuits, () -> life.quit(welcome, WindowEnd.CORE_QUIT));
     }
 
     private Chat aChat() {
@@ -143,7 +163,7 @@ class WindowLifeUiTest {
     @Test
     void quittingFromTheWindowQuitsTheCore() throws Exception {
         WindowLife life = life();
-        life.quit(client.role(CoreRoles.WELCOME, Welcome.class));
+        life.quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
         coreQuit.await();
         endedOnce.await();
         core.close(); // the core's end, as its quit brings it: the window was already ending
@@ -174,7 +194,7 @@ class WindowLifeUiTest {
     @Test
     void quittingFinishesTheWindowsWorkBeforeTheCoreQuits() throws Exception {
         WindowLife life = life();
-        life.quit(client.role(CoreRoles.WELCOME, Welcome.class));
+        life.quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
         coreQuit.await();
         endedOnce.await();
         assertEquals(java.util.List.of("the window's work done", "core quit"), did);
@@ -184,7 +204,7 @@ class WindowLifeUiTest {
     @Test
     void theTraysQuitIsTheWindowsToFinishFirst() throws Exception {
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> false);
+        quitsWhenAsked(life, () -> false);
         FxWait.settled();
         assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
         coreQuit.await();
@@ -216,7 +236,7 @@ class WindowLifeUiTest {
     void closingWithTheTrayOffQuitsEverything() throws Exception {
         app.unichat.settings.Settings.get().setMinimizeToTray(false);
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        quitsWhenAsked(life, () -> !app.unichat.settings.Settings.get().minimizeToTray());
         FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
         coreQuit.await();
         endedOnce.await();
@@ -227,7 +247,7 @@ class WindowLifeUiTest {
     @Test
     void closingWithTheTrayOnEndsOnlyTheWindow() throws Exception {
         WindowLife life = life();
-        life.quitWhenAsked(client.role(CoreRoles.WELCOME, Welcome.class), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+        quitsWhenAsked(life, () -> !app.unichat.settings.Settings.get().minimizeToTray());
         FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
         endedOnce.await();
         assertEquals(java.util.List.of("the window's work done"), did);
@@ -258,5 +278,247 @@ class WindowLifeUiTest {
             javafx.scene.Node toast = stage.getScene().getRoot().lookup(".toast");
             return toast instanceof javafx.scene.control.Label l && toast.isVisible() && l.getText().equals("the core's line");
         });
+    }
+
+    /** The line the window's program says as it ends because {@code why}. */
+    private static String windowSays(WindowEnd why) { return "The window ends: " + why.why() + "."; }
+
+    /** The window's link ends (the core's server closes its events): the core's line for it, as it says it. */
+    private String coreSaysAsItGoes(ErrLines err) throws InterruptedException {
+        core.close(); // its window's going heard before it returns
+        return err.awaitLine(" window went");
+    }
+
+    /** Closing the window: its program says the person closed it, and the core, told before the link closes, says so too. */
+    @Test
+    void closingIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life();
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CLOSED), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CLOSED.why() + "."));
+        }
+    }
+
+    /** "Salir" in the window (its menu, ⌘Q): said as the person quitting, here and in the core. */
+    @Test
+    void quittingFromTheWindowIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().quit(client.role(CoreRoles.WELCOME, Welcome.class), WindowEnd.QUIT);
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.QUIT), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.QUIT.why() + "."));
+        }
+    }
+
+    /** "Salir" in the tray: the window says the core asked it to quit. */
+    @Test
+    void theTraysQuitIsSaidAsTheCoreAsking() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = life();
+            quitsWhenAsked(life, () -> false);
+            FxWait.settled();
+            assertTrue(WindowStates.shared().signals().tellQuit(WINDOW), "the window listens");
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CORE_QUIT), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CORE_QUIT.why() + "."));
+        }
+    }
+
+    /** Closing with "keep running in the tray" off quits everything, said as the person closing it. */
+    @Test
+    void closingWithTheTrayOffIsSaidAsAClose() throws Exception {
+        app.unichat.settings.Settings.get().setMinimizeToTray(false);
+        try (ErrLines err = new ErrLines()) {
+            quitsWhenAsked(life(), () -> !app.unichat.settings.Settings.get().minimizeToTray());
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            coreQuit.await();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CLOSED), err.awaitLine("The window ends"));
+        }
+    }
+
+    /** The core going: the window says so, and tells nobody (there's no core to hear it). */
+    @Test
+    void theCoreGoingIsSaidByTheWindow() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life();
+            core.close();
+            endedOnce.await();
+            assertEquals(windowSays(WindowEnd.CORE_GONE), err.awaitLine("The window ends"));
+            assertEquals(0, err.count("wasn't told"), "nothing is asked of a core that went");
+        }
+    }
+
+    /** Starting again by itself (Recovery): said, and told to the core before the program ends. */
+    @Test
+    void startingAgainIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().endsAnyway(WindowEnd.RESTART, () -> { });
+            assertEquals(windowSays(WindowEnd.RESTART), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.RESTART.why() + "."));
+        }
+    }
+
+    /** The system ending the program (its shutdown hook, the signal faked) with nothing said before: said as the system's. */
+    @Test
+    void theSystemEndingWithNothingSaidIsSaidByTheWindowAndByTheCore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            life().endsAnyway(WindowEnd.SYSTEM, () -> { });
+            assertEquals(windowSays(WindowEnd.SYSTEM), err.awaitLine("The window ends"));
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.SYSTEM.why() + "."));
+        }
+    }
+
+    /** Every ending runs the shutdown hook: after a close it says nothing more, and the core keeps the close. */
+    @Test
+    void theShutdownHookAfterACloseSaysNothingMore() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = life();
+            FxWait.onFx(() -> stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));
+            endedOnce.await();
+            life.endsAnyway(WindowEnd.SYSTEM, () -> { });
+            assertTrue(coreSaysAsItGoes(err).endsWith(" went: " + WindowEnd.CLOSED.why() + "."));
+            assertEquals(1, err.count("The window ends"), "one reason, said once");
+        }
+    }
+
+    /** A state whose {@code ending} does {@code ending}, and nothing else (the window's life uses nothing more here). */
+    private static WindowState endingDoes(Runnable ending) {
+        return (WindowState) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {WindowState.class},
+                (proxy, m, args) -> {
+                    if ("ending".equals(m.getName())) ending.run();
+                    return null;
+                });
+    }
+
+    /** A life whose core's {@code ending} does {@code ending}, and whose program's end runs what it's handed. */
+    private WindowLife lifeWhoseCore(Runnable ending) throws InterruptedException {
+        return FxWait.fx(() -> {
+            WindowLife l = new WindowLife(stage, endingDoes(ending), () -> view, () -> { });
+            l.endOnClose(Runnable::run);
+            return l;
+        });
+    }
+
+    /** A core that never answers. */
+    private static Runnable neverAnswers(CountDownLatch never) {
+        return () -> {
+            try {
+                never.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+    }
+
+    /** A core that doesn't answer as the system ends the program is given up on: said, and the program goes on ending. */
+    @Test
+    void aCoreThatDoesntHearTheEndInTimeIsGivenUpOn() throws Exception {
+        CountDownLatch never = new CountDownLatch(1);
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = lifeWhoseCore(neverAnswers(never));
+            life.tellPatience(java.time.Duration.ZERO);
+            life.endsAnyway(WindowEnd.SYSTEM, () -> { });
+            assertEquals(windowSays(WindowEnd.SYSTEM), err.awaitLine("The window ends"));
+            err.awaitLine("wasn't told to the core within 0 ms");
+        } finally {
+            never.countDown();
+        }
+    }
+
+    /** Closing while the core doesn't answer: the window's program still ends (it held its folder a minute, the review). */
+    @Test
+    void closingWhileTheCoreDoesntAnswerStillEnds() throws Exception {
+        CountDownLatch never = new CountDownLatch(1);
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = lifeWhoseCore(neverAnswers(never));
+            life.tellPatience(java.time.Duration.ZERO);
+            FxWait.onFx(() -> life.end(WindowEnd.CLOSED)); // its end runs what it's handed right there: it returns
+            err.awaitLine("wasn't told to the core within 0 ms");
+        } finally {
+            never.countDown();
+        }
+    }
+
+    /** A core that fails the telling: said, and the window ends anyway. */
+    @Test
+    void aCoreThatFailsToHearTheEndIsSaid() throws Exception {
+        try (ErrLines err = new ErrLines()) {
+            lifeWhoseCore(() -> {
+                throw new IllegalStateException("no core");
+            }).endsAnyway(WindowEnd.RESTART, () -> { });
+            assertTrue(err.awaitLine("wasn't told to the core").contains("no core"));
+        }
+    }
+
+    /**
+     * Ending on its own way: said first, then what must happen meanwhile (the windows hidden, the settings written), and
+     * only then the core told, so a core slow to answer never holds those up (the review).
+     */
+    @Test
+    void whatMustHappenMeanwhileComesBeforeTellingTheCore() throws Exception {
+        java.util.List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (ErrLines err = new ErrLines()) {
+            WindowLife life = lifeWhoseCore(() -> order.add("the core told"));
+            life.tellPatience(NO_LIMIT);
+            life.endsAnyway(WindowEnd.SYSTEM, () -> order.add(err.count("The window ends") == 1 ? "written, once said" : "written, unsaid"));
+        }
+        assertEquals(java.util.List.of("written, once said", "the core told"), order);
+    }
+
+    /**
+     * Starting again for memory, the telling's thread may not even start: the windows still go (a window left up can't
+     * draw while the JVM ends: "GraphicsPipeline.getPipeline() is null", the review).
+     */
+    @Test
+    void theWindowsGoEvenWhenTheTellingCantStart() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean hidden = new java.util.concurrent.atomic.AtomicBoolean();
+        WindowLife life = lifeWhoseCore(() -> { });
+        life.startsTellingWith(t -> {
+            throw new OutOfMemoryError("unable to create native thread");
+        });
+        life.endsAnyway(WindowEnd.RESTART, () -> hidden.set(true));
+        assertTrue(hidden.get(), "the windows went, and nothing was thrown");
+    }
+
+    /** The core's telling itself running out of memory: nothing escapes its thread (Recovery's handler would hear it). */
+    @Test
+    void anErrorTellingTheCoreNeverEscapesItsThread() throws Exception {
+        java.util.List<Throwable> escaped = new java.util.concurrent.CopyOnWriteArrayList<>();
+        WindowLife life = lifeWhoseCore(() -> {
+            throw new OutOfMemoryError("Java heap space");
+        });
+        life.tellPatience(NO_LIMIT);
+        life.startsTellingWith(t -> Thread.ofVirtual().uncaughtExceptionHandler((th, e) -> escaped.add(e)).start(t));
+        try (ErrLines err = new ErrLines()) {
+            life.endsAnyway(WindowEnd.RESTART, () -> { }); // joins the telling's thread: its end is heard by now
+            assertEquals(java.util.List.of(), escaped, "nothing reached the thread's handler");
+            assertEquals(1, err.lines().stream().filter(l -> l.contains("wasn't told to the core") && l.contains("Java heap space")).count(),
+                    "the error is said: " + err.lines());
+        }
+    }
+
+    /** Saying it in a log that has no memory left never keeps the windows from going. */
+    @Test
+    void theWindowsGoEvenWhenSayingItRunsOutOfMemory() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean hidden = new java.util.concurrent.atomic.AtomicBoolean();
+        WindowLife life = lifeWhoseCore(() -> { });
+        life.tellPatience(NO_LIMIT);
+        java.io.PrintStream err = System.err; // NOPMD: CloseResource, the JVM's own, put back below
+        System.setErr(new java.io.PrintStream(new java.io.OutputStream() { // NOPMD: RelianceOnDefaultCharset, it never writes a byte
+            @Override public void write(int b) {
+                throw new OutOfMemoryError("Java heap space");
+            }
+        }));
+        try {
+            life.endsAnyway(WindowEnd.RESTART, () -> hidden.set(true));
+        } finally {
+            System.setErr(err);
+        }
+        assertTrue(hidden.get(), "the windows went");
     }
 }

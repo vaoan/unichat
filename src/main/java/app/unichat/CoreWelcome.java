@@ -23,6 +23,8 @@ final class CoreWelcome implements Welcome {
     private final Consumer<ChatService> began;
     /** Ends the whole Unichat: its owner's quit. */
     private final Runnable quit;
+    /** Told which window asked to quit (its going and the others', in the log). */
+    private final Consumer<String> quitAskedBy;
     private volatile boolean signedIn;
     /** A sign-in on its way (the local server installing, Matrix answering): another meanwhile would start a second session. */
     private final java.util.concurrent.atomic.AtomicBoolean signingIn = new java.util.concurrent.atomic.AtomicBoolean();
@@ -31,10 +33,12 @@ final class CoreWelcome implements Welcome {
     private final java.util.Map<String, Runnable> signedOutHeard = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
+     * @param quitAskedBy told the window that asked to quit, before the end ({@code WindowStates.quitAskedBy})
      * @param began runs each session signed in to (the core serves its roles)
      * @param quit ends the whole Unichat, when a window asks ({@link #quit})
      */
-    CoreWelcome(Consumer<ChatService> began, Runnable quit) {
+    CoreWelcome(Consumer<String> quitAskedBy, Consumer<ChatService> began, Runnable quit) {
+        this.quitAskedBy = quitAskedBy;
         this.began = began;
         this.quit = quit;
     }
@@ -106,7 +110,10 @@ final class CoreWelcome implements Welcome {
             @Override public CompletableFuture<Started> demo() { return all.demo(); }
             @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, window, l); }
             @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, window, l); }
-            @Override public void quit() { all.quit(); }
+            @Override public void quit() {
+                quitAskedBy.accept(window); // why each window goes, in the log
+                all.quit();
+            }
             @Override public String helpAddress() { return all.helpAddress(); }
         };
     }

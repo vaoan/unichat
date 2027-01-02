@@ -96,8 +96,8 @@ public final class WireServer implements AutoCloseable {
         }
     }
 
-    /** One window reading events: what waits for it; the end mark is an empty line. */
-    private record Listener(BlockingQueue<byte[]> queue, String window) {}
+    /** One window reading events: what waits for it (the end mark is an empty line), and its going heard ({@code left}). */
+    private record Listener(BlockingQueue<byte[]> queue, String window, java.util.concurrent.CountDownLatch left) {}
 
     /** The header a window names itself with on each call ({@code ?window=} for its events). */
     static final String WINDOW = "X-Unichat-Window";
@@ -235,9 +235,23 @@ public final class WireServer implements AutoCloseable {
 
     @Override
     public void close() {
-        for (Listener l : listeners) end(l);
+        List<Listener> open = List.copyOf(listeners);
+        for (Listener l : open) end(l);
         http.stop(1); // a call being answered gets its answer (signing out, which ends a core alone): a second at most
+        heardGoing(open, Duration.ofSeconds(1)); // its end may be the JVM's: each window's going said (the log) first
         threads.shutdownNow();
+    }
+
+    /** Waits, {@code within} in all, for {@code open}'s windows to be heard going: their handlers run on virtual threads. */
+    private static void heardGoing(List<Listener> open, Duration within) {
+        long until = System.nanoTime() + within.toNanos();
+        try {
+            for (Listener l : open) {
+                if (!l.left().await(Math.max(0, until - System.nanoTime()), TimeUnit.NANOSECONDS)) return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void rpc(HttpExchange x) throws IOException {
@@ -514,7 +528,7 @@ public final class WireServer implements AutoCloseable {
         // This thread writes for this window alone: the core only queues (publish), so a window that reads slowly or
         // never holds up nobody else, and is dropped when its queue is full.
         String window = WindowCallbacks.window(WireMethods.query(x.getRequestURI(), "window"));
-        Listener me = new Listener(new LinkedBlockingQueue<>(limits.queued()), window);
+        Listener me = new Listener(new LinkedBlockingQueue<>(limits.queued()), window, new java.util.concurrent.CountDownLatch(1));
         List<Listener> before = window.isEmpty() ? List.of() : listeners.stream().filter(l -> l.window().equals(window)).toList();
         listeners.add(me);
         if (!before.isEmpty()) {
@@ -535,9 +549,13 @@ public final class WireServer implements AutoCloseable {
             // the window went, or the server closes
         } finally {
             listeners.remove(me);
-            if (listeners.stream().noneMatch(l -> l.window().equals(window))) {
-                gone(window);
-                files.gone(window);
+            try {
+                if (listeners.stream().noneMatch(l -> l.window().equals(window))) {
+                    gone(window);
+                    files.gone(window);
+                }
+            } finally {
+                me.left().countDown();
             }
         }
     }

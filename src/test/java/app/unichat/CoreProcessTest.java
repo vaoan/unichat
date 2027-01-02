@@ -43,6 +43,27 @@ class CoreProcessTest {
         if (!Os.windows()) assertFalse(Files.exists(dir.resolve(CoreLink.FILE)), "its link goes with it");
     }
 
+    /**
+     * The core ended by a signal (the system shutting down, a kill) lets its window go: its log says the window went
+     * because the core is ending, not that it died (Windows ends a process with no end of its own: not there).
+     */
+    @Test
+    void aCoreEndedBySignalSaysItsWindowWentBecauseOfIt() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(Os.windows(), "Windows ends a process with no end of its own");
+        Process core = core();
+        try {
+            assertNotNull(ready(core), "it says when it serves");
+            try (RemoteCore _ = CoreWindow.connect(dir)) { // the Java window, its events open
+                var said = saying(core, " window went");
+                assertTrue(core.toHandle().destroy(), "the signal sent"); // the process's own destroy() closes its output too
+                org.junit.jupiter.api.Assertions.assertEquals("The Java window went: " + app.unichat.api.WindowEnd.CORE_GONE.why() + ".", said.get());
+            }
+        } finally {
+            core.destroy();
+            core.waitFor();
+        }
+    }
+
     /** Signing out from a window leaves the core up, waiting for the next sign-in: it is the whole Unichat, window or not. */
     @Test
     void signingOutFromTheWindowLeavesTheCoreWaiting() throws Exception {
@@ -92,6 +113,29 @@ class CoreProcessTest {
         BufferedReader said = core.inputReader(); // NOPMD: CloseResource, the process's own output, closed with it
         String line = said.readLine();
         while (line != null && !line.startsWith(CoreMain.READY)) line = said.readLine();
+        return line;
+    }
+
+    /**
+     * The first line of {@code p}'s output from now on with {@code part} in it, read on a thread of its own (a blocking
+     * read on the test's thread can't be interrupted by JUnit's limit; wait with {@code get()}); null if it ends first.
+     */
+    static java.util.concurrent.CompletableFuture<@org.jspecify.annotations.Nullable String> saying(Process p, String part) {
+        java.util.concurrent.CompletableFuture<@org.jspecify.annotations.Nullable String> line = new java.util.concurrent.CompletableFuture<>();
+        Thread.ofVirtual().name("core-output").start(() -> {
+            try {
+                java.io.BufferedReader out = p.inputReader(); // NOPMD: CloseResource, the process's own output, closed with it
+                for (String l = out.readLine(); l != null; l = out.readLine()) {
+                    if (l.contains(part)) {
+                        line.complete(l);
+                        return;
+                    }
+                }
+                line.complete(null);
+            } catch (java.io.IOException e) {
+                line.completeExceptionally(e);
+            }
+        });
         return line;
     }
 }

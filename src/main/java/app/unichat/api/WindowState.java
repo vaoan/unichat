@@ -121,6 +121,12 @@ public interface WindowState {
     /** Whether the window can show notices itself (a browser's permission). */
     void canNotify(boolean can);
 
+    /**
+     * The window is going, and {@code why}: told before its link to the core closes, the first reason the one kept. The
+     * core says it in its log as the window goes; one that goes without saying (crashed, killed) is said as that.
+     */
+    void ending(WindowEnd why);
+
     /** Hears this window's place each time it changes; null stops. */
     void onPlace(@Nullable Consumer<Place> listener);
 

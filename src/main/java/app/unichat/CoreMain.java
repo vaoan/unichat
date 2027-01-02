@@ -54,6 +54,7 @@ final class CoreMain {
         CoreLink.write(dir, core.server());
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             CoreLink.forget(dir); // first: no window finds a core that's going
+            app.unichat.service.WindowStates.shared().coreEnds(); // the windows its end lets go go because of it (the log)
             core.close();
             tray.dispose();
             app.unichat.server.LocalServer local = Settings.get().localServer() ? app.unichat.server.LocalServer.get() : null;
@@ -112,7 +113,7 @@ final class CoreMain {
         Running(@org.jspecify.annotations.Nullable ChatService restored, Side side,
                 java.util.function.Supplier<java.util.function.@org.jspecify.annotations.Nullable BooleanSupplier> startWindow) throws IOException {
             this.side = side;
-            welcome = new CoreWelcome(this::signedIn, side.quit());
+            welcome = new CoreWelcome(app.unichat.service.WindowStates.shared()::quitAskedBy, this::signedIn, side.quit());
             server = WireServer.start(CoreRoles.always(welcome, welcome::forWindow));
             app.unichat.service.WindowStates.shared().onThisDiskAre(server::onThisDisk); // only these name a folder by its path
             opener = new app.unichat.service.JavaWindowOpener(app.unichat.service.WindowStates.shared().of(app.unichat.service.JavaWindowOpener.ID),
@@ -210,11 +211,30 @@ final class CoreMain {
         try {
             Process p = new ProcessBuilder(windowCommand(self))
                     .inheritIO().start();
+            var _ = sayWhenEnded(p, line -> System.err.println(line)); // NOPMD: LambdaCanBeMethodReference, stderr as it is when said (the log), not now
             return p::isAlive;
         } catch (IOException e) {
             System.err.println("The window couldn't start: " + e);
             return null;
         }
+    }
+
+    /**
+     * Says in the core's log how the window's program {@code p} ended (its exit code: 0 when it ended as asked; a crash
+     * has its own), to {@code log}, once it has; done when said. The window's reason ({@code WindowEnds}) comes with its
+     * link; this is what's left to say when it died without one.
+     */
+    static java.util.concurrent.CompletableFuture<Void> sayWhenEnded(Process p, java.util.function.Consumer<String> log) {
+        return p.onExit().thenAccept(ended -> log.accept("The Java window's program ended with code " + exitCode(ended.exitValue()) + "."));
+    }
+
+    /**
+     * An exit code as the log keeps it: small ones as they are, a system's (Windows' 0xC0000005 for a crash) in hex, in
+     * halves of four, as the log hides any run of 7 digits or more.
+     */
+    static String exitCode(int code) {
+        if (Math.abs((long) code) < 1_000_000) return Integer.toString(code);
+        return String.format(java.util.Locale.ROOT, "0x%04X_%04X", code >>> 16, code & 0xFFFF);
     }
 
     /** The window's command from this program's: the app's window launcher (its own JVM's options) when there is one, with --window. */
