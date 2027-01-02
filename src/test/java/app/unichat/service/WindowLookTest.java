@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The look the core gives each window: the person's choices, told to every window once after a change. */
@@ -56,7 +55,6 @@ class WindowLookTest {
         p.setCompactList(true);
         p.setShowNetworkBadges(false);
         p.setAlwaysShowMessageActions(true);
-        p.setSuggestStickers(false);
         Appearance.Look l = views.look("w").look();
         assertEquals(Preferences.Theme.DARK, l.theme());
         assertEquals("#E5484D", l.accent());
@@ -64,7 +62,6 @@ class WindowLookTest {
         assertEquals(Preferences.Mode.ON, l.highContrast());
         assertEquals(Preferences.Mode.OFF, l.reduceMotion());
         assertTrue(l.strongFocus() && l.wideSpacing() && l.readableFont() && l.compactList() && !l.networkBadges() && l.alwaysShowActions());
-        assertFalse(l.suggestStickers(), "whether stickers are offered above the box: the window shows them or not");
         assertEquals(I18n.locale().getLanguage(), l.language(), "the language in use, never auto");
     }
 

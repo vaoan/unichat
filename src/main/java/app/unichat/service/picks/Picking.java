@@ -47,6 +47,13 @@ public final class Picking {
      * {@link Libraries}, and held every session that ever picked (and its service) while listening to it.
      */
     private volatile Runnable libraryHeard;
+    /** The preferences heard for what the picks answer after one changes: the core's, they outlive the session. */
+    private final app.unichat.api.Preferences prefs = Core.preferences();
+    /** Whether stickers are suggested, as last heard: when it changes, what every window's box offers does too. */
+    private final java.util.concurrent.atomic.AtomicBoolean suggesting = new java.util.concurrent.atomic.AtomicBoolean(prefs.suggestStickers());
+    /** What hears {@link #prefs}, holding these picks weakly (lesson weak-shared-listener). */
+    private final java.util.function.Consumer<@Nullable String> prefsHeard =
+            app.unichat.support.WeakListener.one(this, (p, key) -> p.preferenceChanged(), prefs::removeListener);
     private final Map<String, WindowPicks> windows = BoundedMap.byUse(KEPT, this::forgot); // guarded by itself
     /** The windows served in-process ({@link #hold}): never let go for room. Guarded by {@link #windows}. */
     private final Map<String, WindowPicks> held = new java.util.HashMap<>();
@@ -75,6 +82,7 @@ public final class Picking {
         this.shelf = new StickerShelf(svc, () -> now.getAsLong(), this::tell); // NOPMD: LambdaCanBeMethodReference, now is read at each ask (useClock changes it)
         this.libraryHeard = hear(library);
         svc.addListener(packs);
+        prefs.addListener(prefsHeard);
         if (svc instanceof app.unichat.service.KeptCopies k) k.addCopiesListener(copiesCame);
         KeptMedia.keepCached(svc, library);
     }
@@ -84,6 +92,15 @@ public final class Picking {
         Runnable heard = app.unichat.support.WeakListener.of(this, Picking::libraryChanged, lib::removeListener);
         lib.addListener(heard);
         return heard;
+    }
+
+    /**
+     * A preference changed: turning sticker suggestions off or on changes what every window's box offers, so each is told
+     * (its row showing goes or comes); any other tells nothing.
+     */
+    private void preferenceChanged() {
+        boolean on = prefs.suggestStickers();
+        if (suggesting.getAndSet(on) != on) tell();
     }
 
     /** The library changed: what the cache keeps follows, and every window is told. */
@@ -174,6 +191,7 @@ public final class Picking {
         stopped = true;
         library.removeListener(libraryHeard);
         svc.removeListener(packs);
+        prefs.removeListener(prefsHeard);
         if (svc instanceof app.unichat.service.KeptCopies k) k.removeCopiesListener(copiesCame);
         List<WindowPicks> all;
         synchronized (windows) {

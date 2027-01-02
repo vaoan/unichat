@@ -63,7 +63,7 @@ class ThemeSceneUiTest {
         app.unichat.api.Appearance.Look dark = new app.unichat.api.Appearance.Look(plain.language(), app.unichat.api.Preferences.Theme.DARK,
                 plain.accent(), plain.textScale(), plain.highContrast(), plain.systemHighContrast(), plain.readableFont(), plain.wideSpacing(),
                 plain.reduceMotion(), plain.systemReducedMotion(), plain.strongFocus(), plain.compactList(), plain.networkBadges(),
-                plain.alwaysShowActions(), plain.aiButtons(), plain.showInDock(), plain.suggestStickers());
+                plain.alwaysShowActions(), plain.aiButtons(), plain.showInDock());
         Stage[] shown = new Stage[1];
         try {
             StackPane root = FxWait.fx(() -> {

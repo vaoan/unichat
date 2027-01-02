@@ -208,6 +208,32 @@ class PicksTest {
         assertFalse(svc.saved.contains(sticker.url()), "no longer once it isn't a favourite");
     }
 
+    /**
+     * Whether stickers are suggested is the core's answer ({@link Picks#suggestions}): turned off or on, every window is
+     * told, so the row showing goes or comes, each time; another preference tells nothing.
+     */
+    @Test
+    void turningSuggestionsOffOrOnTellsEveryWindowAndNothingElseDoes() {
+        app.unichat.api.Preferences p = Core.preferences();
+        boolean was = p.suggestStickers();
+        boolean preview = p.notificationPreview();
+        List<String> heard = new CopyOnWriteArrayList<>();
+        picks.onChanged(() -> heard.add("w"));
+        try {
+            p.setNotificationPreview(!preview);
+            assertEquals(List.of(), heard, "another preference: nothing");
+            p.setSuggestStickers(!was);
+            assertEquals(List.of("w"), heard, "turned " + (was ? "off" : "on") + ": told");
+            p.setSuggestStickers(!was);
+            assertEquals(List.of("w"), heard, "written again as it is: nothing");
+            p.setSuggestStickers(was);
+            assertEquals(List.of("w", "w"), heard, "and back: told again, not only the first time");
+        } finally {
+            p.setSuggestStickers(was);
+            p.setNotificationPreview(preview);
+        }
+    }
+
     @Test
     void aWindowLetGoForRoomHearsNothingMore() {
         List<String> heard = new CopyOnWriteArrayList<>();

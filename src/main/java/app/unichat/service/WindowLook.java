@@ -24,7 +24,7 @@ final class WindowLook implements Appearance {
         Preferences p = Core.preferences();
         return new Look(I18n.locale().getLanguage(), p.theme(), p.accent(), p.fontScale(), p.highContrast(), SystemLook.highContrast(),
                 p.readableFont(), p.wideSpacing(), p.reduceMotion(), SystemLook.reducedMotion(), p.strongFocus(), p.compactList(),
-                p.showNetworkBadges(), p.alwaysShowMessageActions(), Core.ai().enabled(), p.showInDock(), p.suggestStickers());
+                p.showNetworkBadges(), p.alwaysShowMessageActions(), Core.ai().enabled(), p.showInDock());
     }
 
     /**
