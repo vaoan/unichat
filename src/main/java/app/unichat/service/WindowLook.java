@@ -28,8 +28,10 @@ final class WindowLook implements Appearance {
     }
 
     /**
-     * Only a look that differs from the one told before: any preference changing (the sync writing a chat's, a size of the
-     * cache) told the window its look again, and the Java window drew itself whole each time while nothing had changed.
+     * Only a look that differs from the one told before, the first time from the one there as the window began listening:
+     * any preference changing (the sync writing a chat's, a size of the cache, auto-save naming a folder) told the window
+     * its look again, and the Java window drew itself whole while nothing had changed (the first change after listening
+     * too: it found nothing told before, CaptureUiTest's row drawn again under its pointer).
      */
     @Override
     public void onChanged(@Nullable Consumer<Look> l) {
@@ -37,7 +39,7 @@ final class WindowLook implements Appearance {
             changes.listen(window, null);
             return;
         }
-        java.util.concurrent.atomic.AtomicReference<@Nullable Look> told = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Look> told = new java.util.concurrent.atomic.AtomicReference<>(look());
         changes.listen(window, () -> {
             Look now = look();
             if (!now.equals(told.getAndSet(now))) l.accept(now);

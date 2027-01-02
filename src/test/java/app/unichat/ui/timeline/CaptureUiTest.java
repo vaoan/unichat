@@ -135,11 +135,16 @@ class CaptureUiTest {
     private void press(Message m) throws InterruptedException {
         ListView<app.unichat.api.Timeline.Row> l = list();
         FxWait.onFx(() -> {
-            for (int i = 0; i < l.getItems().size(); i++) {
-                if (l.getItems().get(i) instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(m.id())) l.getSelectionModel().select(i);
-            }
+            select(l, m);
             l.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, " ", " ", KeyCode.SPACE, false, false, false, false));
         });
+    }
+
+    /** {@code m}'s row selected in {@code l}, as the keyboard does. FX thread. */
+    private static void select(ListView<app.unichat.api.Timeline.Row> l, Message m) {
+        for (int i = 0; i < l.getItems().size(); i++) {
+            if (l.getItems().get(i) instanceof app.unichat.api.Timeline.MessageRow mr && mr.message().id().equals(m.id())) l.getSelectionModel().select(i);
+        }
     }
 
     private String count() throws InterruptedException {
@@ -320,8 +325,8 @@ class CaptureUiTest {
         start(all.get(all.size() - 3));
         press(all.getLast());
         FxWait.settled();
-        Button x = FxWait.fx(() -> (Button) thread.lookup(".range-marker-end .button"));
-        FxWait.onFx(() -> { // a real click, through the list's own handling while picking
+        FxWait.onFx(() -> { // a real click, through the list's own handling while picking; found in the same turn (a row's)
+            Button x = (Button) thread.lookup(".range-marker-end .button");
             javafx.geometry.Bounds b = x.localToScene(x.getBoundsInLocal());
             for (var type : List.of(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.scene.input.MouseEvent.MOUSE_RELEASED,
                     javafx.scene.input.MouseEvent.MOUSE_CLICKED)) {
@@ -424,19 +429,44 @@ class CaptureUiTest {
         assertTrue(FxWait.fx(() -> stage.getScene().getFocusOwner() == list()), "not lost with the button rebuilt");
     }
 
+    /**
+     * The end's row found, the pointer put on it and its buttons looked at in one turn of the UI thread, as the pointer
+     * reaches what's on screen: found in one turn and pointed at in the next, a redraw between them (the whole window drawn
+     * again for a look told) left the test holding a row no longer in the list, whose buttons showed as no list's row.
+     */
     @Test
     void anEndsRowShowsNoMessageButtonsWhilePicking() throws Exception {
         List<Message> all = chat();
         start(all.get(all.size() - 3));
         press(all.getLast());
         FxWait.settled();
-        Node line = FxWait.fx(() -> thread.lookup(".range-marker-end").getParent().getChildrenUnmodifiable().stream()
-                .filter(n -> n instanceof MessageLine).findFirst().orElseThrow());
-        FxWait.onFx(() -> {
+        assertTrue(FxWait.fx(() -> {
+            Node line = thread.lookup(".range-marker-end").getParent().getChildrenUnmodifiable().stream()
+                    .filter(n -> n instanceof MessageLine).findFirst().orElseThrow();
             Event.fireEvent(line, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_ENTERED, 1, 1, 1, 1,
                     javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
-        });
-        assertTrue(FxWait.fx(() -> line.lookupAll(".hover-actions").stream().noneMatch(Node::isVisible)), "picking: a click only picks");
+            java.util.Set<Node> bar = line.lookupAll(".hover-actions");
+            return !bar.isEmpty() && bar.stream().noneMatch(Node::isVisible);
+        }), "picking: a click only picks (its buttons there, hidden)");
+    }
+
+    /** The row selected as picking starts (its buttons shown, as a selected row's are) hides them at once, before any pick. */
+    @Test
+    void theSelectedRowsButtonsGoAsPickingStarts() throws Exception {
+        List<Message> all = chat();
+        Message m = all.get(all.size() - 3);
+        ListView<app.unichat.api.Timeline.Row> l = list();
+        FxWait.onFx(() -> select(l, m));
+        FxWait.settled();
+        assertTrue(FxWait.fx(this::selectedRowsButtonsShow), "a selected row shows its buttons");
+        start(m); // the menu key on it: "Capturar conversación…"
+        assertFalse(FxWait.fx(this::selectedRowsButtonsShow), "picking: a click only picks, the selected row's too");
+    }
+
+    /** Whether the selected row's message buttons show. FX thread. */
+    private boolean selectedRowsButtonsShow() {
+        return thread.lookupAll(".row-cell").stream().filter(n -> n instanceof javafx.scene.control.ListCell<?> c && c.isSelected() && c.isVisible())
+                .flatMap(n -> n.lookupAll(".hover-actions").stream()).anyMatch(Node::isVisible);
     }
 
     @Test

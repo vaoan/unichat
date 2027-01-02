@@ -130,11 +130,14 @@ final class MessageSelection {
         String c = chatId.get();
         if (c == null) return;
         pickingIn = c;
-        show(timeline.startPicking(c, why, first.id()));
-        if (!active()) return;
+        Timeline.Picking started = timeline.startPicking(c, why, first.id());
+        if (!started.on()) return;
         send.getStyleClass().removeAll("primary-button", "danger-button");
         send.getStyleClass().add(why == Timeline.PickFor.DELETE ? "danger-button" : "primary-button");
+        // Said before the rows are drawn picking: drawn first, the row selected or under the pointer kept its message's
+        // buttons while a click there only picks.
         app.unichat.ui.Nodes.style(list, "picking", true);
+        show(started);
         showBar.accept(true);
         list.requestFocus();
     }

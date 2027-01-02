@@ -21,12 +21,15 @@ public final class LookFollower {
     /**
      * Applies each new {@code look} on the UI thread, then {@code redraw}s the window, while {@code node} can be seen: a
      * look told while nobody sees it (closed, minimised) waits, and only the last one is applied once it's seen again, so
-     * a window left behind never puts back a language or a theme someone changed since. What's returned stops it (a core
-     * gone, quietly). UI thread.
+     * a window left behind never puts back a language or a theme someone changed since. {@code applied} is the look the
+     * window took as it was made: the core tells only a look other than the one as it began listening, so one that changed
+     * in between is taken here; a look the window has already is never applied again (that one, then told, drew it twice).
+     * What's returned stops it (a core gone, quietly). UI thread.
      */
-    public static Runnable followWhileSeen(Node node, Appearance look, Runnable redraw) {
-        Waiting waiting = new Waiting(redraw);
+    public static Runnable followWhileSeen(Node node, Appearance look, Appearance.Look applied, Runnable redraw) {
+        Waiting waiting = new Waiting(redraw, applied);
         look.onChanged(l -> Platform.runLater(() -> waiting.told(l)));
+        waiting.told(look.look()); // not seen yet: applied once it is, if it isn't the one read
         Showing.Watch watch = Showing.whileShowing(node, waiting::seen, waiting::unseen);
         return () -> {
             watch.cancel();
@@ -34,16 +37,21 @@ public final class LookFollower {
         };
     }
 
-    /** The look told while the window wasn't seen, applied when it is. UI thread only. */
+    /** The look told while the window wasn't seen, applied when it is, unless the window has it. UI thread only. */
     private static final class Waiting {
         private final Runnable redraw;
         private boolean seen;
         private Appearance.@Nullable Look last;
+        /** The look the window has now. */
+        private Appearance.Look shown;
 
-        Waiting(Runnable redraw) { this.redraw = redraw; }
+        Waiting(Runnable redraw, Appearance.Look shown) {
+            this.redraw = redraw;
+            this.shown = shown;
+        }
 
         void told(Appearance.Look l) {
-            if (seen) apply(l, redraw);
+            if (seen) applyNew(l);
             else last = l;
         }
 
@@ -51,7 +59,13 @@ public final class LookFollower {
             seen = true;
             Appearance.Look l = last;
             last = null;
-            if (l != null) apply(l, redraw);
+            if (l != null) applyNew(l);
+        }
+
+        private void applyNew(Appearance.Look l) {
+            if (l.equals(shown)) return;
+            shown = l;
+            apply(l, redraw);
         }
 
         void unseen() { seen = false; }
