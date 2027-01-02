@@ -171,10 +171,10 @@ public final class WindowLife {
             if (!telling.join(within)) System.err.println("The window's end wasn't told to the core within " + within.toMillis() + " ms.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (Throwable e) { // NOPMD: AvoidCatchingThrowable, out of memory as it ends: the end goes on without telling
+        } catch (Throwable e) { // out of memory as it ends: the end goes on without telling
             try {
                 System.err.println("The window's end wasn't told to the core (" + e + ").");
-            } catch (Throwable unsaid) { // NOPMD: AvoidCatchingThrowable, no memory left to say it either
+            } catch (Throwable unsaid) { // no memory left to say it either
                 // the end matters more
             }
         }
@@ -185,7 +185,7 @@ public final class WindowLife {
         if (!saidWhy.compareAndSet(null, w)) return false;
         try {
             System.err.println("The window ends: " + w.why() + ".");
-        } catch (Throwable unsaid) { // NOPMD: AvoidCatchingThrowable, out of memory to say it: the end goes on
+        } catch (Throwable unsaid) { // out of memory to say it: the end goes on
             // the reason is kept for the core all the same
         }
         return true;

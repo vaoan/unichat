@@ -77,7 +77,7 @@ class TwoProgramsUiTest {
             assertEquals("The Java window went: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", coreSays.get());
         } finally {
             if (window != null) {
-                window.destroyForcibly();
+                var _ = window.destroyForcibly();
                 window.waitFor();
             }
             core.destroy();

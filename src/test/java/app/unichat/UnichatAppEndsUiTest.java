@@ -31,7 +31,7 @@ class UnichatAppEndsUiTest {
 
     /** A fake of {@code type} whose {@code method} runs {@code does} with its first argument, and nothing else. */
     private static <T> T fake(Class<T> type, String method, java.util.function.Consumer<Object[]> does) {
-        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, m, args) -> {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {type}, (proxy, m, args) -> {
             if (method.equals(m.getName())) does.accept(args == null ? new Object[0] : args);
             return null;
         }));
@@ -64,7 +64,7 @@ class UnichatAppEndsUiTest {
     }
 
     /** Each way of {@code ends}, on a life of its own: what its core was told. */
-    private List<List<WindowEnd>> eachWay(Function<WindowLife, UnichatApp.Ends> ends) throws Exception {
+    private List<List<WindowEnd>> eachWay(Function<WindowLife, UnichatApp.Ends> ends) throws InterruptedException {
         List<List<WindowEnd>> all = new java.util.ArrayList<>();
         for (Function<UnichatApp.Ends, Runnable> way : List.<Function<UnichatApp.Ends, Runnable>>of(UnichatApp.Ends::quit,
                 UnichatApp.Ends::coreQuits, UnichatApp.Ends::done)) {

@@ -72,7 +72,7 @@ public final class WindowStates {
     private final List<BiConsumer<String, Boolean>> focusListeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> goneListeners = new CopyOnWriteArrayList<>();
     /** Why each window goes, said in the log as it goes. */
-    private final WindowEnds ends = new WindowEnds(line -> System.err.println(line)); // stderr as it is then: the log
+    private final WindowEnds ends = new WindowEnds(line -> System.err.println(line)); // NOPMD: LambdaCanBeMethodReference, stderr as it is when said (the log), not now
     /** What hears a draft come from another computer ({@link #adoptDrafts}). */
     private final List<DraftCame> draftListeners = new CopyOnWriteArrayList<>();
     private final BackgroundWriter writer;

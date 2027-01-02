@@ -382,7 +382,7 @@ class WindowLifeUiTest {
 
     /** A state whose {@code ending} does {@code ending}, and nothing else (the window's life uses nothing more here). */
     private static WindowState endingDoes(Runnable ending) {
-        return (WindowState) java.lang.reflect.Proxy.newProxyInstance(WindowState.class.getClassLoader(), new Class<?>[] {WindowState.class},
+        return (WindowState) java.lang.reflect.Proxy.newProxyInstance(Thread.currentThread().getContextClassLoader(), new Class<?>[] {WindowState.class},
                 (proxy, m, args) -> {
                     if ("ending".equals(m.getName())) ending.run();
                     return null;

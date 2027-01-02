@@ -27,7 +27,9 @@ class WindowExitTest {
         @Override public InputStream getErrorStream() { return InputStream.nullInputStream(); }
         @Override public int waitFor() { return code; }
         @Override public int exitValue() { return code; }
-        @Override public void destroy() { }
+        @Override public void destroy() {
+            // it has already ended
+        }
         @Override public CompletableFuture<Process> onExit() { return CompletableFuture.completedFuture(this); }
     }
 

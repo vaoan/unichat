@@ -47,7 +47,10 @@ class RecoveryTest {
     @Test
     void theWindowsProgramHandsItsWindowsToTheStartAgain() throws java.io.IOException {
         String app = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/UnichatApp.java"));
-        assertTrue(app.contains("Recovery.beforeEnding(UnichatApp::windowsGo);"), "UnichatApp sets the hook");
+        assertTrue(app.contains("Recovery.beforeEnding(this::windowsGo);"), "UnichatApp sets the hook");
+        String windowsGo = app.substring(app.indexOf("private void windowsGo()"), app.indexOf("WINDOWS_GO_WITHIN = "));
+        assertTrue(windowsGo.contains("life.endsAnyway(WindowEnd.RESTART, () -> {") && windowsGo.contains("EndingWindows.hideAll"),
+                "the window says it starts again, its windows hidden meanwhile: " + windowsGo);
         String recovery = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/app/unichat/Recovery.java"));
         String restart = recovery.substring(recovery.indexOf("static void restart(String why)"), recovery.indexOf("static void steps("));
         assertTrue(restart.contains("steps(why, () -> startNext(reopen), Recovery::end);"), restart);

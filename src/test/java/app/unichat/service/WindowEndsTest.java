@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The core says why each window went ({@link WindowEnds}): on Windows the window's program was gone with the core
  * running and nothing in the log said whether the person closed it or it died.
  */
-class WindowEndsTest {
+final class WindowEndsTest {
     @TempDir Path dir;
 
     private final List<String> said = new CopyOnWriteArrayList<>();

@@ -211,7 +211,7 @@ final class CoreMain {
         try {
             Process p = new ProcessBuilder(windowCommand(self))
                     .inheritIO().start();
-            var _ = sayWhenEnded(p, line -> System.err.println(line)); // stderr as it is then: the log
+            var _ = sayWhenEnded(p, line -> System.err.println(line)); // NOPMD: LambdaCanBeMethodReference, stderr as it is when said (the log), not now
             return p::isAlive;
         } catch (IOException e) {
             System.err.println("The window couldn't start: " + e);

@@ -61,6 +61,11 @@ public final class ErrLines implements AutoCloseable {
         }
 
         @Override
+        public synchronized void write(byte[] b, int off, int len) {
+            for (int i = off; i < off + len; i++) write(b[i]);
+        }
+
+        @Override
         public void flush() {
             before.flush();
         }
