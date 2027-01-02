@@ -10,23 +10,36 @@ on:
   workflow_run:
     workflows: [build]
     types: [completed]
-  # By hand, on a run: also how the script is tried on a branch before it's on main (workflow_run reads main's file only).
+  # The script's next look at a re-run it asked for, on the ref it ran from (a dispatch starts a run even from GitHub's
+  # token, a workflow_run may not), or a look by hand.
   workflow_dispatch:
     inputs:
       run_id:
         description: "The build run to look at"
         required: true
+        type: number
+      after:
+        description: "The attempt it waits to be past"
+        default: 0
+        type: number
+      waits:
+        description: "How many waits of the run came before"
+        default: 0
+        type: number
 
 permissions:
   contents: read
 
 jobs:
   retry:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'success'
+    # Only the build itself (by its file: any workflow can call itself "build").
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.path == '.github/workflows/build.yml')
     runs-on: ubuntu-latest
-    # Up to three re-runs of a lost job (15 min each before GitHub gives up on it) and their dependents.
-    timeout-minutes: 150
-    # One at a time a build run: a re-run it asks for finishes as another workflow_run, which then finds it done.
+    # The script hands a longer wait on to a new look before this (RETRY_WAIT_SECONDS, 170 min).
+    timeout-minutes: 180
+    # One look at a time a build run: the next waits for the one before to have asked for its re-run.
     concurrency:
       group: retry-lost-runners-${{ github.event.workflow_run.id || inputs.run_id }}
     permissions:
@@ -43,4 +56,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
-        run: .github/scripts/retry-lost-runners.sh "$RUN_ID"
+          AFTER: ${{ inputs.after || 0 }}
+          WAITS: ${{ inputs.waits || 0 }}
+        run: .github/scripts/retry-lost-runners.sh "$RUN_ID" "$AFTER" "$WAITS"

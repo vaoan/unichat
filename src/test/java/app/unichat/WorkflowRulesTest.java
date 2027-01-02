@@ -179,6 +179,14 @@ class WorkflowRulesTest {
         assertEquals(Map.of("contents", "read", "actions", "write", "checks", "read"),
                 YAML.convertValue(job.path("permissions"), Map.class), "it re-runs jobs and reads their annotations, nothing more");
         assertTrue(job.path("if").asText().contains("github.event.workflow_run.conclusion != 'success'"), "only a build that didn't pass");
+        assertTrue(job.path("if").asText().contains("github.event.workflow_run.path == '.github/workflows/build.yml'"),
+                "the build by its file: any workflow can call itself " + build);
+        // The script dispatches its next look with these, and hands a wait on before the job's own limit kills it.
+        assertEquals(List.of("after", "run_id", "waits"), retry.path("on").path("workflow_dispatch").path("inputs").properties().stream()
+                .map(Map.Entry::getKey).sorted().toList(), "the inputs the script's next look is dispatched with");
+        Matcher wait = Pattern.compile("RETRY_WAIT_SECONDS:-(\\d+)").matcher(readText(Path.of(".github/scripts/retry-lost-runners.sh")));
+        assertTrue(wait.find(), "the script's wait has a default");
+        assertTrue(Integer.parseInt(wait.group(1)) < job.path("timeout-minutes").asInt() * 60, "a wait ends before the job's limit");
         List<JsonNode> steps = steps(retry, "retry");
         JsonNode checkout = step(steps, "actions/checkout@");
         assertTrue(checkout.path("with").path("ref").isMissingNode(), "the workflow's own ref (the default branch's), never a PR's head");
