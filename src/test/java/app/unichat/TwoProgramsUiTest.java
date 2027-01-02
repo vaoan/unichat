@@ -54,6 +54,38 @@ class TwoProgramsUiTest {
     }
 
     /**
+     * The system ending the window's program (a signal, as shutting down or logging off sends it): its shutdown hook
+     * says so, and tells the core, which says it as the window goes (Windows ends a process with no end of its own).
+     */
+    @Test
+    @SuppressFBWarnings(value = "COMMAND_INJECTION", justification = "this JVM's own java and class path, in a test")
+    void theSystemEndingTheWindowIsSaidByItAndByTheCore() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(app.unichat.support.Os.windows(), "Windows ends a process with no end of its own");
+        Files.writeString(dir.resolve("session.properties"), "session.backend=demo\n");
+        Process core = new ProcessBuilder(java("-Djava.awt.headless=true", CoreMain.ARGUMENT)).redirectErrorStream(true).start();
+        Process window = null;
+        try {
+            assertNotNull(CoreProcessTest.ready(core), "the core serves");
+            var coreSays = CoreProcessTest.saying(core, " window went");
+            // A snapshot that waits: the window stays up until the signal.
+            window = new ProcessBuilder(java("-Dunichat.snapshot=" + dir.resolve("never.png"), "-Dunichat.snapshotDelay=3600", CoreWindow.ARGUMENT))
+                    .redirectErrorStream(true).start();
+            assertNotNull(CoreProcessTest.saying(window, "The window starts").get(), "the window is up, its end heard");
+            var windowSays = CoreProcessTest.saying(window, "The window ends");
+            assertTrue(window.toHandle().destroy(), "the signal sent"); // the process's own destroy() closes its output too
+            assertEquals("The window ends: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", windowSays.get());
+            assertEquals("The Java window went: " + app.unichat.api.WindowEnd.SYSTEM.why() + ".", coreSays.get());
+        } finally {
+            if (window != null) {
+                window.destroyForcibly();
+                window.waitFor();
+            }
+            core.destroy();
+            core.waitFor();
+        }
+    }
+
+    /**
      * A window alone and a core with no session: the window's sign-in screen signs in through the core, and the core
      * then serves the session's chats (to this window, another one, or none).
      */

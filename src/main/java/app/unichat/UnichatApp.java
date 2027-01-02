@@ -43,6 +43,8 @@ public final class UnichatApp extends Application {
     private Scene scene;
     @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
     private WindowLife life;
+    @SuppressWarnings("NullAway.Init") // start() sets it first: JavaFX calls nothing of this class before start()
+    private Ends ends;
     /** The core's tray, when the core runs in this program; null for a window alone (its core has its own). */
     private @Nullable Tray tray;
     /** The session's service; null on the login screen and after logging out. */
@@ -59,7 +61,7 @@ public final class UnichatApp extends Application {
     private final CoreWelcome ownWelcome = new CoreWelcome(svc -> {
         if (Platform.isFxApplicationThread()) showMain(svc);
         else Platform.runLater(() -> showMain(svc));
-    }, () -> life.end(WindowEnd.CORE_QUIT)); // a window asked the core in this program to quit (the web's)
+    }, () -> ends.coreQuits().run()); // a window asked the core in this program to quit (the web's)
     /** The page in the browser asked for with --web-front, while a session runs. */
     private app.unichat.wire.@Nullable WireServer webFront;
 
@@ -78,12 +80,13 @@ public final class UnichatApp extends Application {
 
     /** Starting again: the window's reason said, then every window hidden first, waited for at most {@link #WINDOWS_GO_WITHIN}. */
     private void windowsGo() {
-        try {
-            life.endsAnyway(WindowEnd.RESTART);
-            if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        life.endsAnyway(WindowEnd.RESTART, () -> {
+            try {
+                if (!app.unichat.ui.desktop.EndingWindows.hideAll(WINDOWS_GO_WITHIN)) System.err.println("Recovery: the window didn't answer; ending with it up.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
     }
 
     /** How long starting again waits for the windows to go: an FX thread that stopped answering never holds it. */
@@ -115,7 +118,6 @@ public final class UnichatApp extends Application {
         life = new WindowLife(stage, kept, () -> view, snapshot ? () -> { } : DockIcon::show);
         life.follow(DockBadge::show); // the core's title and count (its unread chats), and the core bringing this window forward
         Recovery.beforeEnding(this::windowsGo); // starting again, the windows go first: none left that can't draw
-        Runnable quitting;
         if (r != null) {
             // A window alone: closing it, or its core going, ends this program; the core goes on as the whole Unichat.
             Platform.setImplicitExit(true);
@@ -123,15 +125,16 @@ public final class UnichatApp extends Application {
             life.endWhenLost(r::onLost);
             // "Salir" here or in the tray, or closing with "keep running in the tray" off: the window's work first, then the core.
             life.quitWhenAsked(r.welcome(), () -> !app.unichat.api.Core.preferences().minimizeToTray());
-            quitting = () -> life.quit(r.welcome(), WindowEnd.QUIT); // the core is asked off the FX thread, once the window's work is done
+            ends = Ends.twoPrograms(life, r.welcome()); // the core is asked off the FX thread, once the window's work is done
         } else {
             // One program: the core's tray is here, and closing the window quits everything. Its clicks arrive on AWT's
             // thread (the helper's on its reader): each hops to FX.
-            tray = Tray.withTheWindowHere(target -> Platform.runLater(() -> life.bring(target)), () -> life.end(WindowEnd.CORE_QUIT));
+            life.endOnClose(then -> quit()); // the core is this program: it ends with it (before the tray can ask for it)
+            ends = Ends.oneProgram(life);
+            tray = Tray.withTheWindowHere(target -> Platform.runLater(() -> life.bring(target)), ends.coreQuits());
             tray.follow(app.unichat.service.WindowStates.shared()); // the window tells its place there: focus, shown
-            life.endOnClose(then -> quit()); // the core is this program: it ends with it
-            quitting = () -> life.end(WindowEnd.QUIT);
         }
+        Runnable quitting = ends.quit();
         Tray here = tray;
         OneInstance.whenAsked(openedAgain(here == null ? null : here::bringHere, target -> Platform.runLater(() -> life.bring(target))));
         var _ = app.unichat.ui.desktop.AppWindows.install(stage); // for the app's whole life
@@ -148,18 +151,15 @@ public final class UnichatApp extends Application {
                 javafx.scene.input.KeyCombination.SHORTCUT_DOWN), quitting);
 
         // Ending any other way than quit() (logging out of the computer, kill): what was chosen last still reaches the disk.
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            try {
-                life.endsAnyway(WindowEnd.SYSTEM); // nothing said before: the system is ending this program
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        // Nothing said before it: the system is ending this program (said first, told to the core once all is written).
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> life.endsAnyway(WindowEnd.SYSTEM, () -> {
             ChatService svc = service;
             if (svc != null && remote == null) svc.stop(); // a core elsewhere goes on
             app.unichat.ui.KeptPlace.flush(); // what the window told its place reaches the core, and its disk
             app.unichat.service.WindowStates.flushShared();
             Settings.get().flush(); // last: stopping may still change a setting
-        }, "preferences-shutdown"));
+        }), "preferences-shutdown"));
+        System.err.println("The window starts: its end says why."); // the line its end's is read against
         LogFiles.scheduleCleanup();
         if (r != null) {
             // A core elsewhere signs in and out by itself (from this window, another one, or none): this one follows.
@@ -214,7 +214,7 @@ public final class UnichatApp extends Application {
         }
         String snapshot = System.getProperty("unichat.snapshot");
         // A snapshot of a window alone ends only the window: its core goes on.
-        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, () -> life.end(WindowEnd.DONE), snapshotCore(),
+        if (snapshot != null) new SnapshotRun(view, this::hasChat, scene, ends.done(), snapshotCore(),
                 SnapshotEnd.ofThisProgram()).start(snapshot);
         // The passkey probe, only when asked for (-Dunichat.passkeyProbe=true or --passkey-probe), never in a snapshot.
         if (snapshot == null) { var _ = app.unichat.cloud.PasskeyProbe.onStart(uri -> Browser.open(uri.toString())); }
@@ -436,6 +436,21 @@ public final class UnichatApp extends Application {
             MainView v = view;
             if (v != null) v.toast(line);
         });
+    }
+
+    /**
+     * How the window's program ends, each with the reason it says: {@code quit} the person's ("Salir", ⌘Q, the app
+     * menu), {@code coreQuits} the core's (the tray's "Salir", another window's), {@code done} a snapshot's. A window
+     * alone finishes its work and then asks its core to end; in one program the core is this program and ends with it.
+     */
+    record Ends(Runnable quit, Runnable coreQuits, Runnable done) {
+        static Ends oneProgram(WindowLife life) {
+            return new Ends(() -> life.end(WindowEnd.QUIT), () -> life.end(WindowEnd.CORE_QUIT), () -> life.end(WindowEnd.DONE));
+        }
+
+        static Ends twoPrograms(WindowLife life, app.unichat.api.Welcome core) {
+            return new Ends(() -> life.quit(core, WindowEnd.QUIT), () -> life.quit(core, WindowEnd.CORE_QUIT), () -> life.end(WindowEnd.DONE));
+        }
     }
 
     /**

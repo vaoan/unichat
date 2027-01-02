@@ -106,7 +106,10 @@ final class CoreWelcome implements Welcome {
             @Override public CompletableFuture<Started> demo() { return all.demo(); }
             @Override public void onSignedIn(@Nullable Runnable l) { hear(signedInHeard, window, l); }
             @Override public void onSignedOut(@Nullable Runnable l) { hear(signedOutHeard, window, l); }
-            @Override public void quit() { all.quit(); }
+            @Override public void quit() {
+                app.unichat.service.WindowStates.shared().quitAskedBy(window); // why each window goes, in the log
+                all.quit();
+            }
             @Override public String helpAddress() { return all.helpAddress(); }
         };
     }

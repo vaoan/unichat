@@ -13,7 +13,7 @@ import java.util.function.Consumer;
  * fixed reason, never an id a page chose nor anything of the person's.
  */
 public final class WindowEnds {
-    /** The Java window (or a window on this disk) gone without saying why. */
+    /** A window on this disk (the Java window, another program) gone without saying why. */
     static final String UNSAID_HERE = "without saying why: its program crashed, was killed or lost its link";
     /** A page gone, which never says why: closed, reloaded or cut off. */
     static final String UNSAID_PAGE = "without saying why: its page closed, reloaded or lost its link";
@@ -39,18 +39,23 @@ public final class WindowEnds {
         coreEnding = true;
     }
 
-    /** {@code window} went ({@code here}: it is on this disk, the Java window): one line, and its reason forgotten. */
+    /** {@code window} went ({@code here}: it is on this disk, a program, not a page): one line, and its reason forgotten. */
     void gone(String window, boolean here) {
         WindowEnd why;
         synchronized (this) {
             why = told.remove(window);
         }
-        log.accept(line(why, here, coreEnding));
+        log.accept(line(why, who(window, here), here, coreEnding));
     }
 
-    /** The line for a window gone: told {@code why} (null: nothing), {@code here} or a page, while the core ends or not. */
-    static String line(@Nullable WindowEnd why, boolean here, boolean coreEnding) {
-        String who = here ? "The Java window" : "A web window";
+    /** What the line calls {@code window}: its kind alone, never the id a page chose. */
+    static String who(String window, boolean here) {
+        if (JavaWindowOpener.ID.equals(window)) return "The Java window";
+        return here ? "A window on this computer" : "A web window";
+    }
+
+    /** The line for {@code who} gone: told {@code why} (null: nothing), {@code here} or a page, while the core ends or not. */
+    static String line(@Nullable WindowEnd why, String who, boolean here, boolean coreEnding) {
         WindowEnd said = why == null && coreEnding ? WindowEnd.CORE_GONE : why;
         if (said != null) return who + " went: " + said.why() + ".";
         return who + " went " + (here ? UNSAID_HERE : UNSAID_PAGE) + ".";

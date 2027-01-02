@@ -113,4 +113,11 @@ class WindowEndsTest {
             states.flush();
         }
     }
+
+    /** Another program using the owner's link (a window being ported) is never called the Java window. */
+    @Test
+    void anotherWindowOnThisComputerIsNamedByItsKind() {
+        ends.gone("slint", true);
+        assertEquals(List.of("A window on this computer went " + WindowEnds.UNSAID_HERE + "."), said);
+    }
 }

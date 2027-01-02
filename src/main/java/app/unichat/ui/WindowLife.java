@@ -125,7 +125,7 @@ public final class WindowLife {
         if (!ended.compareAndSet(false, true)) return;
         says(why);
         end.accept(() -> {
-            tell();
+            tellInTime();
             try {
                 core.quit();
             } catch (RuntimeException gone) {
@@ -138,32 +138,56 @@ public final class WindowLife {
     public void end(WindowEnd why) {
         if (!ended.compareAndSet(false, true)) return;
         says(why);
-        end.accept(this::tell);
+        end.accept(this::tellInTime);
     }
 
     /**
      * The program ends on its own way ({@code why}: starting again, the system ending it), not through the window's end:
-     * said, unless a reason was said before, and told to the core within {@link #TELL_WITHIN} (the system gives an
-     * ending program little time, and the core may not answer). Any thread.
+     * said at once unless a reason was said before, then {@code meanwhile} runs (the windows hidden, what was chosen
+     * written: nothing the core's answer may hold up), then the core is told, within its limit. Even an error as it's
+     * said (out of memory, the reason to start again) keeps {@code meanwhile} from being skipped. Any thread.
      */
-    public void endsAnyway(WindowEnd why) throws InterruptedException {
-        endsAnyway(why, TELL_WITHIN);
+    public void endsAnyway(WindowEnd why, Runnable meanwhile) {
+        boolean first = says(why);
+        try {
+            meanwhile.run();
+        } finally {
+            if (first) tellInTime();
+        }
     }
 
-    /** As {@link #endsAnyway(WindowEnd)}, the core given {@code within} to hear it. */
-    void endsAnyway(WindowEnd why, java.time.Duration within) throws InterruptedException {
-        if (!says(why)) return;
-        Thread telling = Thread.ofVirtual().name("window-end-told").start(this::tell);
-        if (!telling.join(within)) System.err.println("The window's end wasn't told to the core within " + within.toMillis() + " ms.");
-    }
-
-    /** How long a program ending on its own way waits to tell the core why. */
+    /** How long the core is given to hear why the window ends: an ending program has little time, and it may not answer. */
     static final java.time.Duration TELL_WITHIN = java.time.Duration.ofSeconds(2);
+    private volatile java.time.Duration patience = TELL_WITHIN;
+
+    /** The core given {@code within} to hear why the window ends, from now on (tests: zero, or no limit). */
+    void tellPatience(java.time.Duration within) { patience = within; }
+
+    /** Tells the core why the window ends, giving up after its patience; never throws (an ending program goes on). */
+    private void tellInTime() {
+        java.time.Duration within = patience;
+        try {
+            Thread telling = Thread.ofVirtual().name("window-end-told").start(this::tell);
+            if (!telling.join(within)) System.err.println("The window's end wasn't told to the core within " + within.toMillis() + " ms.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Throwable e) { // NOPMD: AvoidCatchingThrowable, out of memory as it ends: the end goes on without telling
+            try {
+                System.err.println("The window's end wasn't told to the core (" + e + ").");
+            } catch (Throwable unsaid) { // NOPMD: AvoidCatchingThrowable, no memory left to say it either
+                // the end matters more
+            }
+        }
+    }
 
     /** Says {@code w} in the log if no reason was said before: whether it was the first. */
     private boolean says(WindowEnd w) {
         if (!saidWhy.compareAndSet(null, w)) return false;
-        System.err.println("The window ends: " + w.why() + ".");
+        try {
+            System.err.println("The window ends: " + w.why() + ".");
+        } catch (Throwable unsaid) { // NOPMD: AvoidCatchingThrowable, out of memory to say it: the end goes on
+            // the reason is kept for the core all the same
+        }
         return true;
     }
 
