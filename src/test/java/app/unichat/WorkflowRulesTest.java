@@ -188,7 +188,13 @@ class WorkflowRulesTest {
                 .map(Map.Entry::getKey).sorted().toList(), "the inputs the script's next look is dispatched with");
         Matcher wait = Pattern.compile("RETRY_WAIT_SECONDS:-(\\d+)").matcher(readText(Path.of(".github/scripts/retry-lost-runners.sh")));
         assertTrue(wait.find(), "the script's wait has a default");
-        assertTrue(Integer.parseInt(wait.group(1)) < job.path("timeout-minutes").asInt() * 60, "a wait ends before the job's limit");
+        int waitSeconds;
+        try {
+            waitSeconds = Integer.parseInt(wait.group(1));
+        } catch (NumberFormatException e) {
+            throw new AssertionError("the script's wait isn't a number of seconds: " + wait.group(1), e);
+        }
+        assertTrue(waitSeconds < job.path("timeout-minutes").asInt() * 60, "a wait ends before the job's limit");
         List<JsonNode> steps = steps(retry, "retry");
         JsonNode checkout = step(steps, "actions/checkout@");
         assertTrue(checkout.path("with").path("ref").isMissingNode(), "the workflow's own ref (the default branch's), never a PR's head");
